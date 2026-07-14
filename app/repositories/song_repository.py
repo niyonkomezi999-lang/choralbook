@@ -1,0 +1,324 @@
+import json
+from app.database.connection import DatabaseConnection
+from app.models.song import Song
+from app.models.song_block import SongBlock
+
+class SongRepository:
+    def __init__(self):
+        self.db = DatabaseConnection()
+
+    # --- CATEGORIES ---
+    def create_category(self, uuid, choir_id, name, created_by=None):
+        query = """
+        INSERT INTO categories (uuid, choir_id, name, created_by, created_at)
+        VALUES (?, ?, ?, ?, datetime('now'))
+        """
+        cursor = self.db.execute_query(query, (uuid, choir_id, name, created_by))
+        return cursor.lastrowid
+
+    def get_category_by_id(self, cat_id):
+        query = "SELECT * FROM categories WHERE id = ?"
+        return self.db.fetch_one(query, (cat_id,))
+
+    def get_category_by_name(self, choir_id, name):
+        query = "SELECT * FROM categories WHERE choir_id = ? AND name = ?"
+        return self.db.fetch_one(query, (choir_id, name))
+
+    def get_categories_by_choir(self, choir_id):
+        query = "SELECT * FROM categories WHERE choir_id = ? ORDER BY name"
+        return self.db.fetch_all(query, (choir_id,))
+
+    def delete_category(self, cat_id):
+        query = "DELETE FROM categories WHERE id = ?"
+        self.db.execute_query(query, (cat_id,))
+
+    def count_songs_in_category(self, cat_id):
+        query = "SELECT COUNT(*) as count FROM songs WHERE category_id = ? AND is_deleted = 0"
+        row = self.db.fetch_one(query, (cat_id,))
+        return row['count'] if row else 0
+
+    # --- SONGS & BLOCKS ---
+    def get_max_song_number(self, choir_id):
+        # Finds max song number. 
+        # Note: we need to also check recycle bin to never reuse deleted numbers,
+        # but check_number_exists is the actual business constraint.
+        query = "SELECT MAX(number) as max_num FROM songs WHERE choir_id = ?"
+        row = self.db.fetch_one(query, (choir_id,))
+        return row['max_num'] if row and row['max_num'] is not None else 0
+
+    def check_number_exists(self, choir_id, number):
+        # Checks if number is already in use (active or deleted).
+        query = "SELECT id FROM songs WHERE choir_id = ? AND number = ?"
+        return self.db.fetch_one(query, (choir_id, number)) is not None
+
+    def create_song(self, song):
+        def transaction(cursor):
+            # 1. Insert song record
+            query_song = """
+            INSERT INTO songs (uuid, choir_id, number, title, category_id, created_by, updated_by, version, is_deleted, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, datetime('now'), datetime('now'))
+            """
+            cursor.execute(query_song, (song.uuid, song.choir_id, song.number, song.title, song.category_id, song.created_by, song.created_by))
+            song.id = cursor.lastrowid
+            
+            # 2. Insert blocks
+            query_block = """
+            INSERT INTO song_blocks (uuid, song_id, order_number, type, content, version, updated_by, updated_at)
+            VALUES (?, ?, ?, ?, ?, 1, ?, datetime('now'))
+            """
+            for block in song.blocks:
+                block.song_id = song.id
+                cursor.execute(query_block, (block.uuid, block.song_id, block.order_number, block.type, block.content, song.created_by))
+                block.id = cursor.lastrowid
+                
+            # 3. Create initial history record
+            self._save_to_history(cursor, song)
+            return song
+
+        return self.db.execute_transaction([transaction])[0]
+
+    def get_by_id(self, song_id):
+        query = "SELECT * FROM songs WHERE id = ?"
+        song_row = self.db.fetch_one(query, (song_id,))
+        if not song_row:
+            return None
+        return self._build_song_object(song_row)
+
+    def get_by_uuid(self, uuid):
+        query = "SELECT * FROM songs WHERE uuid = ?"
+        song_row = self.db.fetch_one(query, (uuid,))
+        if not song_row:
+            return None
+        return self._build_song_object(song_row)
+
+    def get_by_number(self, choir_id, number):
+        query = "SELECT * FROM songs WHERE choir_id = ? AND number = ? AND is_deleted = 0"
+        song_row = self.db.fetch_one(query, (choir_id, number))
+        if not song_row:
+            return None
+        return self._build_song_object(song_row)
+
+    def search_songs(self, choir_id, query_str="", category_id=None, include_deleted=False):
+        """
+        Returns songs for a choir, optionally filtered by a search term
+        (title contains, or exact number match) and/or category.
+        Used by the home screen search and by the sync manifest builder.
+        """
+        query = "SELECT * FROM songs WHERE choir_id = ?"
+        params = [choir_id]
+
+        if not include_deleted:
+            query += " AND is_deleted = 0"
+
+        if query_str:
+            query_str = query_str.strip()
+            # Number search is exact; title search is a substring match.
+            query += " AND (title LIKE ? OR number = ?)"
+            params.extend(["%" + query_str + "%", query_str])
+
+        if category_id is not None:
+            query += " AND category_id = ?"
+            params.append(category_id)
+
+        query += " ORDER BY number ASC"
+        rows = self.db.fetch_all(query, tuple(params))
+        return [self._build_song_object(row) for row in rows]
+
+    def get_all_by_choir(self, choir_id, include_deleted=False):
+        """Returns every song of a choir (active by default)."""
+        return self.search_songs(choir_id, include_deleted=include_deleted)
+
+    def update_song(self, song, modifier_user_id):
+        def transaction(cursor):
+            # 1. Update song details & increment version
+            new_version = song.version + 1
+            query_song = """
+            UPDATE songs
+            SET title = ?, category_id = ?, updated_by = ?, version = ?, updated_at = datetime('now')
+            WHERE id = ?
+            """
+            cursor.execute(query_song, (song.title, song.category_id, modifier_user_id, new_version, song.id))
+            song.version = new_version
+            song.updated_by = modifier_user_id
+            
+            # 2. Re-arrange/update blocks: 
+            # The easiest P2P friendly way is to delete old blocks and insert new ones
+            # while respecting versioning for changed blocks. Let's delete existing blocks first.
+            cursor.execute("DELETE FROM song_blocks WHERE song_id = ?", (song.id,))
+            
+            query_block = """
+            INSERT INTO song_blocks (uuid, song_id, order_number, type, content, version, updated_by, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
+            """
+            for block in song.blocks:
+                block.song_id = song.id
+                cursor.execute(query_block, (block.uuid, block.song_id, block.order_number, block.type, block.content, block.version, modifier_user_id))
+                block.id = cursor.lastrowid
+
+            # 3. Save to history
+            self._save_to_history(cursor, song)
+            return song
+
+        return self.db.execute_transaction([transaction])[0]
+
+    def logical_delete(self, song_id, deleted_by_user_id):
+        song = self.get_by_id(song_id)
+        if not song:
+            return
+            
+        def transaction(cursor):
+            # 1. Set is_deleted = 1
+            query_song = "UPDATE songs SET is_deleted = 1, updated_at = datetime('now') WHERE id = ?"
+            cursor.execute(query_song, (song_id,))
+            
+            # 2. Add to recycle bin
+            query_recycle = """
+            INSERT INTO recycle_bin (object_type, object_uuid, deleted_by, deleted_at)
+            VALUES ('SONG', ?, ?, datetime('now'))
+            """
+            cursor.execute(query_recycle, (song.uuid, deleted_by_user_id))
+            
+            # 3. Add to activity log
+            query_log = """
+            INSERT INTO activity_logs (choir_id, user_id, action, object_type, object_uuid, created_at)
+            VALUES (?, ?, 'DELETE', 'SONG', ?, datetime('now'))
+            """
+            cursor.execute(query_log, (song.choir_id, deleted_by_user_id, song.uuid))
+            
+        self.db.execute_transaction([transaction])
+
+    def restore_song(self, song_uuid):
+        song = self.get_by_uuid(song_uuid)
+        if not song:
+            return
+            
+        def transaction(cursor):
+            cursor.execute("UPDATE songs SET is_deleted = 0, updated_at = datetime('now') WHERE uuid = ?", (song_uuid,))
+            cursor.execute("DELETE FROM recycle_bin WHERE object_type = 'SONG' AND object_uuid = ?", (song_uuid,))
+            
+        self.db.execute_transaction([transaction])
+
+    def permanent_delete(self, song_uuid):
+        song = self.get_by_uuid(song_uuid)
+        if not song:
+            return
+            
+        def transaction(cursor):
+            # SQLite ON DELETE CASCADE handles song_blocks deletion
+            cursor.execute("DELETE FROM songs WHERE uuid = ?", (song_uuid,))
+            cursor.execute("DELETE FROM recycle_bin WHERE object_type = 'SONG' AND object_uuid = ?", (song_uuid,))
+            cursor.execute("DELETE FROM song_history WHERE song_uuid = ?", (song_uuid,))
+            
+        self.db.execute_transaction([transaction])
+
+    def get_recycle_bin(self, choir_id):
+        query = """
+        SELECT s.*, rb.deleted_at, u.name as deleted_by_name
+        FROM songs s
+        JOIN recycle_bin rb ON s.uuid = rb.object_uuid
+        LEFT JOIN users u ON rb.deleted_by = u.id
+        WHERE s.choir_id = ? AND s.is_deleted = 1 AND rb.object_type = 'SONG'
+        ORDER BY rb.deleted_at DESC
+        """
+        rows = self.db.fetch_all(query, (choir_id,))
+        result = []
+        for row in rows:
+            song = self._build_song_object(row)
+            result.append({
+                "song": song,
+                "deleted_at": row["deleted_at"],
+                "deleted_by_name": row["deleted_by_name"]
+            })
+        return result
+
+    def get_activity_logs(self, choir_id, limit=50):
+        query = """
+        SELECT al.*, u.name as user_name
+        FROM activity_logs al
+        LEFT JOIN users u ON al.user_id = u.id
+        WHERE al.choir_id = ?
+        ORDER BY al.created_at DESC
+        LIMIT ?
+        """
+        return self.db.fetch_all(query, (choir_id, limit))
+
+    def get_sync_history(self, choir_id, limit=50):
+        query = """
+        SELECT sh.*, c.name as choir_name
+        FROM sync_history sh
+        JOIN choirs c ON c.uuid = sh.choir_uuid
+        WHERE c.id = ?
+        ORDER BY sh.finished_at DESC
+        LIMIT ?
+        """
+        return self.db.fetch_all(query, (choir_id, limit))
+
+    # --- FAVORITES ---
+    def add_favorite(self, user_id, song_id):
+        query = "INSERT OR IGNORE INTO favorites (user_id, song_id, created_at) VALUES (?, ?, datetime('now'))"
+        self.db.execute_query(query, (user_id, song_id))
+
+    def remove_favorite(self, user_id, song_id):
+        query = "DELETE FROM favorites WHERE user_id = ? AND song_id = ?"
+        self.db.execute_query(query, (user_id, song_id))
+
+    def is_favorite(self, user_id, song_id):
+        query = "SELECT id FROM favorites WHERE user_id = ? AND song_id = ?"
+        return self.db.fetch_one(query, (user_id, song_id)) is not None
+
+    def get_favorites(self, user_id, choir_id):
+        query = """
+        SELECT s.*
+        FROM songs s
+        JOIN favorites f ON s.id = f.song_id
+        WHERE f.user_id = ? AND s.choir_id = ? AND s.is_deleted = 0
+        ORDER BY s.number ASC
+        """
+        rows = self.db.fetch_all(query, (user_id, choir_id))
+        return [self._build_song_object(row) for row in rows]
+
+    # --- HISTORY ---
+    def get_history(self, song_uuid):
+        query = "SELECT * FROM song_history WHERE song_uuid = ? ORDER BY version DESC"
+        return self.db.fetch_all(query, (song_uuid,))
+
+    def get_history_version(self, song_uuid, version):
+        query = "SELECT * FROM song_history WHERE song_uuid = ? AND version = ?"
+        return self.db.fetch_one(query, (song_uuid, version))
+
+    # --- INTERNAL HELPERS ---
+    def _build_song_object(self, row):
+        # Fetch blocks for this song
+        blocks_query = "SELECT * FROM song_blocks WHERE song_id = ? ORDER BY order_number"
+        block_rows = self.db.fetch_all(blocks_query, (row['id'],))
+        blocks = [SongBlock(id=br['id'], uuid=br['uuid'], song_id=br['song_id'], order_number=br['order_number'],
+                            type=br['type'], content=br['content'], version=br['version'],
+                            updated_by=br['updated_by'], updated_at=br['updated_at']) for br in block_rows]
+        
+        return Song(id=row['id'], uuid=row['uuid'], choir_id=row['choir_id'], number=row['number'],
+                    title=row['title'], category_id=row['category_id'], created_by=row['created_by'],
+                    updated_by=row['updated_by'], version=row['version'], is_deleted=row['is_deleted'],
+                    created_at=row['created_at'], updated_at=row['updated_at'], blocks=blocks)
+
+    def _save_to_history(self, cursor, song):
+        # Serialise the song state to JSON
+        song_data = {
+            "uuid": song.uuid,
+            "choir_id": song.choir_id,
+            "number": song.number,
+            "title": song.title,
+            "category_id": song.category_id,
+            "blocks": [{
+                "uuid": b.uuid,
+                "order_number": b.order_number,
+                "type": b.type,
+                "content": b.content,
+                "version": b.version
+            } for b in song.blocks]
+        }
+        
+        query = """
+        INSERT INTO song_history (song_uuid, version, data, modified_by, modified_at)
+        VALUES (?, ?, ?, ?, datetime('now'))
+        """
+        cursor.execute(query, (song.uuid, song.version, json.dumps(song_data), song.updated_by))

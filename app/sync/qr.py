@@ -1,0 +1,126 @@
+import json
+import socket
+import uuid
+import os
+import tempfile
+from datetime import datetime, timedelta
+
+# Pure-python QR generation is provided by the optional `qrcode` package
+# (added to requirements.txt). If it is not installed we fall back to
+# displaying / exchanging the raw JSON payload (see sync screen).
+try:
+    import qrcode
+    _HAS_QRCODE = True
+except ImportError:  # pragma: no cover - optional dependency
+    _HAS_QRCODE = False
+
+
+class QRManager:
+    # Default lifetime of a generated sync session token (Doc 6 §16 / Doc 11 §11)
+    DEFAULT_SYNC_TTL_SECONDS = 600
+
+    @staticmethod
+    def get_local_ip():
+        """
+        Attempts to get the active LAN IP address of the device.
+        """
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            # Doesn't need to be reachable, just triggers OS routing to determine local interface IP
+            s.connect(('10.255.255.255', 1))
+            ip = s.getsockname()[0]
+        except Exception:
+            ip = '127.0.0.1'
+        finally:
+            s.close()
+        return ip
+
+    @classmethod
+    def _with_expiry(cls, payload, ttl_seconds):
+        if ttl_seconds:
+            payload["expires_at"] = (datetime.now() + timedelta(seconds=ttl_seconds)).isoformat()
+        return payload
+
+    @classmethod
+    def generate_sync_payload(cls, choir_uuid, device_uuid, port=50001, ttl_seconds=DEFAULT_SYNC_TTL_SECONDS):
+        """
+        Generates the JSON payload to be embedded in the QR Code used to start
+        a P2P synchronisation session (Doc 6 §4.1 / F070 / F071). The payload
+        carries a temporary session token and an expiry timestamp.
+        """
+        payload = {
+            "type": "SYNC_SESSION",
+            "choir_uuid": choir_uuid,
+            "device_uuid": device_uuid,
+            "session": str(uuid.uuid4())[:8],  # short temporary session token
+            "ip": cls.get_local_ip(),
+            "port": port
+        }
+        return json.dumps(cls._with_expiry(payload, ttl_seconds))
+
+    @classmethod
+    def generate_choir_invite(cls, choir_uuid, ttl_seconds=None):
+        """
+        Generates the JSON payload embedded in the choir invitation QR Code
+        (Doc 2 F011 / F010). The QR contains only the choir identifier, never
+        the songs themselves. An optional expiry may be attached.
+        """
+        payload = {
+            "type": "CHOIR_INVITE",
+            "choir_uuid": choir_uuid
+        }
+        return json.dumps(cls._with_expiry(payload, ttl_seconds))
+
+    @staticmethod
+    def is_expired(payload_dict, now=None):
+        """
+        Returns True if the payload carries an `expires_at` timestamp that is
+        in the past (Doc 6 §16 / Doc 11 §11). Payloads without an expiry never
+        expire.
+        """
+        if not isinstance(payload_dict, dict):
+            return False
+        exp = payload_dict.get("expires_at")
+        if not exp:
+            return False
+        try:
+            exp_dt = datetime.fromisoformat(exp)
+        except Exception:
+            return False
+        now = now or datetime.now()
+        return now > exp_dt
+
+    @staticmethod
+    def parse_sync_payload(payload_str):
+        """
+        Parses a payload scanned / pasted from a QR Code (SYNC_SESSION or
+        CHOIR_INVITE). Returns the parsed dict, or None on error.
+        """
+        if not payload_str:
+            return None
+        payload_str = payload_str.strip()
+        try:
+            data = json.loads(payload_str)
+        except Exception:
+            # The user may have pasted only the raw UUID (legacy join flow).
+            return {"type": "RAW_UUID", "choir_uuid": payload_str}
+        if not isinstance(data, dict) or "choir_uuid" not in data:
+            return None
+        return data
+
+    @classmethod
+    def render_qr_tempfile(cls, payload_str, size=320):
+        """
+        Renders the payload to a PNG QR code in a temporary file.
+        Returns the file path, or None if the `qrcode` library is unavailable.
+        """
+        if not _HAS_QRCODE:
+            return None
+        qr = qrcode.QRCode(box_size=8, border=4)
+        qr.add_data(payload_str)
+        qr.make(fit=True)
+        img = qr.make_image(fill_color="black", back_color="white")
+        fd, path = tempfile.mkstemp(suffix=".png", prefix="choralbook_qr_")
+        os.close(fd)
+        img.save(path)
+        return path

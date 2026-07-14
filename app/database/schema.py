@@ -1,0 +1,217 @@
+# SQLite Schema Definition for ChoralBook
+
+CREATE_TABLES_SQL = [
+    # 1. Table users
+    """
+    CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        uuid TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        photo TEXT,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    """,
+    
+    # 2. Table choirs
+    """
+    CREATE TABLE IF NOT EXISTS choirs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        uuid TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        description TEXT,
+        logo TEXT,
+        owner_id INTEGER,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE SET NULL
+    );
+    """,
+    
+    # 3. Table choir_members
+    """
+    CREATE TABLE IF NOT EXISTS choir_members (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        choir_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        role TEXT NOT NULL CHECK(role IN ('ADMIN', 'CHOIR_MASTER', 'MEMBER')),
+        joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (choir_id) REFERENCES choirs(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        UNIQUE(choir_id, user_id)
+    );
+    """,
+    
+    # 4. Table categories
+    """
+    CREATE TABLE IF NOT EXISTS categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        uuid TEXT NOT NULL UNIQUE,
+        choir_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        created_by INTEGER,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (choir_id) REFERENCES choirs(id) ON DELETE CASCADE,
+        FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+        UNIQUE(choir_id, name)
+    );
+    """,
+    
+    # 5. Table songs
+    """
+    CREATE TABLE IF NOT EXISTS songs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        uuid TEXT NOT NULL UNIQUE,
+        choir_id INTEGER NOT NULL,
+        number INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        category_id INTEGER,
+        created_by INTEGER,
+        updated_by INTEGER,
+        version INTEGER NOT NULL DEFAULT 1,
+        is_deleted INTEGER NOT NULL DEFAULT 0 CHECK(is_deleted IN (0, 1)),
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (choir_id) REFERENCES choirs(id) ON DELETE CASCADE,
+        FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL,
+        FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+        FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL,
+        UNIQUE(choir_id, number)
+    );
+    """,
+    
+    # 6. Table song_blocks
+    """
+    CREATE TABLE IF NOT EXISTS song_blocks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        uuid TEXT NOT NULL UNIQUE,
+        song_id INTEGER NOT NULL,
+        order_number INTEGER NOT NULL,
+        type TEXT NOT NULL CHECK(type IN ('INTRO', 'VERSE', 'CHORUS', 'BRIDGE')),
+        content TEXT NOT NULL,
+        version INTEGER NOT NULL DEFAULT 1,
+        updated_by INTEGER,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (song_id) REFERENCES songs(id) ON DELETE CASCADE,
+        FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+    );
+    """,
+    
+    # 7. Table song_history
+    """
+    CREATE TABLE IF NOT EXISTS song_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        song_uuid TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        data TEXT NOT NULL, -- JSON string representation of the song
+        modified_by INTEGER,
+        modified_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (modified_by) REFERENCES users(id) ON DELETE SET NULL
+    );
+    """,
+    
+    # 8. Table programs
+    """
+    CREATE TABLE IF NOT EXISTS programs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        uuid TEXT NOT NULL UNIQUE,
+        choir_id INTEGER NOT NULL,
+        title TEXT NOT NULL,
+        description TEXT,
+        event_date DATE NOT NULL,
+        expiration_date DATE,
+        status TEXT NOT NULL CHECK(status IN ('PRIVATE', 'SHARED', 'OFFICIAL', 'ARCHIVED')),
+        created_by INTEGER,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (choir_id) REFERENCES choirs(id) ON DELETE CASCADE,
+        FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+    );
+    """,
+    
+    # 9. Table program_songs
+    """
+    CREATE TABLE IF NOT EXISTS program_songs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        program_id INTEGER NOT NULL,
+        song_id INTEGER NOT NULL,
+        position INTEGER NOT NULL,
+        function TEXT NOT NULL, -- Entrance, Gloria, etc.
+        FOREIGN KEY (program_id) REFERENCES programs(id) ON DELETE CASCADE,
+        FOREIGN KEY (song_id) REFERENCES songs(id) ON DELETE CASCADE,
+        UNIQUE(program_id, position)
+    );
+    """,
+    
+    # 10. Table favorites (personal and local)
+    """
+    CREATE TABLE IF NOT EXISTS favorites (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        song_id INTEGER NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (song_id) REFERENCES songs(id) ON DELETE CASCADE,
+        UNIQUE(user_id, song_id)
+    );
+    """,
+    
+    # 11. Table recycle_bin
+    """
+    CREATE TABLE IF NOT EXISTS recycle_bin (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        object_type TEXT NOT NULL CHECK(object_type IN ('SONG', 'PROGRAM', 'CATEGORY')),
+        object_uuid TEXT NOT NULL,
+        deleted_by INTEGER,
+        deleted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (deleted_by) REFERENCES users(id) ON DELETE SET NULL
+    );
+    """,
+    
+    # 12. Table sync_history
+    """
+    CREATE TABLE IF NOT EXISTS sync_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        device_uuid TEXT NOT NULL,
+        choir_uuid TEXT NOT NULL,
+        started_at DATETIME NOT NULL,
+        finished_at DATETIME,
+        added_count INTEGER DEFAULT 0,
+        updated_count INTEGER DEFAULT 0,
+        conflict_count INTEGER DEFAULT 0
+    );
+    """,
+    
+    # 13. Table conflicts
+    """
+    CREATE TABLE IF NOT EXISTS conflicts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        object_uuid TEXT NOT NULL,
+        type TEXT NOT NULL, -- e.g. SONG, SONG_BLOCK, ROLE
+        version_a TEXT NOT NULL, -- JSON formatted data
+        version_b TEXT NOT NULL, -- JSON formatted data
+        status TEXT NOT NULL CHECK(status IN ('PENDING', 'SOLVED')) DEFAULT 'PENDING'
+    );
+    """,
+    
+    # 14. Table activity_logs
+    """
+    CREATE TABLE IF NOT EXISTS activity_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        choir_id INTEGER,
+        user_id INTEGER,
+        action TEXT NOT NULL,
+        object_type TEXT NOT NULL,
+        object_uuid TEXT,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (choir_id) REFERENCES choirs(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+    );
+    """
+]
+
+CREATE_INDEXES_SQL = [
+    "CREATE INDEX IF NOT EXISTS idx_songs_title ON songs(title);",
+    "CREATE INDEX IF NOT EXISTS idx_songs_number ON songs(number);",
+    "CREATE INDEX IF NOT EXISTS idx_songs_uuid ON songs(uuid);",
+    "CREATE INDEX IF NOT EXISTS idx_song_blocks_song_id ON song_blocks(song_id);"
+]
