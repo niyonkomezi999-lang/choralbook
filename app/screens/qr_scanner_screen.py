@@ -1,8 +1,8 @@
 import threading
 from kivy.clock import Clock
 from kivymd.uix.screen import MDScreen
-from kivymd.uix.button import MDRaisedButton, MDIconButton
-from kivymd.uix.toolbar import MDTopAppBar
+from kivymd.uix.button import MDButton, MDIconButton, MDButtonText
+from kivymd.uix.appbar import MDTopAppBar, MDTopAppBarLeadingButtonContainer, MDActionTopAppBarButton, MDTopAppBarTitle
 from kivymd.uix.label import MDLabel
 from kivymd.uix.textfield import MDTextField
 from kivy.uix.boxlayout import BoxLayout
@@ -27,16 +27,61 @@ class QRScannerScreen(MDScreen):
 
     def build_ui(self):
         main = BoxLayout(orientation="vertical")
-        self.toolbar = MDTopAppBar(
-            title="Scanner un QR Code", elevation=4,
-            left_action_items=[["arrow-left", self.go_back]])
+        self.toolbar = MDTopAppBar(elevation=4)
+        self.toolbar_title = MDTopAppBarTitle(text="Scanner un QR Code")
+        self.toolbar.add_widget(self.toolbar_title)
+        leading_container = MDTopAppBarLeadingButtonContainer()
+        back_btn = MDActionTopAppBarButton(icon="arrow-left", on_release=self.go_back)
+        leading_container.add_widget(back_btn)
+        self.toolbar.add_widget(leading_container)
         main.add_widget(self.toolbar)
 
         # Camera preview (best-effort: requires hardware + a QR decoder library)
         self.preview = AnchorLayout(size_hint_y=0.55)
         try:
+            try:
+                from kivy.core.camera.camera_opencv import CameraOpenCV
+                from kivy.graphics.texture import Texture
+                if not hasattr(CameraOpenCV, '_patched_safe'):
+                    CameraOpenCV._patched_safe = True
+                    _orig_init = CameraOpenCV.init_camera
+
+                    def safe_init_camera(cam_self):
+                        if not hasattr(cam_self, 'fps'):
+                            cam_self.fps = 1.0 / 30
+                        try:
+                            _orig_init(cam_self)
+                        except Exception:
+                            cam_self._device = None
+                            cam_self.stopped = True
+
+                    def safe_update(cam_self, dt):
+                        if getattr(cam_self, 'stopped', True) or getattr(cam_self, '_device', None) is None:
+                            return
+                        try:
+                            if hasattr(cam_self._device, 'isOpened') and not cam_self._device.isOpened():
+                                return
+                            ret, frame = cam_self._device.read()
+                            if not ret or frame is None:
+                                return
+                            if cam_self._texture is None:
+                                cam_self._texture = Texture.create(cam_self._resolution)
+                                cam_self._texture.flip_vertical()
+                                cam_self.dispatch('on_load')
+                            cam_self._format = 'bgr'
+                            cam_self._buffer = frame.reshape(-1)
+                            cam_self._copy_to_gpu()
+                        except Exception:
+                            pass
+
+                    CameraOpenCV.init_camera = safe_init_camera
+                    CameraOpenCV._update = safe_update
+            except Exception:
+                pass
             from kivy.uix.camera import Camera
             self.camera = Camera(play=False, resolution=(640, 480))
+            if getattr(self.camera._camera, '_device', None) is None:
+                raise RuntimeError("No camera device connected")
             self.preview.add_widget(self.camera)
             self.camera.play = True
         except Exception:
@@ -52,13 +97,15 @@ class QRScannerScreen(MDScreen):
         main.add_widget(self.status_lbl)
 
         self.paste_field = MDTextField(
-            hint_text="Coller le code QR / UUID", mode="rectangle",
+            hint_text="Coller le code QR / UUID", mode="filled",
             size_hint_y=None, height=dp(48))
         main.add_widget(self.paste_field)
 
         btn_box = BoxLayout(orientation="horizontal", spacing=dp(10),
                             size_hint_y=None, height=dp(48), padding=[dp(12), 0, dp(12), 0])
-        btn_box.add_widget(MDRaisedButton(text="Utiliser le collage", on_release=self.use_paste))
+        btn_paste = MDButton(on_release=self.use_paste)
+        btn_paste.add_widget(MDButtonText(text="Utiliser le collage"))
+        btn_box.add_widget(btn_paste)
         main.add_widget(btn_box)
         self.add_widget(main)
 
@@ -107,8 +154,15 @@ class QRScannerScreen(MDScreen):
         ret = getattr(app, "qr_scan_return", "sync")
         if cb:
             cb(payload)
-        app.root_sm.current = ret
+        if ret in ("sync", "choirs", "home", "programs", "settings"):
+            app.goto_tab(ret)
+        else:
+            app.root_sm.current = ret
 
     def go_back(self, *args):
         app = App.get_running_app()
-        app.root_sm.current = getattr(app, "qr_scan_return", "sync")
+        ret = getattr(app, "qr_scan_return", "sync")
+        if ret in ("sync", "choirs", "home", "programs", "settings"):
+            app.goto_tab(ret)
+        else:
+            app.root_sm.current = ret

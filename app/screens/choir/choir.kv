@@ -1,0 +1,109 @@
+#:kivy 2.3.1
+
+<ChoirScreen>
+    BoxLayout:
+        orientation: "vertical"
+
+        # Toolbar
+        MDTopAppBar:
+            elevation: 4
+            MDTopAppBarTitle:
+                text: "Mes Chorales"
+
+        # Scrollable content
+        ScrollView:
+            do_scroll_y: True
+            BoxLayout:
+                orientation: "vertical"
+                spacing: dp(16)
+                padding: dp(12)
+                size_hint_y: None
+                height: self.minimum_height
+
+                # Choirs list container
+                GridLayout:
+                    id: choirs_layout
+                    cols: 1
+                    spacing: dp(8)
+                    size_hint_y: None
+                    height: self.minimum_height
+
+                # Creation / Join Form
+                MDCard:
+                    orientation: "vertical"
+                    spacing: dp(10)
+                    padding: dp(12)
+                    size_hint_y: None
+                    height: dp(220)
+                    radius: [dp(12), dp(12), dp(12), dp(12)]
+
+                    MDTextField:
+                        id: choir_name_field
+                        hint_text: "Nom de la nouvelle chorale"
+                        size_hint_y: None
+                        height: dp(48)
+
+                    MDButton:
+                        style: "elevated"
+                        on_release: root.create_choir()
+                        MDButtonText:
+                            text: "Créer une Chorale"
+
+                    MDTextField:
+                        id: join_code_field
+                        hint_text: "Code d'invitation (UUID)"
+                        size_hint_y: None
+                        height: dp(48)
+
+                    MDButton:
+                        style: "elevated"
+                        on_release: root.join_choir()
+                        MDButtonText:
+                            text: "Rejoindre une Chorale"
+
+                    MDButton:
+                        style: "filled"
+                        on_release: root.open_scanner()
+                        MDButtonText:
+                            text: "Scanner QR"
+
+                # Invitation QR card
+                MDCard:
+                    id: invite_card
+                    orientation: "vertical"
+                    spacing: dp(8)
+                    padding: dp(12)
+                    size_hint_y: None
+                    height: dp(250)
+                    radius: [dp(12), dp(12), dp(12), dp(12)]
+
+                    MDLabel:
+                        text: "Code d'invitation de la chorale active"
+                        font_style: "Title"
+                        bold: True
+
+                    AsyncImage:
+                        id: invite_qr
+                        size_hint_y: None
+                        height: dp(150)
+                        fit_mode: "contain"
+                        source: ""
+
+                    MDLabel:
+                        id: invite_payload
+                        text: ""
+                        font_style: "Label"
+                        theme_text_color: "Secondary"
+
+                    MDButton:
+                        style: "elevated"
+                        on_release: root.copy_invite()
+                        MDButtonText:
+                            text: "Copier le code"
+
+                # Members button
+                MDButton:
+                    style: "elevated"
+                    on_release: root.open_members()
+                    MDButtonText:
+                        text: "Gérer les membres"

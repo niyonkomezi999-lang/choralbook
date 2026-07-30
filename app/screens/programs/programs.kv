@@ -1,0 +1,53 @@
+#:kivy 2.3.1
+
+<ProgramsScreen>
+    BoxLayout:
+        orientation: "vertical"
+
+        # Toolbar
+        MDTopAppBar:
+            elevation: 4
+            MDTopAppBarTitle:
+                text: "Programmes de Célébration"
+
+        # Tabs (À venir / Archives)
+        BoxLayout:
+            orientation: "horizontal"
+            size_hint_y: None
+            height: dp(48)
+            padding: dp(4)
+            spacing: dp(4)
+
+            MDButton:
+                id: btn_upcoming
+                style: "elevated"
+                size_hint_x: 0.5
+                on_release: root.show_upcoming_tab()
+                MDButtonText:
+                    text: "À venir"
+
+            MDButton:
+                id: btn_archived
+                style: "elevated"
+                size_hint_x: 0.5
+                on_release: root.show_archived_tab()
+                MDButtonText:
+                    text: "Archives"
+
+        # Scrollable list
+        ScrollView:
+            do_scroll_y: True
+            GridLayout:
+                id: list_layout
+                cols: 1
+                spacing: dp(10)
+                padding: dp(12)
+                size_hint_y: None
+                height: self.minimum_height
+
+    # FAB
+    MDIconButton:
+        id: fab
+        icon: "plus-circle"
+        pos_hint: {"right": 0.95, "bottom": 0.05}
+        on_release: root.create_new_program()

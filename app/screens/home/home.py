@@ -1,0 +1,398 @@
+"""
+HomeScreen — Logique métier uniquement
+Design séparé dans home.kv (Doc 10 §5)
+Kivy 2.3.1 / KivyMD 2.0.1.dev0
+Structure : screens/home/ (Doc 10 §5)
+"""
+
+from kivymd.uix.screen import MDScreen
+from kivymd.uix.button import MDButton, MDButtonText
+from kivymd.uix.textfield import MDTextField
+from kivymd.uix.label import MDLabel
+from kivymd.uix.dialog import MDDialog, MDDialogButtonContainer, MDDialogContentContainer, MDDialogHeadlineText
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.widget import Widget
+from kivy.uix.scrollview import ScrollView
+from kivy.uix.gridlayout import GridLayout
+from kivy.app import App
+from kivy.metrics import dp
+from kivy.clock import Clock
+from kivy.properties import StringProperty, BooleanProperty, ObjectProperty
+from app.widgets.song_card import SongCard
+from app.services.song_service import SongService
+from app.services.choir_service import ChoirService
+from app.core.app_config import AppConfig
+
+
+# ── Widgets (définitions minimales, design dans home.kv) ─────────────────────
+
+class GradientBackground(Widget):
+    """Fond dégradé — design dans home.kv"""
+    pass
+
+
+class CategoryChip(BoxLayout):
+    """Pilule de filtre catégorie — design dans home.kv"""
+    text = StringProperty("")
+    is_active = BooleanProperty(False)
+
+    def __init__(self, text="", is_active=False, on_select=None, **kwargs):
+        self.text = text
+        self.is_active = is_active
+        self._on_select = on_select
+        super().__init__(**kwargs)
+        # Largeur adaptative
+        self.width = dp(28 + max(len(text) * 8, 30))
+
+    def on_touch_down(self, touch):
+        if self.collide_point(*touch.pos):
+            if self._on_select:
+                self._on_select()
+            return True
+        return super().on_touch_down(touch)
+
+
+class GlassChoirHeader(BoxLayout):
+    """Header chorale glassmorphique — design dans home.kv"""
+    def __init__(self, on_tap=None, **kwargs):
+        self._on_tap = on_tap
+        super().__init__(**kwargs)
+
+    def on_touch_down(self, touch):
+        if self.collide_point(*touch.pos):
+            if self._on_tap:
+                self._on_tap()
+            return True
+        return super().on_touch_down(touch)
+
+    def pulse_dot(self, *args):
+        """Animation du dot de statut"""
+        dot = self.ids.get("status_dot")
+        if dot:
+            from kivy.animation import Animation
+            anim = Animation(opacity=0.3, duration=0.9) + Animation(opacity=1.0, duration=0.9)
+            anim.repeat = True
+            anim.start(dot)
+
+
+class GlassSearchBar(BoxLayout):
+    """Barre de recherche glassmorphique — design dans home.kv"""
+    def __init__(self, on_text=None, **kwargs):
+        self._on_text = on_text
+        super().__init__(**kwargs)
+
+    def on_kv_post(self, base_widget):
+        """Appelé après que le KV a été chargé"""
+        super().on_kv_post(base_widget)
+        field = self.ids.get("search_field")
+        if field and self._on_text:
+            field.bind(text=self._on_text)
+
+
+class StatsBadge(BoxLayout):
+    """Badge statistique — design dans home.kv"""
+    icon = StringProperty("")
+    value = StringProperty("—")
+    label = StringProperty("")
+
+    def __init__(self, icon="", value="—", label="", **kwargs):
+        self.icon = icon
+        self.value = value
+        self.label = label
+        super().__init__(**kwargs)
+
+
+# ── Écran principal ─────────────────────────────────────────────────────────
+
+class HomeScreen(MDScreen):
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.song_service = SongService()
+        self.choir_service = ChoirService()
+        self.current_category_id = None
+        self._choir_dialog = None
+
+    def on_kv_post(self, base_widget):
+        """Appelé après que le KV a été entièrement chargé"""
+        super().on_kv_post(base_widget)
+        # Connecter la barre de recherche
+        search_bar = self.ids.get("search_bar")
+        if search_bar:
+            search_bar._on_text = self._on_search_text
+
+    def _on_search_text(self, instance, text):
+        """Callback interne pour la barre de recherche"""
+        self.refresh_songs(text)
+
+    def _set_choir_ui_state(self, has_choir):
+        """Affiche/masque les éléments selon la présence d'une chorale"""
+        for name in ["search_bar", "category_scroll", "fab", "songs_layout",
+                      "songs_count_badge", "cat_count_badge"]:
+            widget = self.ids.get(name)
+            if widget:
+                widget.opacity = 1 if has_choir else 0
+                widget.disabled = not has_choir if hasattr(widget, "disabled") else False
+
+        no_choir = self.ids.get("no_choir_label")
+        if no_choir:
+            no_choir.opacity = 0 if has_choir else 1
+            no_choir.height = 0 if has_choir else dp(60)
+
+    def on_pre_enter(self, *args):
+        app = App.get_running_app()
+        if not app.current_choir:
+            self._set_choir_ui_state(False)
+            self.show_welcome_dialog()
+            return
+        self._set_choir_ui_state(True)
+        self.update_choir_selector()
+        self.refresh_categories()
+        self.refresh_songs()
+        header = self.ids.get("choir_header")
+        if header:
+            Clock.schedule_once(header.pulse_dot, 0.4)
+
+    def update_choir_selector(self):
+        app = App.get_running_app()
+        name = app.current_choir.name if app.current_choir else "Aucune chorale"
+        header = self.ids.get("choir_header")
+        if header:
+            lbl = header.ids.get("choir_name_lbl")
+            if lbl:
+                lbl.text = name
+
+    # ── Dialogues ────────────────────────────────────────────────────────────
+
+    def show_choir_switch_dialog(self, *args):
+        app = App.get_running_app()
+        if not app.current_choir:
+            self.show_welcome_dialog()
+            return
+
+        dialog_content = BoxLayout(orientation="vertical", spacing=dp(8), padding=dp(12))
+        dialog_content.add_widget(MDLabel(
+            text=f"Chorale active : {app.current_choir.name}",
+            font_style="Title", bold=True, theme_text_color="Primary"))
+
+        choirs = self.choir_service.list_user_choirs(app.current_user.id)
+        for choir in choirs:
+            is_active = choir.id == app.current_choir.id
+            btn = MDButton(
+                disabled=is_active,
+                on_release=lambda x, c=choir: self.switch_choir(c),
+                size_hint_y=None, height=dp(36))
+            btn.add_widget(MDButtonText(text=f"{'✓ ' if is_active else ''}{choir.name}"))
+            dialog_content.add_widget(btn)
+
+        create_btn = MDButton(on_release=lambda x: self.show_create_choir_dialog())
+        create_btn.add_widget(MDButtonText(text="Créer une chorale"))
+        dialog_content.add_widget(create_btn)
+
+        manage_btn = MDButton(on_release=lambda x: self.show_manage_choirs_dialog())
+        manage_btn.add_widget(MDButtonText(text="Gérer les chorales"))
+        dialog_content.add_widget(manage_btn)
+
+        close_btn = MDButton(on_release=lambda x: self._choir_dialog.dismiss())
+        close_btn.add_widget(MDButtonText(text="Fermer"))
+        dialog_content.add_widget(close_btn)
+
+        self._choir_dialog = MDDialog(
+            MDDialogHeadlineText(text="Chorales"),
+            MDDialogContentContainer(dialog_content),
+            size_hint=(0.85, 0.8))
+        self._choir_dialog.open()
+
+    def show_create_choir_dialog(self):
+        if self._choir_dialog:
+            self._choir_dialog.dismiss()
+
+        dialog_content = BoxLayout(orientation="vertical", spacing=dp(8), padding=dp(12))
+        name_field = MDTextField(
+            hint_text="Nom de la nouvelle chorale",
+            mode="round", size_hint_y=None, height=dp(48))
+        dialog_content.add_widget(name_field)
+
+        def _create_chorus(instance):
+            name = name_field.text.strip()
+            if not name:
+                return
+            app = App.get_running_app()
+            new_choir = self.choir_service.create_choir(name=name, owner_id=app.current_user.id)
+            app.current_choir = new_choir
+            AppConfig.set_active_choir_uuid(new_choir.uuid)
+            self._set_choir_ui_state(True)
+            self.update_choir_selector()
+            self.refresh_categories()
+            self.refresh_songs()
+            self._choir_dialog.dismiss()
+
+        btn_create = MDButton(on_release=_create_chorus)
+        btn_create.add_widget(MDButtonText(text="Créer"))
+        dialog_content.add_widget(btn_create)
+        cancel_btn = MDButton(on_release=lambda x: self._choir_dialog.dismiss())
+        cancel_btn.add_widget(MDButtonText(text="Annuler"))
+        dialog_content.add_widget(cancel_btn)
+
+        self._choir_dialog = MDDialog(
+            MDDialogHeadlineText(text="Nouvelle chorale"),
+            MDDialogContentContainer(dialog_content),
+            size_hint=(0.85, 0.35))
+        self._choir_dialog.open()
+
+    def show_manage_choirs_dialog(self):
+        if self._choir_dialog:
+            self._choir_dialog.dismiss()
+
+        app = App.get_running_app()
+        dialog_content = BoxLayout(orientation="vertical", spacing=dp(8), padding=dp(12))
+        choirs = self.choir_service.list_user_choirs(app.current_user.id)
+        for choir in choirs:
+            is_active = choir.id == app.current_choir.id
+            row = BoxLayout(orientation="horizontal", spacing=dp(8), size_hint_y=None, height=dp(36))
+            name_lbl = MDLabel(
+                text=choir.name, bold=is_active,
+                theme_text_color="Primary" if is_active else "Secondary", size_hint_x=0.7)
+            if not is_active:
+                row.add_widget(name_lbl)
+                activate_btn = MDButton(
+                    on_release=lambda x, c=choir: self.switch_choir(c), size_hint_x=0.3)
+                activate_btn.add_widget(MDButtonText(text="Activer"))
+                row.add_widget(activate_btn)
+            else:
+                row.add_widget(name_lbl)
+                row.add_widget(MDLabel(text="● Active", theme_text_color="Primary", size_hint_x=0.3))
+            dialog_content.add_widget(row)
+
+        close_btn = MDButton(on_release=lambda x: self._choir_dialog.dismiss())
+        close_btn.add_widget(MDButtonText(text="Fermer"))
+        dialog_content.add_widget(close_btn)
+
+        self._choir_dialog = MDDialog(
+            MDDialogHeadlineText(text="Gérer les chorales"),
+            MDDialogContentContainer(dialog_content),
+            size_hint=(0.85, 0.7))
+        self._choir_dialog.open()
+
+    def switch_choir(self, choir):
+        app = App.get_running_app()
+        app.current_choir = choir
+        AppConfig.set_active_choir_uuid(choir.uuid)
+        self._set_choir_ui_state(True)
+        self.update_choir_selector()
+        self.refresh_categories()
+        self.refresh_songs()
+        if self._choir_dialog:
+            self._choir_dialog.dismiss()
+
+    def show_welcome_dialog(self):
+        dialog_content = BoxLayout(orientation="vertical", spacing=dp(8), padding=dp(12))
+        dialog_content.add_widget(MDLabel(
+            text="Bienvenue\n\nAucune chorale n'existe encore.\nCréez votre première chorale pour commencer.",
+            font_style="Body", halign="center", theme_text_color="Secondary"))
+        btn_create_first = MDButton(on_release=lambda x: self._create_first_choir())
+        btn_create_first.add_widget(MDButtonText(text="Créer ma première chorale"))
+        dialog_content.add_widget(btn_create_first)
+
+        self._choir_dialog = MDDialog(
+            MDDialogHeadlineText(text="Bienvenue"),
+            MDDialogContentContainer(dialog_content),
+            size_hint=(0.85, 0.45))
+        self._choir_dialog.open()
+
+    def _create_first_choir(self):
+        if self._choir_dialog:
+            self._choir_dialog.dismiss()
+        app = App.get_running_app()
+        new_choir = self.choir_service.create_choir(name="Ma Chorale", owner_id=app.current_user.id)
+        app.current_choir = new_choir
+        AppConfig.set_active_choir_uuid(new_choir.uuid)
+        self._set_choir_ui_state(True)
+        self.update_choir_selector()
+        self.refresh_categories()
+        self.refresh_songs()
+
+    # ── Rafraîchissement données ────────────────────────────────────────────
+
+    def refresh_categories(self):
+        category_bar = self.ids.get("category_bar")
+        if not category_bar:
+            return
+        category_bar.clear_widgets()
+        app = App.get_running_app()
+        if not app.current_choir:
+            return
+
+        categories = self.song_service.list_categories(app.current_choir.id)
+        cat_badge = self.ids.get("cat_count_badge")
+        if cat_badge:
+            cat_badge.value = str(len(categories))
+
+        # Chip "Toutes"
+        category_bar.add_widget(CategoryChip(
+            text="Toutes", is_active=(self.current_category_id is None),
+            on_select=lambda: self.select_category(None)))
+
+        for cat in categories:
+            cat_id = cat["id"]
+            category_bar.add_widget(CategoryChip(
+                text=cat["name"], is_active=(self.current_category_id == cat_id),
+                on_select=lambda cid=cat_id: self.select_category(cid)))
+
+        # Recalcul largeur du scrollable
+        total_w = sum(c.width + dp(8) for c in category_bar.children) + dp(8)
+        category_bar.width = max(total_w, dp(400))
+
+    def select_category(self, category_id):
+        self.current_category_id = category_id
+        self.refresh_categories()
+        search_bar = self.ids.get("search_bar")
+        search_text = ""
+        if search_bar:
+            field = search_bar.ids.get("search_field")
+            if field:
+                search_text = field.text
+        self.refresh_songs(search_text)
+
+    def refresh_songs(self, search_text=""):
+        songs_layout = self.ids.get("songs_layout")
+        if not songs_layout:
+            return
+        songs_layout.clear_widgets()
+        app = App.get_running_app()
+        if not app.current_choir:
+            return
+
+        songs = self.song_service.search_songs(
+            app.current_choir.id, search_text, self.current_category_id)
+
+        songs_badge = self.ids.get("songs_count_badge")
+        if songs_badge:
+            songs_badge.value = str(len(songs))
+
+        categories = {c["id"]: c["name"] for c in self.song_service.list_categories(app.current_choir.id)}
+        for s in songs:
+            s.category_name = categories.get(s.category_id, "")
+            card = SongCard(song=s, on_click=self.go_to_song_detail)
+            songs_layout.add_widget(card)
+
+    # ── Navigation ──────────────────────────────────────────────────────────
+
+    def go_to_song_detail(self, song):
+        app = App.get_running_app()
+        app.current_song = song
+        app.open_screen("song_detail")
+
+    def go_to_add_song(self):
+        app = App.get_running_app()
+        app.current_song = None
+        app.open_screen("song_edit")
+
+
+# ── Chargement automatique du fichier KV (design séparé — Doc 10 §5) ─────────
+from kivy.lang import Builder
+import os as _os
+
+_kv_path = _os.path.join(_os.path.dirname(__file__), "home.kv")
+if _os.path.exists(_kv_path):
+    Builder.load_file(_kv_path)

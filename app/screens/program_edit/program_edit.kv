@@ -1,0 +1,98 @@
+#:kivy 2.3.1
+
+<ProgramEditScreen>
+    BoxLayout:
+        orientation: "vertical"
+
+        # Toolbar
+        MDTopAppBar:
+            elevation: 4
+            MDTopAppBarLeadingButtonContainer:
+                MDActionTopAppBarButton:
+                    icon: "arrow-left"
+                    on_release: root.go_back()
+            MDTopAppBarTitle:
+                id: toolbar_title
+                text: "Nouveau Programme"
+
+        # Scrollable content
+        ScrollView:
+            do_scroll_y: True
+            BoxLayout:
+                id: content
+                orientation: "vertical"
+                spacing: dp(12)
+                padding: dp(12)
+                size_hint_y: None
+                height: self.minimum_height
+
+                # Titre
+                MDTextField:
+                    id: title_field
+                    hint_text: "Titre du programme"
+                    mode: "filled"
+                    size_hint_y: None
+                    height: dp(56)
+
+                # Date
+                BoxLayout:
+                    orientation: "horizontal"
+                    spacing: dp(10)
+                    size_hint_y: None
+                    height: dp(48)
+
+                    MDLabel:
+                        id: date_lbl
+                        text: "Date: (à choisir)"
+                        font_style: "Body"
+
+                    MDButton:
+                        on_release: root.pick_date()
+                        MDButtonText:
+                            text: "Choisir la date"
+
+                # Chants du programme
+                MDLabel:
+                    text: "Chants du programme"
+                    font_style: "Title"
+                    bold: True
+
+                BoxLayout:
+                    id: songs_layout
+                    orientation: "vertical"
+                    spacing: dp(6)
+                    size_hint_y: None
+                    height: self.minimum_height
+
+                # Visibilité
+                MDLabel:
+                    text: "Visibilité"
+                    font_style: "Title"
+                    bold: True
+
+                BoxLayout:
+                    orientation: "horizontal"
+                    spacing: dp(10)
+                    size_hint_y: None
+                    height: dp(48)
+
+                    MDLabel:
+                        id: status_lbl
+                        text: "Statut: Privé"
+                        font_style: "Body"
+                        size_hint_x: 0.5
+
+                    Spinner:
+                        id: status_spin
+                        text: "Privé"
+                        values: "Privé", "Partagé", "Officiel"
+                        size_hint: None, None
+                        width: dp(130)
+                        height: dp(44)
+                        on_text: root._on_status(self, self.text)
+
+                # Save button
+                MDButton:
+                    on_release: root.save_program()
+                    MDButtonText:
+                        text: "Enregistrer"

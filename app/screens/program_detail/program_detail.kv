@@ -1,0 +1,47 @@
+#:kivy 2.3.1
+
+<ProgramDetailScreen>
+    BoxLayout:
+        orientation: "vertical"
+
+        # Toolbar
+        MDTopAppBar:
+            elevation: 4
+            MDTopAppBarLeadingButtonContainer:
+                MDActionTopAppBarButton:
+                    icon: "arrow-left"
+                    on_release: root.go_back()
+            MDTopAppBarTitle:
+                id: toolbar_title
+                text: "Programme"
+
+        # Scrollable content
+        ScrollView:
+            do_scroll_y: True
+            BoxLayout:
+                id: content
+                orientation: "vertical"
+                spacing: dp(12)
+                padding: dp(12)
+                size_hint_y: None
+                height: self.minimum_height
+
+        # Bottom buttons (Modifier / Supprimer)
+        BoxLayout:
+            orientation: "horizontal"
+            spacing: dp(10)
+            size_hint_y: None
+            height: dp(48)
+            padding: dp(12)
+
+            MDButton:
+                id: edit_btn
+                on_release: root.go_edit()
+                MDButtonText:
+                    text: "Modifier"
+
+            MDButton:
+                id: del_btn
+                on_release: root.confirm_delete()
+                MDButtonText:
+                    text: "Supprimer"

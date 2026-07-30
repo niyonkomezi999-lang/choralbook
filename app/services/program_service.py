@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from app.repositories.program_repository import ProgramRepository
 from app.repositories.choir_repository import ChoirRepository
 from app.repositories.song_repository import SongRepository
@@ -52,7 +52,7 @@ class ProgramService:
 
         # Set automatic expiration date (e.g. 1 day after event date)
         event_dt = datetime.strptime(event_date, "%Y-%m-%d")
-        exp_date = (event_dt + timedelta_dummy(days=1)).strftime("%Y-%m-%d")
+        exp_date = (event_dt + timedelta(days=1)).strftime("%Y-%m-%d")
 
         prog_uuid = str(uuid.uuid4())
         program = Program(
@@ -100,7 +100,7 @@ class ProgramService:
             mapped_songs.append((song, pos, func))
 
         event_dt = datetime.strptime(event_date, "%Y-%m-%d")
-        exp_date = (event_dt + timedelta_dummy(days=1)).strftime("%Y-%m-%d")
+        exp_date = (event_dt + timedelta(days=1)).strftime("%Y-%m-%d")
 
         existing.title = title.strip()
         existing.description = description
@@ -140,9 +140,3 @@ class ProgramService:
 
     def get_program(self, program_id):
         return self.program_repo.get_by_id(program_id)
-
-
-def timedelta_dummy(days):
-    # Standard timedelta wrapper
-    from datetime import timedelta
-    return timedelta(days=days)

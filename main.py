@@ -1,7 +1,10 @@
-import os
+#import os
 
 # Force SDL2 backend instead of ANGLE to avoid DLL error 1114
-os.environ["KIVY_GL_BACKEND"] = "sdl2"
+#os.environ["KIVY_GL_BACKEND"] = "sdl2"
+import os
+
+os.environ["KIVY_GL_BACKEND"] = "angle_sdl2"
 
 import uuid
 import traceback
@@ -17,27 +20,28 @@ from kivy.utils import platform
 from kivy.uix.boxlayout import BoxLayout
 
 from app.core.app_config import AppConfig
+from app.core.choir_manager import CurrentChoirManager
 from app.themes.theme_manager import ThemeManager
 from app.services.user_service import UserService
 from app.services.choir_service import ChoirService
 from app.services.song_service import SongService
 
 # Import Screens
-from app.screens.home_screen import HomeScreen
-from app.screens.song_detail_screen import SongDetailScreen
-from app.screens.song_edit_screen import SongEditScreen
+from app.screens.home.home import HomeScreen
+from app.screens.song_detail.song_detail import SongDetailScreen
+from app.screens.song_edit.song_edit import SongEditScreen
 from app.screens.song_reader_screen import SongReaderScreen
 from app.screens.song_history_screen import SongHistoryScreen
 from app.screens.qr_scanner_screen import QRScannerScreen
-from app.screens.programs_screen import ProgramsScreen
-from app.screens.program_edit_screen import ProgramEditScreen
-from app.screens.program_detail_screen import ProgramDetailScreen
-from app.screens.choir_screen import ChoirScreen
+from app.screens.programs.programs import ProgramsScreen
+from app.screens.program_edit.program_edit import ProgramEditScreen
+from app.screens.program_detail.program_detail import ProgramDetailScreen
+from app.screens.choir.choir import ChoirScreen
 from app.screens.members_screen import MembersScreen
-from app.screens.sync_screen import SyncScreen
-from app.screens.settings_screen import SettingsScreen
+from app.screens.sync.sync import SyncScreen
+from app.screens.settings.settings import SettingsScreen
 from app.screens.recycle_screen import RecycleScreen
-from app.screens.history_screen import HistoryScreen
+from app.screens.history.history import HistoryScreen
 
 
 NAV_TABS = [
@@ -49,7 +53,7 @@ NAV_TABS = [
 ]
 
 
-class BottomNavBar(BoxLayout):
+class BottomNavBar(MDBoxLayout):
     """Barre de navigation inférieure personnalisée."""
 
     def __init__(self, screen_manager, **kwargs):
@@ -62,21 +66,26 @@ class BottomNavBar(BoxLayout):
 
         self.buttons = {}
         for name, icon, label in NAV_TABS:
-            col = BoxLayout(orientation="vertical", padding="2dp")
+            col = BoxLayout(orientation="vertical", padding="0dp", spacing="0dp")
             btn = MDIconButton(
                 icon=icon,
                 theme_icon_color="Custom",
                 icon_color=(1, 1, 1, 0.6),
+                font_size="24dp",
+                size_hint=(1, None),
+                height="24dp",
                 on_release=lambda x, n=name: self.switch(n),
             )
             lbl = MDLabel(
                 text=label,
                 halign="center",
-                font_style="Caption",
+                font_style="Label",
+                role="medium",
                 theme_text_color="Custom",
                 text_color=(1, 1, 1, 0.6),
-                size_hint_y=None,
+                size_hint=(1, None),
                 height="14dp",
+                font_size="10sp",
             )
             col.add_widget(btn)
             col.add_widget(lbl)
@@ -101,14 +110,22 @@ class ChoralBookApp(MDApp):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.current_user = None
-        self.current_choir = None
         self.current_song = None
         self.current_program = None
         self.local_device_uuid = None
 
+        self.choir_manager = CurrentChoirManager()
         self.user_service = UserService()
         self.choir_service = ChoirService()
         self.song_service = SongService()
+
+    @property
+    def current_choir(self):
+        return self.choir_manager.current_choir
+
+    @current_choir.setter
+    def current_choir(self, value):
+        self.choir_manager.set_choir(value)
 
     def build(self):
         try:
@@ -135,27 +152,10 @@ class ChoralBookApp(MDApp):
         # Utilisateur local
         self.current_user = self.user_service.get_or_create_local_user(name="Boaz")
 
-        # Chorale par défaut
-        choirs = self.choir_service.list_user_choirs(self.current_user.id)
-        if not choirs:
-            self.current_choir = self.choir_service.create_choir(
-                name="Chorale Saint Paul",
-                description="Bibliothèque par défaut",
-                owner_id=self.current_user.id,
-            )
-            blocks_data = [
-                {"type": "VERSE",  "content": "Dieu nous appelle aujourd'hui à proclamer sa bonne nouvelle."},
-                {"type": "CHORUS", "content": "Gloire au Seigneur dans les cieux, paix sur la terre aux hommes qu'il aime !"},
-                {"type": "VERSE",  "content": "Marchons ensemble vers sa lumière pour chanter sa louange."},
-            ]
-            self.song_service.create_song(
-                choir_id=self.current_choir.id,
-                title="Dieu Nous Appelle",
-                blocks_data=blocks_data,
-                created_by=self.current_user.id,
-            )
-        else:
-            self.current_choir = choirs[0]
+        # Chorale active via CurrentChoirManager
+        self.choir_manager._user_id = self.current_user.id
+        # Ne pas créer de chorale par défaut — laisser l'écran d'accueil
+        # gérer l'affichage de la boîte de dialogue de bienvenue.
 
         # Thème
         theme_mgr = ThemeManager()
@@ -211,6 +211,10 @@ class ChoralBookApp(MDApp):
         """Revient à un onglet principal (intégré dans l'écran 'main')."""
         self.tab_sm.current = name
         self.root_sm.current = "main"
+        if name == "home":
+            home = self.tab_sm.get_screen("home")
+            if home:
+                home.on_pre_enter()
 
 
 if __name__ == "__main__":

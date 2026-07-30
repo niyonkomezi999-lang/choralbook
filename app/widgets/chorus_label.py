@@ -12,7 +12,7 @@ class ChorusLabel(MDLabel):
         self.text_content = text_content
         self.font_size_val = font_size_val
         
-        self.font_style = "Body1"
+        self.font_style = "Body"
         self.font_size = f"{self.font_size_val}sp"
         self.adaptive_height = True
         self.halign = "left"

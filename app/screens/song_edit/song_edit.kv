@@ -1,0 +1,80 @@
+#:kivy 2.3.1
+
+<SongEditScreen>
+    BoxLayout:
+        orientation: "vertical"
+
+        # Toolbar
+        MDTopAppBar:
+            elevation: 4
+            MDTopAppBarLeadingButtonContainer:
+                MDActionTopAppBarButton:
+                    icon: "arrow-left"
+                    on_release: root.go_back()
+            MDTopAppBarTitle:
+                id: toolbar_title
+                text: "Ajouter un chant"
+
+        # Scrollable content
+        ScrollView:
+            do_scroll_y: True
+            BoxLayout:
+                id: content_layout
+                orientation: "vertical"
+                spacing: dp(16)
+                padding: dp(16)
+                size_hint_y: None
+                height: self.minimum_height
+
+                # Song Title field
+                MDTextField:
+                    id: title_field
+                    hint_text: "Titre du chant"
+                    mode: "filled"
+                    size_hint_y: None
+                    height: dp(56)
+
+                # Category Spinner + Add Category button
+                BoxLayout:
+                    orientation: "horizontal"
+                    size_hint_y: None
+                    height: dp(48)
+                    spacing: dp(8)
+
+                    Spinner:
+                        id: category_spinner
+                        text: "Choisir Catégorie"
+                        values: ("Général",)
+                        size_hint: (0.85, 1)
+
+                    MDIconButton:
+                        icon: "plus"
+                        size_hint: (0.15, 1)
+                        on_release: root.show_add_category_dialog()
+
+                # Container for dynamic lyric blocks
+                BoxLayout:
+                    id: blocks_container
+                    orientation: "vertical"
+                    spacing: dp(12)
+                    size_hint_y: None
+                    height: self.minimum_height
+
+                # Buttons to Add Block
+                BoxLayout:
+                    orientation: "horizontal"
+                    spacing: dp(10)
+                    size_hint_y: None
+                    height: dp(48)
+
+                    MDButton:
+                        style: "filled"
+                        on_release: root.add_empty_block()
+                        MDButtonText:
+                            text: "+ Ajouter un Bloc"
+
+                    MDButton:
+                        style: "elevated"
+                        on_release: root.save_song()
+                        MDButtonText:
+                            text: "Enregistrer"

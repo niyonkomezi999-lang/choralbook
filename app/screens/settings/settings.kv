@@ -1,0 +1,141 @@
+#:kivy 2.3.1
+
+<SettingsScreen>
+    BoxLayout:
+        orientation: "vertical"
+
+        # Toolbar
+        MDTopAppBar:
+            elevation: 4
+            MDTopAppBarTitle:
+                text: "Paramètres & Statistiques"
+
+        # Scrollable content
+        ScrollView:
+            do_scroll_y: True
+            BoxLayout:
+                orientation: "vertical"
+                spacing: dp(16)
+                padding: dp(12)
+                size_hint_y: None
+                height: self.minimum_height
+
+                # 1. Dark Mode Panel
+                MDCard:
+                    orientation: "horizontal"
+                    padding: dp(12)
+                    spacing: dp(10)
+                    size_hint_y: None
+                    height: dp(60)
+                    radius: [dp(12), dp(12), dp(12), dp(12)]
+
+                    MDLabel:
+                        text: "Mode Sombre"
+                        font_style: "Title"
+                        role: "medium"
+                        bold: True
+
+                    MDIconButton:
+                        icon: "brightness-6"
+                        on_release: root.toggle_dark_mode()
+
+                # 2. Backup & Restore Panel
+                MDCard:
+                    orientation: "vertical"
+                    padding: dp(12)
+                    spacing: dp(10)
+                    size_hint_y: None
+                    height: dp(150)
+                    radius: [dp(12), dp(12), dp(12), dp(12)]
+
+                    MDLabel:
+                        text: "Sauvegarde & Restauration"
+                        font_style: "Title"
+                        role: "medium"
+                        bold: True
+
+                    MDLabel:
+                        id: backup_status
+                        text: "Dernière opération: --"
+                        font_style: "Label"
+                        theme_text_color: "Hint"
+
+                    BoxLayout:
+                        orientation: "horizontal"
+                        spacing: dp(10)
+
+                        MDButton:
+                            style: "elevated"
+                            on_release: root.create_backup()
+                            MDButtonText:
+                                text: "Créer Sauvegarde"
+
+                        MDButton:
+                            style: "elevated"
+                            on_release: root.restore_backup()
+                            MDButtonText:
+                                text: "Restaurer Sauvegarde"
+
+                # 3. Statistics Panel
+                MDCard:
+                    orientation: "vertical"
+                    padding: dp(12)
+                    spacing: dp(8)
+                    size_hint_y: None
+                    height: dp(160)
+                    radius: [dp(12), dp(12), dp(12), dp(12)]
+
+                    MDLabel:
+                        text: "Statistiques Chorale active"
+                        font_style: "Title"
+                        role: "medium"
+                        bold: True
+
+                    MDLabel:
+                        id: stats_songs
+                        text: "Nombre de chants: --"
+                        font_style: "Body"
+                        role: "medium"
+
+                    MDLabel:
+                        id: stats_categories
+                        text: "Nombre de catégories: --"
+                        font_style: "Body"
+                        role: "medium"
+
+                    MDLabel:
+                        id: stats_programs
+                        text: "Nombre de programmes: --"
+                        font_style: "Body"
+                        role: "medium"
+
+                # 4. Navigation card (Corbeille / Historique)
+                MDCard:
+                    orientation: "vertical"
+                    padding: dp(12)
+                    spacing: dp(10)
+                    size_hint_y: None
+                    height: dp(120)
+                    radius: [dp(12), dp(12), dp(12), dp(12)]
+
+                    MDLabel:
+                        text: "Gestion avancée"
+                        font_style: "Title"
+                        role: "medium"
+                        bold: True
+
+                    BoxLayout:
+                        orientation: "horizontal"
+                        spacing: dp(10)
+
+                        MDButton:
+                            style: "elevated"
+                            on_release: root.open_recycle()
+                            MDButtonText:
+                                text: "Corbeille"
+
+                        MDButton:
+                            style: "elevated"
+                            on_release: root.open_history()
+                            MDButtonText:
+                                text: "Historique"

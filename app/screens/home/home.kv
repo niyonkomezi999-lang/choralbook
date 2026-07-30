@@ -1,0 +1,318 @@
+#:kivy 2.3.1
+#:import C kivy.utils.get_color_from_hex
+
+<GradientBackground>
+    canvas.before:
+        Color:
+            rgba: 0.055, 0.063, 0.094, 1
+        Rectangle:
+            pos: self.pos
+            size: self.size
+        Color:
+            rgba: 0.486, 0.302, 1.0, 0.12
+        Ellipse:
+            pos: root.x - dp(50), root.top - dp(110)
+            size: dp(230), dp(230)
+        Color:
+            rgba: 0.267, 0.541, 1.0, 0.07
+        Ellipse:
+            pos: root.right - dp(160), root.y - dp(50)
+            size: dp(200), dp(200)
+
+<CategoryChip>
+    size_hint: None, None
+    height: dp(34)
+    padding: [dp(14), dp(6), dp(14), dp(6)]
+    canvas.before:
+        Color:
+            rgba: (0.486, 0.302, 1.0, 1) if root.is_active else (0.165, 0.18, 0.245, 1)
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(17)]
+        Color:
+            rgba: (0.267, 0.541, 1.0, 0.5) if root.is_active else (1, 1, 1, 0.08)
+        Line:
+            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(17))
+            width: 0.8
+    MDLabel:
+        text: root.text
+        font_size: "13sp"
+        bold: root.is_active
+        halign: "center"
+        valign: "center"
+        theme_text_color: "Custom"
+        text_color: (0.92, 0.93, 0.96, 1) if root.is_active else (0.55, 0.58, 0.68, 1)
+
+<GlassChoirHeader>
+    orientation: "horizontal"
+    size_hint_y: None
+    height: dp(72)
+    padding: [dp(16), dp(10), dp(16), dp(10)]
+    spacing: dp(14)
+    canvas.before:
+        Color:
+            rgba: 0, 0, 0, 0.30
+        RoundedRectangle:
+            pos: (self.x + dp(2), self.y - dp(3))
+            size: self.size
+            radius: [dp(20)]
+        Color:
+            rgba: 0.106, 0.118, 0.165, 1
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(20)]
+        Color:
+            rgba: 1, 1, 1, 0.04
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(20)]
+        Color:
+            rgba: 1, 1, 1, 0.08
+        Line:
+            rounded_rectangle: (self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(20))
+            width: 1.0
+        Color:
+            rgba: 0.486, 0.302, 1.0, 0.8
+        Line:
+            points: [self.x + dp(20), self.top - 1, self.x + self.width * 0.55, self.top - 1]
+            width: 1.5
+    AnchorLayout:
+        anchor_x: "center"
+        anchor_y: "center"
+        size_hint: None, 1
+        width: dp(46)
+        Widget:
+            size_hint: None, None
+            size: dp(46), dp(46)
+            canvas.before:
+                Color:
+                    rgba: 0.486, 0.302, 1.0, 0.15
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(13)]
+            MDLabel:
+                text: "🎶"
+                font_size: "22sp"
+                halign: "center"
+                valign: "center"
+                pos: self.parent.pos
+                size: self.parent.size
+    BoxLayout:
+        orientation: "vertical"
+        spacing: dp(2)
+        MDLabel:
+            text: "CHORALE ACTIVE"
+            font_size: "9sp"
+            bold: True
+            halign: "left"
+            theme_text_color: "Custom"
+            text_color: (0.486, 0.302, 1.0, 0.85)
+            size_hint_y: None
+            height: dp(14)
+        MDLabel:
+            id: choir_name_lbl
+            text: "Chargement…"
+            font_size: "16sp"
+            bold: True
+            halign: "left"
+            theme_text_color: "Custom"
+            text_color: (0.92, 0.93, 0.96, 1)
+            shorten: True
+            shorten_from: "right"
+    BoxLayout:
+        orientation: "vertical"
+        size_hint: None, None
+        size: dp(28), dp(52)
+        spacing: dp(4)
+        pos_hint: {"center_y": 0.5}
+        AnchorLayout:
+            anchor_x: "center"
+            anchor_y: "center"
+            size_hint_y: None
+            height: dp(14)
+            Widget:
+                id: status_dot
+                size_hint: None, None
+                size: dp(8), dp(8)
+                canvas.before:
+                    Color:
+                        rgba: 0.18, 0.82, 0.56, 1
+                    Ellipse:
+                        pos: self.pos
+                        size: self.size
+        MDIconButton:
+            icon: "chevron-down"
+            theme_icon_color: "Custom"
+            icon_color: (0.35, 0.38, 0.48, 0.9)
+            size_hint: None, None
+            size: dp(28), dp(28)
+
+<GlassSearchBar>
+    orientation: "horizontal"
+    size_hint_y: None
+    height: dp(50)
+    padding: [dp(14), dp(6), dp(14), dp(6)]
+    spacing: dp(8)
+    canvas.before:
+        Color:
+            rgba: 0.106, 0.118, 0.165, 1
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(25)]
+        Color:
+            rgba: 1, 1, 1, 0.08
+        Line:
+            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(25))
+            width: 0.8
+    MDLabel:
+        text: "🔍"
+        font_size: "17sp"
+        size_hint: None, None
+        size: dp(28), dp(38)
+        halign: "center"
+        valign: "center"
+    MDTextField:
+        id: search_field
+        hint_text: "Rechercher par numéro ou titre…"
+        mode: "filled"
+        fill_color_normal: 0, 0, 0, 0
+        fill_color_focus: 0, 0, 0, 0
+        line_color_normal: 0, 0, 0, 0
+        line_color_focus: 0.486, 0.302, 1.0, 1
+        text_color_normal: 0.92, 0.93, 0.96, 1
+        font_size: "14sp"
+
+<StatsBadge>
+    orientation: "vertical"
+    size_hint: None, None
+    size: dp(72), dp(62)
+    padding: [dp(8), dp(6), dp(8), dp(6)]
+    canvas.before:
+        Color:
+            rgba: 0.133, 0.145, 0.196, 1
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(14)]
+        Color:
+            rgba: 1, 1, 1, 0.08
+        Line:
+            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(14))
+            width: 0.8
+    MDLabel:
+        text: root.icon
+        font_size: "16sp"
+        halign: "center"
+        size_hint_y: None
+        height: dp(22)
+    MDLabel:
+        id: value_lbl
+        text: root.value
+        font_size: "15sp"
+        bold: True
+        halign: "center"
+        theme_text_color: "Custom"
+        text_color: 0.267, 0.541, 1.0, 1
+        size_hint_y: None
+        height: dp(20)
+    MDLabel:
+        text: root.label
+        font_size: "9sp"
+        halign: "center"
+        theme_text_color: "Custom"
+        text_color: 0.35, 0.38, 0.48, 1
+
+<HomeScreen>
+    canvas.before:
+        Color:
+            rgba: 0.055, 0.063, 0.094, 1
+        Rectangle:
+            pos: self.pos
+            size: self.size
+
+    BoxLayout:
+        orientation: "vertical"
+        spacing: dp(12)
+        padding: [dp(16), dp(14), dp(16), dp(8)]
+
+        # 1. Header glassmorphique
+        GlassChoirHeader:
+            id: choir_header
+            on_touch_down: root.show_choir_switch_dialog() if self.collide_point(args[1].pos[0], args[1].pos[1]) else None
+
+        # 2. Bandeau de statistiques
+        BoxLayout:
+            orientation: "horizontal"
+            size_hint_y: None
+            height: dp(66)
+            spacing: dp(10)
+            Widget:  # spacer
+            StatsBadge:
+                id: songs_count_badge
+                icon: "🎵"
+                value: "—"
+                label: "Chants"
+            StatsBadge:
+                id: cat_count_badge
+                icon: "🏷️"
+                value: "—"
+                label: "Catégories"
+
+        # 3. Barre de recherche
+        GlassSearchBar:
+            id: search_bar
+
+        # 4. Chips catégories
+        ScrollView:
+            id: category_scroll
+            size_hint_y: None
+            height: dp(38)
+            do_scroll_x: True
+            do_scroll_y: False
+            bar_color: 0, 0, 0, 0
+            bar_inactive_color: 0, 0, 0, 0
+            BoxLayout:
+                id: category_bar
+                orientation: "horizontal"
+                size_hint: None, None
+                height: dp(38)
+                spacing: dp(8)
+                width: dp(400)
+
+        # 5. Label aucune chorale
+        MDLabel:
+            id: no_choir_label
+            text: "Aucune chorale n'existe encore.\nCréez votre première chorale pour commencer."
+            font_style: "Body"
+            halign: "center"
+            theme_text_color: "Custom"
+            text_color: 0.35, 0.38, 0.48, 1
+            size_hint_y: None
+            height: dp(60)
+            opacity: 0
+
+        # 6. Liste des chants
+        ScrollView:
+            do_scroll_y: True
+            GridLayout:
+                id: songs_layout
+                cols: 1
+                spacing: dp(8)
+                size_hint_y: None
+                padding: [0, dp(4), 0, dp(70)]
+                height: self.minimum_height
+
+    # 7. FAB
+    MDFabButton:
+        id: fab
+        icon: "plus"
+        pos_hint: {"right": 0.94, "y": 0.03}
+        elevation: 8
+        md_bg_color: 0.486, 0.302, 1.0, 1
+        icon_color: 1, 1, 1, 1
+        on_release: root.go_to_add_song()

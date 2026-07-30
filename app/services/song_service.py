@@ -1,5 +1,4 @@
 import json
-import json
 import uuid
 from datetime import datetime, timedelta
 from app.repositories.song_repository import SongRepository

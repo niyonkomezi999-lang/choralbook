@@ -39,6 +39,12 @@ class ChoirService:
             raise ChoirNotFoundError(f"Choir with ID {choir_id} not found.")
         return choir
 
+    def get_choir_by_uuid(self, choir_uuid):
+        choir = self.choir_repo.get_by_uuid(choir_uuid)
+        if not choir:
+            return None
+        return choir
+
     def get_members(self, choir_id):
         return self.choir_repo.get_members(choir_id)
 

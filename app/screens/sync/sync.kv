@@ -1,0 +1,143 @@
+#:kivy 2.3.1
+
+<SyncScreen>
+    BoxLayout:
+        orientation: "vertical"
+
+        # Toolbar
+        MDTopAppBar:
+            elevation: 4
+            MDTopAppBarTitle:
+                text: "Synchronisation Hors-Ligne"
+
+        # Scrollable content
+        ScrollView:
+            do_scroll_y: True
+            BoxLayout:
+                id: content
+                orientation: "vertical"
+                spacing: dp(16)
+                padding: dp(12)
+                size_hint_y: None
+                height: self.minimum_height
+
+                # Sync Status Panel
+                MDCard:
+                    orientation: "vertical"
+                    padding: dp(12)
+                    spacing: dp(6)
+                    size_hint_y: None
+                    height: dp(100)
+                    radius: [dp(12), dp(12), dp(12), dp(12)]
+
+                    MDLabel:
+                        id: status_lbl
+                        text: "Statut: Inactif"
+                        font_style: "Title"
+                        bold: True
+
+                    MDLabel:
+                        id: progress_lbl
+                        text: "Prêt à synchroniser"
+                        font_style: "Body"
+                        theme_text_color: "Secondary"
+
+                # Host (share) card
+                MDCard:
+                    orientation: "vertical"
+                    padding: dp(12)
+                    spacing: dp(10)
+                    size_hint_y: None
+                    height: dp(330)
+                    radius: [dp(12), dp(12), dp(12), dp(12)]
+
+                    MDLabel:
+                        text: "Hôte (Partager)"
+                        font_style: "Title"
+                        bold: True
+
+                    MDLabel:
+                        id: ip_lbl
+                        text: "Mon IP: --"
+                        font_style: "Label"
+
+                    AsyncImage:
+                        id: qr_img
+                        size_hint_y: None
+                        height: dp(160)
+                        fit_mode: "contain"
+                        source: ""
+
+                    MDLabel:
+                        id: payload_lbl
+                        text: ""
+                        font_style: "Label"
+                        theme_text_color: "Secondary"
+
+                    MDButton:
+                        on_release: root.copy_payload()
+                        MDButtonText:
+                            text: "Copier le code"
+
+                    MDButton:
+                        on_release: root.start_hosting()
+                        MDButtonText:
+                            text: "Démarrer le Serveur"
+
+                # Client (connect) card
+                MDCard:
+                    orientation: "vertical"
+                    padding: dp(12)
+                    spacing: dp(10)
+                    size_hint_y: None
+                    height: dp(260)
+                    radius: [dp(12), dp(12), dp(12), dp(12)]
+
+                    MDLabel:
+                        text: "Client (Se Connecter)"
+                        font_style: "Title"
+                        bold: True
+
+                    MDLabel:
+                        text: "Scannez / collez le code QR de l'hôte, ou saisissez son IP."
+                        font_style: "Label"
+                        theme_text_color: "Secondary"
+
+                    MDTextField:
+                        id: payload_field
+                        hint_text: "Coller le code de session (QR)"
+                        mode: "filled"
+                        size_hint_y: None
+                        height: dp(48)
+
+                    MDTextField:
+                        id: peer_ip_field
+                        hint_text: "Adresse IP de l'hôte"
+                        text: "127.0.0.1"
+                        size_hint_y: None
+                        height: dp(48)
+
+                    MDButton:
+                        on_release: root.start_connecting()
+                        MDButtonText:
+                            text: "Se Connecter"
+
+                    MDButton:
+                        on_release: root.open_scanner()
+                        MDButtonText:
+                            text: "Scanner QR"
+
+                # Conflicts section
+                MDLabel:
+                    text: "Conflits Détectés (A résoudre)"
+                    font_style: "Title"
+                    bold: True
+                    size_hint_y: None
+                    height: dp(30)
+
+                BoxLayout:
+                    id: conflicts_layout
+                    orientation: "vertical"
+                    spacing: dp(10)
+                    size_hint_y: None
+                    height: self.minimum_height

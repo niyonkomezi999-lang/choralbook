@@ -1,0 +1,38 @@
+#:kivy 2.3.1
+
+<SongReaderScreen>
+    BoxLayout:
+        orientation: "vertical"
+
+        # Reader control bar (Zoom buttons and Close button)
+        BoxLayout:
+            orientation: "horizontal"
+            size_hint_y: None
+            height: dp(48)
+            padding: dp(10)
+            spacing: dp(15)
+
+            MDIconButton:
+                icon: "magnify-minus"
+                on_release: root.zoom_out()
+
+            MDIconButton:
+                icon: "magnify-plus"
+                on_release: root.zoom_in()
+
+            Widget:  # Spacer
+
+            MDIconButton:
+                icon: "fullscreen-exit"
+                on_release: root.exit_reader()
+
+        # Scrollable lyrics area
+        ScrollView:
+            do_scroll_y: True
+            BoxLayout:
+                id: lyrics_layout
+                orientation: "vertical"
+                spacing: dp(20)
+                padding: dp(20)
+                size_hint_y: None
+                height: self.minimum_height

@@ -1,6 +1,6 @@
 from kivymd.uix.screen import MDScreen
-from kivymd.uix.button import MDRaisedButton, MDIconButton
-from kivymd.uix.toolbar import MDTopAppBar
+from kivymd.uix.button import MDButton, MDIconButton, MDButtonText
+from kivymd.uix.appbar import MDTopAppBar, MDTopAppBarLeadingButtonContainer, MDActionTopAppBarButton, MDTopAppBarTitle
 from kivymd.uix.card import MDCard
 from kivymd.uix.label import MDLabel
 from kivy.uix.boxlayout import BoxLayout
@@ -10,6 +10,7 @@ from kivy.metrics import dp
 from app.services.song_service import SongService
 from app.services.choir_service import ChoirService
 from app.core.constants import ROLE_ADMIN, ROLE_CHOIR_MASTER
+from app.core.choir_manager import CurrentChoirManager
 
 
 class RecycleScreen(MDScreen):
@@ -23,8 +24,13 @@ class RecycleScreen(MDScreen):
 
     def build_ui(self):
         main_layout = BoxLayout(orientation="vertical")
-        self.toolbar = MDTopAppBar(title="Corbeille", elevation=4,
-                                   left_action_items=[["arrow-left", self.go_back]])
+        self.toolbar = MDTopAppBar(elevation=4)
+        self.toolbar_title = MDTopAppBarTitle(text="Corbeille")
+        self.toolbar.add_widget(self.toolbar_title)
+        leading_container = MDTopAppBarLeadingButtonContainer()
+        back_btn = MDActionTopAppBarButton(icon="arrow-left", on_release=self.go_back)
+        leading_container.add_widget(back_btn)
+        self.toolbar.add_widget(leading_container)
         main_layout.add_widget(self.toolbar)
 
         scroll = ScrollView(do_scroll_y=True)
@@ -35,14 +41,23 @@ class RecycleScreen(MDScreen):
 
         # Admin actions (RM072)
         admin_box = BoxLayout(orientation="horizontal", spacing=dp(10), size_hint_y=None, height=dp(44), padding=[dp(12), 0, dp(12), 0])
-        self.purge_old_btn = MDRaisedButton(text="Purger > 30 j", on_release=self.do_purge_old)
-        self.empty_btn = MDRaisedButton(text="Tout vider", on_release=self.do_empty, md_bg_color=(0.8, 0.2, 0.2, 1))
+        self.purge_old_btn = MDButton(on_release=self.do_purge_old)
+        self.purge_old_btn.add_widget(MDButtonText(text="Purger > 30 j"))
+        self.empty_btn = MDButton(on_release=self.do_empty, md_bg_color=(0.8, 0.2, 0.2, 1))
+        self.empty_btn.add_widget(MDButtonText(text="Tout vider"))
         admin_box.add_widget(self.purge_old_btn)
         admin_box.add_widget(self.empty_btn)
         main_layout.add_widget(admin_box)
         self.add_widget(main_layout)
 
     def on_pre_enter(self, *args):
+        self.refresh()
+        CurrentChoirManager().bind(on_choir_changed=self._on_choir_changed)
+
+    def on_leave(self, *args):
+        CurrentChoirManager().unbind(on_choir_changed=self._on_choir_changed)
+
+    def _on_choir_changed(self, manager, choir):
         self.refresh()
 
     def refresh(self):
@@ -58,24 +73,24 @@ class RecycleScreen(MDScreen):
 
         items = self.song_service.get_recycle_bin_songs(app.current_choir.id)
         if not items:
-            self.list_layout.add_widget(MDLabel(text="Corbeille vide.", font_style="Body1"))
+            self.list_layout.add_widget(MDLabel(text="Corbeille vide.", font_style="Body"))
             return
 
         for item in items:
             song = item["song"]
             card = MDCard(orientation="vertical", spacing=dp(6), padding=dp(10),
                           size_hint_y=None, height=dp(110), radius=[dp(8)] * 4)
-            card.add_widget(MDLabel(text=f"{song.number:03d} - {song.title}", font_style="Subtitle1", bold=True))
+            card.add_widget(MDLabel(text=f"{song.number:03d} - {song.title}", font_style="Title", bold=True))
             who = item.get("deleted_by_name") or "?"
             card.add_widget(MDLabel(text=f"Supprimé le {item['deleted_at']} par {who}",
-                                    font_style="Caption", theme_text_color="Secondary"))
+                                    font_style="Label", theme_text_color="Secondary"))
             btn_box = BoxLayout(orientation="horizontal", spacing=dp(10), size_hint_y=None, height=dp(36))
             if can_write:
-                btn_box.add_widget(MDRaisedButton(
+                btn_box.add_widget(MDButton(
                     text="Restaurer",
                     on_release=lambda x, u=song.uuid: self.do_restore(u)))
             if can_admin:
-                btn_box.add_widget(MDRaisedButton(
+                btn_box.add_widget(MDButton(
                     text="Supprimer définitivement",
                     on_release=lambda x, u=song.uuid: self.do_purge(u)))
             card.add_widget(btn_box)

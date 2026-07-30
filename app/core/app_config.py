@@ -40,8 +40,29 @@ class AppConfig:
     def get_db_path(cls):
         return os.path.join(cls.get_data_dir(), cls.DB_NAME)
 
+    ACTIVE_CHOIR_FILE = "active_choir.txt"
+
+    @classmethod
+    def get_active_choir_uuid(cls):
+        uuid_file = os.path.join(cls.get_data_dir(), cls.ACTIVE_CHOIR_FILE)
+        if os.path.exists(uuid_file):
+            with open(uuid_file, "r") as f:
+                return f.read().strip() or None
+        return None
+
+    @classmethod
+    def set_active_choir_uuid(cls, choir_uuid):
+        uuid_file = os.path.join(cls.get_data_dir(), cls.ACTIVE_CHOIR_FILE)
+        with open(uuid_file, "w") as f:
+            f.write(choir_uuid)
+
     @classmethod
     def get_backup_dir(cls):
-        backup_path = os.path.join(cls.get_data_dir(), "backups")
-        os.makedirs(backup_path, exist_ok=True)
-        return backup_path
+        """
+        Retourne le chemin du dossier de sauvegardes (Doc 3 §10).
+        Conforme à l'architecture décrite dans Doc 10 §4.1.
+        Crée le dossier s'il n'existe pas.
+        """
+        backup_dir = os.path.join(cls.get_data_dir(), "backups")
+        os.makedirs(backup_dir, exist_ok=True)
+        return backup_dir
