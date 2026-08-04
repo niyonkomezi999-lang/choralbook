@@ -36,3 +36,15 @@
                 padding: dp(20)
                 size_hint_y: None
                 height: self.minimum_height
+                canvas.before:
+                    Color:
+                        rgba: 1, 1, 1, 0.08
+                    RoundedRectangle:
+                        pos: self.pos
+                        size: self.size
+                        radius: [dp(12)]
+
+                # Add some bottom padding to prevent content from touching bottom
+                Widget:
+                    size_hint_y: None
+                    height: dp(20)

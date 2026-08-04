@@ -6,12 +6,14 @@ Structure : screens/song_detail/ (Doc 10 §5)
 """
 
 from kivymd.uix.screen import MDScreen
-from kivymd.uix.button import MDIconButton
+from kivymd.uix.boxlayout import BoxLayout
 from kivy.app import App
+from kivy.metrics import dp
 from app.widgets.chorus_label import ChorusLabel
 from app.services.song_service import SongService
 from app.services.choir_service import ChoirService
 from app.core.constants import ROLE_ADMIN, ROLE_CHOIR_MASTER
+from kivymd.uix.button import MDIconButton
 
 
 class SongDetailScreen(MDScreen):
@@ -19,7 +21,6 @@ class SongDetailScreen(MDScreen):
         super().__init__(**kwargs)
         self.song_service = SongService()
         self.choir_service = ChoirService()
-        self.fav_btn = None
 
     def on_pre_enter(self, *args):
         app = App.get_running_app()
@@ -36,35 +37,31 @@ class SongDetailScreen(MDScreen):
         if toolbar_title:
             toolbar_title.text = f"{num_str} - {song.title}"
 
-        # Clear previous contents
-        content_layout = self.ids.get("content_layout")
-        if not content_layout:
-            return
-        content_layout.clear_widgets()
-
-        # Action toolbar (Favorite, Edit, Delete, Fullscreen, History)
+        # References to permanent widgets
         action_bar = self.ids.get("action_bar")
-        if action_bar:
-            action_bar.clear_widgets()
+        spacer = self.ids.get("spacer")
+        content_layout = self.ids.get("content_layout")
+        if not (action_bar and spacer and content_layout):
+            return
 
-            # Favorite Button
+        # Update favorite button state directly
+        fav_btn = self.ids.get("fav_btn")
+        if fav_btn:
             is_fav = self.song_service.is_favorite(app.current_user.id, song.id)
-            fav_icon = "star" if is_fav else "star-outline"
-            self.fav_btn = MDIconButton(
-                icon=fav_icon,
-                theme_icon_color="Custom",
-                icon_color=(1, 0.75, 0, 1) if is_fav else (0.5, 0.5, 0.5, 1),
-                on_release=self.toggle_favorite
-            )
-            action_bar.add_widget(self.fav_btn)
+            fav_btn.icon = "star" if is_fav else "star-outline"
+            fav_btn.icon_color = (1, 0.75, 0, 1) if is_fav else (0.5, 0.5, 0.5, 1)
 
-            # Check permissions for Edit/Delete
+        # Update edit/delete buttons based on permissions
+        edit_delete_container = self.ids.get("edit_delete_container")
+        if edit_delete_container:
+            edit_delete_container.clear_widgets()
             role = self.choir_service.get_user_role(app.current_choir.id, app.current_user.id)
             has_write = role in [ROLE_ADMIN, ROLE_CHOIR_MASTER]
-
             if has_write:
                 edit_btn = MDIconButton(
                     icon="pencil",
+                    theme_icon_color="Custom",
+                    icon_color=(0.267, 0.541, 1.0, 1),
                     on_release=self.go_to_edit
                 )
                 delete_btn = MDIconButton(
@@ -73,30 +70,21 @@ class SongDetailScreen(MDScreen):
                     icon_color=(0.9, 0.2, 0.2, 1),
                     on_release=self.delete_song
                 )
-                action_bar.add_widget(edit_btn)
-                action_bar.add_widget(delete_btn)
+                edit_delete_container.add_widget(edit_btn)
+                edit_delete_container.add_widget(delete_btn)
 
-            # Fullscreen reader button
-            fullscreen_btn = MDIconButton(
-                icon="fullscreen",
-                on_release=self.go_to_reader
-            )
-            action_bar.add_widget(fullscreen_btn)
-
-            # Version history button
-            history_btn = MDIconButton(
-                icon="history",
-                on_release=self.go_to_history
-            )
-            action_bar.add_widget(history_btn)
-
-        # Lyrics blocks
+        # Refresh lyrics display: clear then rebuild
+        content_layout.clear_widgets()
+        # Re-add the permanent UI components
+        content_layout.add_widget(action_bar)
+        content_layout.add_widget(spacer)
+        # Add lyric blocks
         for block in song.blocks:
             # Block type label
             block_header = ChorusLabel(
                 block_type=block.type,
                 text_content=f"{block.type.capitalize()}:",
-                font_size_val=14,
+                font_size_val=16,
                 bold=True
             )
             content_layout.add_widget(block_header)
@@ -105,24 +93,25 @@ class SongDetailScreen(MDScreen):
             block_body = ChorusLabel(
                 block_type=block.type,
                 text_content=block.content,
-                font_size_val=18
+                font_size_val=20
             )
             content_layout.add_widget(block_body)
 
     def toggle_favorite(self, instance):
         app = App.get_running_app()
         song = app.current_song
-        is_fav = self.song_service.is_favorite(app.current_user.id, song.id)
-        if is_fav:
+        if not song:
+            return
+        
+        current_is_fav = self.song_service.is_favorite(app.current_user.id, song.id)
+        if current_is_fav:
             self.song_service.remove_favorite(app.current_user.id, song.id)
-            if self.fav_btn:
-                self.fav_btn.icon = "star-outline"
-                self.fav_btn.icon_color = (0.5, 0.5, 0.5, 1)
+            instance.icon = "star-outline"
+            instance.icon_color = (0.5, 0.5, 0.5, 1)
         else:
             self.song_service.add_favorite(app.current_user.id, song.id)
-            if self.fav_btn:
-                self.fav_btn.icon = "star"
-                self.fav_btn.icon_color = (1, 0.75, 0, 1)
+            instance.icon = "star"
+            instance.icon_color = (1, 0.75, 0, 1)
 
     def delete_song(self, instance):
         app = App.get_running_app()
@@ -142,7 +131,7 @@ class SongDetailScreen(MDScreen):
         App.get_running_app().goto_tab("home")
 
 
-# ── Chargement automatique du fichier KV (design séparé — Doc 10 §5) ─────────
+# Chargement automatique du fichier KV (design séparé — Doc 10 §5)
 from kivy.lang import Builder
 import os as _os
 

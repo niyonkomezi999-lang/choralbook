@@ -13,14 +13,24 @@
         # Scrollable content
         ScrollView:
             do_scroll_y: True
+            bar_width: dp(4)
             BoxLayout:
                 orientation: "vertical"
                 spacing: dp(16)
-                padding: dp(12)
+                padding: dp(16)
                 size_hint_y: None
                 height: self.minimum_height
 
-                # Choirs list container
+                # ── Mes Chorales (liste) ─────────────────────────────────────
+                MDLabel:
+                    text: "Mes Chorales"
+                    font_style: "Headline"
+                    role: "medium"
+                    bold: True
+                    size_hint_y: None
+                    height: dp(32)
+                    theme_text_color: "Primary"
+
                 GridLayout:
                     id: choirs_layout
                     cols: 1
@@ -28,82 +38,173 @@
                     size_hint_y: None
                     height: self.minimum_height
 
-                # Creation / Join Form
+                # ── Créer / Rejoindre une Chorale ─────────────────────────────
                 MDCard:
                     orientation: "vertical"
-                    spacing: dp(10)
-                    padding: dp(12)
+                    spacing: dp(12)
+                    padding: dp(16)
                     size_hint_y: None
-                    height: dp(220)
-                    radius: [dp(12), dp(12), dp(12), dp(12)]
+                    height: self.minimum_height
+                    radius: [dp(16), dp(16), dp(16), dp(16)]
+                    elevation: 3
+                    md_bg_color: self.theme_cls.surfaceContainerHighColor if self.theme_cls else (0.95, 0.95, 0.98, 1)
+
+                    MDLabel:
+                        text: "Créer ou Rejoindre"
+                        font_style: "Headline"
+                        role: "small"
+                        bold: True
+                        size_hint_y: None
+                        height: dp(28)
+                        theme_text_color: "Primary"
+
+                    # Section Créer
+                    MDLabel:
+                        text: "Nouvelle chorale"
+                        font_style: "Title"
+                        role: "medium"
+                        bold: True
+                        size_hint_y: None
+                        height: dp(24)
+                        theme_text_color: "Secondary"
 
                     MDTextField:
                         id: choir_name_field
                         hint_text: "Nom de la nouvelle chorale"
+                        mode: "filled"
                         size_hint_y: None
-                        height: dp(48)
+                        height: dp(56)
+                        font_size: "16sp"
 
                     MDButton:
                         style: "elevated"
                         on_release: root.create_choir()
+                        size_hint_y: None
+                        height: dp(48)
                         MDButtonText:
                             text: "Créer une Chorale"
+                            font_style: "Label"
+                            role: "large"
+                            font_size: "14sp"
+
+                    # Séparateur
+                    BoxLayout:
+                        size_hint_y: None
+                        height: dp(1)
+                        canvas:
+                            Color:
+                                rgba: 0.6, 0.6, 0.6, 1
+                            Rectangle:
+                                pos: self.pos
+                                size: self.size
+
+                    # Section Rejoindre
+                    MDLabel:
+                        text: "Rejoindre une chorale existante"
+                        font_style: "Title"
+                        role: "medium"
+                        bold: True
+                        size_hint_y: None
+                        height: dp(24)
+                        theme_text_color: "Secondary"
 
                     MDTextField:
                         id: join_code_field
                         hint_text: "Code d'invitation (UUID)"
+                        mode: "filled"
+                        size_hint_y: None
+                        height: dp(56)
+                        font_size: "16sp"
+
+                    BoxLayout:
+                        orientation: "horizontal"
+                        spacing: dp(8)
                         size_hint_y: None
                         height: dp(48)
 
-                    MDButton:
-                        style: "elevated"
-                        on_release: root.join_choir()
-                        MDButtonText:
-                            text: "Rejoindre une Chorale"
+                        MDButton:
+                            style: "elevated"
+                            on_release: root.join_choir()
+                            size_hint_x: 0.6
+                            MDButtonText:
+                                text: "Rejoindre"
+                                font_style: "Label"
+                                role: "large"
+                                font_size: "14sp"
 
-                    MDButton:
-                        style: "filled"
-                        on_release: root.open_scanner()
-                        MDButtonText:
-                            text: "Scanner QR"
+                        MDButton:
+                            style: "filled"
+                            on_release: root.open_scanner()
+                            size_hint_x: 0.4
+                            MDButtonText:
+                                text: "Scanner QR"
+                                font_style: "Label"
+                                role: "large"
+                                font_size: "14sp"
 
-                # Invitation QR card
+                # ── Invitation (QR Code) ──────────────────────────────────────
                 MDCard:
                     id: invite_card
                     orientation: "vertical"
-                    spacing: dp(8)
-                    padding: dp(12)
+                    spacing: dp(12)
+                    padding: dp(16)
                     size_hint_y: None
-                    height: dp(250)
-                    radius: [dp(12), dp(12), dp(12), dp(12)]
+                    height: self.minimum_height
+                    radius: [dp(16), dp(16), dp(16), dp(16)]
+                    elevation: 3
+                    md_bg_color: self.theme_cls.surfaceContainerHighColor if self.theme_cls else (0.95, 0.95, 0.98, 1)
 
                     MDLabel:
-                        text: "Code d'invitation de la chorale active"
-                        font_style: "Title"
+                        text: "Invitation - Chorale Active"
+                        font_style: "Headline"
+                        role: "small"
                         bold: True
+                        size_hint_y: None
+                        height: dp(28)
+                        theme_text_color: "Primary"
 
                     AsyncImage:
                         id: invite_qr
                         size_hint_y: None
-                        height: dp(150)
+                        height: dp(200)
                         fit_mode: "contain"
                         source: ""
+                        radius: [dp(8), dp(8), dp(8), dp(8)]
 
                     MDLabel:
                         id: invite_payload
                         text: ""
-                        font_style: "Label"
+                        font_style: "Body"
+                        role: "medium"
                         theme_text_color: "Secondary"
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
+                        halign: "center"
 
                     MDButton:
                         style: "elevated"
                         on_release: root.copy_invite()
+                        size_hint_y: None
+                        height: dp(48)
+                        pos_hint: {"center_x": 0.5}
+                        width: dp(200)
                         MDButtonText:
                             text: "Copier le code"
+                            font_style: "Label"
+                            role: "large"
+                            font_size: "14sp"
 
-                # Members button
+                # ── Gérer les membres ─────────────────────────────────────────
                 MDButton:
                     style: "elevated"
                     on_release: root.open_members()
+                    size_hint_y: None
+                    height: dp(56)
+                    pos_hint: {"center_x": 0.5}
+                    width: dp(280)
                     MDButtonText:
                         text: "Gérer les membres"
+                        font_style: "Label"
+                        role: "large"
+                        font_size: "14sp"

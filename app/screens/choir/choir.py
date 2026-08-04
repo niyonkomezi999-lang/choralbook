@@ -128,12 +128,17 @@ class ChoirScreen(MDScreen):
         if not name_field:
             return
         name = name_field.text.strip()
-        if name:
+        if not name:
+            name_field.text = "Nom requis"
+            return
+        try:
             new_choir = self.choir_service.create_choir(name, owner_id=app.current_user.id)
             app.current_choir = new_choir
             AppConfig.set_active_choir_uuid(new_choir.uuid)
             name_field.text = ""
             self.refresh_list()
+        except Exception as e:
+            name_field.text = f"Erreur: {e}"
 
     def join_choir(self, instance=None):
         app = App.get_running_app()
@@ -145,19 +150,21 @@ class ChoirScreen(MDScreen):
             return
         data = QRManager.parse_sync_payload(raw)
         if data is None:
+            join_field.text = "Code invalide"
             return
         if QRManager.is_expired(data):
-            join_field.text = ""
+            join_field.text = "Code expiré"
             return
         uuid_str = data.get("choir_uuid")
         if not uuid_str:
+            join_field.text = "Code invalide"
             return
         try:
             self.choir_service.join_choir(uuid_str, app.current_user.id)
             join_field.text = ""
             self.refresh_list()
-        except Exception:
-            pass
+        except Exception as e:
+            join_field.text = f"Erreur: {e}"
 
     @property
     def join_code_field(self):

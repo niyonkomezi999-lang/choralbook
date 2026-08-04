@@ -1,13 +1,18 @@
+"""
+MembersScreen — Gestion des membres et rôles d'une chorale
+Design séparé dans members.kv (Doc 10 §5)
+Kivy 2.3.1 / KivyMD 2.0.1.dev0
+Structure : screens/members/ (Doc 10 §5)
+"""
+
 import uuid
 from kivymd.uix.screen import MDScreen
-from kivymd.uix.button import MDButton, MDIconButton, MDButtonText
+from kivymd.uix.button import MDButton, MDButtonText
 from kivymd.uix.textfield import MDTextField
-from kivymd.uix.appbar import MDTopAppBar, MDTopAppBarLeadingButtonContainer, MDActionTopAppBarButton, MDTopAppBarTitle
 from kivymd.uix.card import MDCard
 from kivymd.uix.label import MDLabel
 from kivymd.uix.dialog import MDDialog, MDDialogButtonContainer, MDDialogHeadlineText, MDDialogSupportingText
 from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
 from kivy.app import App
 from kivy.metrics import dp
@@ -15,6 +20,7 @@ from app.services.choir_service import ChoirService
 from app.services.user_service import UserService
 from app.core.constants import ROLE_ADMIN, ROLE_CHOIR_MASTER, ROLE_MEMBER, ALL_ROLES, role_label
 from app.core.choir_manager import CurrentChoirManager
+
 
 ROLE_CHOICES = [(role_label(r), r) for r in ALL_ROLES]
 
@@ -27,25 +33,6 @@ class MembersScreen(MDScreen):
         self.choir_service = ChoirService()
         self.user_service = UserService()
         self._dialog = None
-        self.build_ui()
-
-    def build_ui(self):
-        main_layout = BoxLayout(orientation="vertical")
-        self.toolbar = MDTopAppBar(elevation=4)
-        self.toolbar_title = MDTopAppBarTitle(text="Membres de la chorale")
-        self.toolbar.add_widget(self.toolbar_title)
-        leading_container = MDTopAppBarLeadingButtonContainer()
-        back_btn = MDActionTopAppBarButton(icon="arrow-left", on_release=self.go_back)
-        leading_container.add_widget(back_btn)
-        self.toolbar.add_widget(leading_container)
-        main_layout.add_widget(self.toolbar)
-
-        scroll = ScrollView(do_scroll_y=True)
-        self.list_layout = BoxLayout(orientation="vertical", spacing=dp(8), padding=dp(12), size_hint_y=None)
-        self.list_layout.bind(minimum_height=self.list_layout.setter('height'))
-        scroll.add_widget(self.list_layout)
-        main_layout.add_widget(scroll)
-        self.add_widget(main_layout)
 
     def on_pre_enter(self, *args):
         self.refresh()
@@ -58,16 +45,23 @@ class MembersScreen(MDScreen):
         self.refresh()
 
     def refresh(self):
-        self.list_layout.clear_widgets()
+        list_layout = self.ids.get("list_layout")
+        if not list_layout:
+            return
+        list_layout.clear_widgets()
         app = App.get_running_app()
         if not app.current_choir:
             return
-        self.toolbar_title.text = f"Membres — {app.current_choir.name}"
+
+        toolbar_title = self.ids.get("toolbar_title")
+        if toolbar_title:
+            toolbar_title.text = f"Membres — {app.current_choir.name}"
+
         my_role = self.choir_service.get_user_role(app.current_choir.id, app.current_user.id)
         is_admin = my_role == ROLE_ADMIN
 
         members = self.choir_service.get_members(app.current_choir.id)
-        self.list_layout.add_widget(MDLabel(
+        list_layout.add_widget(MDLabel(
             text=f"{len(members)} membre(s)", font_style="Title", role="medium", bold=True))
 
         # Admin: add a member by UUID
@@ -80,7 +74,7 @@ class MembersScreen(MDScreen):
             add_btn = MDButton(style="elevated", on_release=self.add_member)
             add_btn.add_widget(MDButtonText(text="Ajouter"))
             add_card.add_widget(add_btn)
-            self.list_layout.add_widget(add_card)
+            list_layout.add_widget(add_card)
 
         for user, role, joined in members:
             card = MDCard(orientation="horizontal", spacing=dp(10), padding=dp(10),
@@ -99,11 +93,12 @@ class MembersScreen(MDScreen):
                 card.add_widget(spin)
 
                 if user.id != app.current_user.id:
-                    card.add_widget(MDButton(
-                        text="Retirer", style="elevated", on_release=lambda x, u=user: self.confirm_remove(u)))
+                    btn = MDButton(style="elevated", on_release=lambda x, u=user: self.confirm_remove(u))
+                    btn.add_widget(MDButtonText(text="Retirer"))
+                    card.add_widget(btn)
             else:
                 card.add_widget(MDLabel(text=role_label(role), font_style="Body", role="large"))
-            self.list_layout.add_widget(card)
+            list_layout.add_widget(card)
 
     def change_role(self, user_id, new_label):
         app = App.get_running_app()
@@ -179,3 +174,12 @@ class MembersScreen(MDScreen):
 
     def go_back(self, *args):
         App.get_running_app().goto_tab("choirs")
+
+
+# ── Chargement automatique du fichier KV (design séparé — Doc 10 §5) ─────────
+from kivy.lang import Builder
+import os as _os
+
+_kv_path = _os.path.join(_os.path.dirname(__file__), "members.kv")
+if _os.path.exists(_kv_path):
+    Builder.load_file(_kv_path)

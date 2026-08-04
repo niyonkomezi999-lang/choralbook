@@ -46,7 +46,7 @@ class HistoryScreen(MDScreen):
         if logs:
             for log in logs[:30]:
                 content.add_widget(MDLabel(
-                    text=f"{log['created_at']} — {log.get('user_name') or '?'}: {log['action']} ({log['object_type']})",
+                    text=f"{log['created_at']} — {log['user_name'] or '?'}: {log['action']} ({log['object_type']})",
                     font_style="Label", theme_text_color="Secondary"))
         else:
             content.add_widget(MDLabel(text="Aucune activité enregistrée.", font_style="Label", theme_text_color="Secondary"))

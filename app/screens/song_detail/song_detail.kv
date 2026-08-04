@@ -1,6 +1,15 @@
 #:kivy 2.3.1
+#:import C kivy.utils.get_color_from_hex
+#:import dp kivy.metrics.dp
 
 <SongDetailScreen>
+    canvas.before:
+        Color:
+            rgba: 0.055, 0.063, 0.094, 1
+        Rectangle:
+            pos: self.pos
+            size: self.size
+
     BoxLayout:
         orientation: "vertical"
 
@@ -25,6 +34,13 @@
                 padding: dp(16)
                 size_hint_y: None
                 height: self.minimum_height
+                canvas.before:
+                    Color:
+                        rgba: 1, 1, 1, 0.08
+                    RoundedRectangle:
+                        pos: self.pos
+                        size: self.size
+                        radius: [dp(12)]
 
                 # Action toolbar (favorite, edit, delete, fullscreen, history)
                 BoxLayout:
@@ -33,3 +49,39 @@
                     size_hint_y: None
                     height: dp(48)
                     spacing: dp(10)
+
+                    # Favorite button (always present)
+                    MDIconButton:
+                        id: fav_btn
+                        icon: "star-outline"
+                        theme_icon_color: "Custom"
+                        icon_color: (0.5, 0.5, 0.5, 1)
+                        on_release: root.toggle_favorite(self)
+
+                    # Container for edit and delete buttons (shown only if user has write permissions)
+                    BoxLayout:
+                        id: edit_delete_container
+                        orientation: "horizontal"
+                        size_hint_y: None
+                        height: dp(0)  # Will be adjusted by Python code
+                        spacing: dp(5)
+
+                    # Fullscreen reader button (always present)
+                    MDIconButton:
+                        id: fullscreen_btn
+                        icon: "fullscreen"
+                        theme_icon_color: "Custom"
+                        on_release: root.go_to_reader(self)
+
+                    # Version history button (always present)
+                    MDIconButton:
+                        id: history_btn
+                        icon: "history"
+                        theme_icon_color: "Custom"
+                        on_release: root.go_to_history(self)
+
+                # Add some bottom padding to prevent content from touching bottom
+                Widget:
+                    id: spacer
+                    size_hint_y: None
+                    height: dp(20)

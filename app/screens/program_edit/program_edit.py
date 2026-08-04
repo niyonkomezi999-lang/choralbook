@@ -34,15 +34,28 @@ class ProgramEditScreen(MDScreen):
 
     def pick_date(self, instance=None):
         from kivymd.uix.pickers import MDModalDatePicker
+        from datetime import date
 
-        def on_date(instance, value, date_value):
-            self.selected_date = value.strftime("%Y-%m-%d")
-            date_lbl = self.ids.get("date_lbl")
-            if date_lbl:
-                date_lbl.text = f"Date: {self.selected_date}"
+        def on_ok(instance, *args):
+            selected = picker.get_date()
+            if selected:
+                value = selected[0]
+                self.selected_date = value.strftime("%Y-%m-%d")
+                date_lbl = self.ids.get("date_lbl")
+                if date_lbl:
+                    date_lbl.text = f"Date: {self.selected_date}"
+            picker.dismiss()
+
+        def on_cancel(instance, *args):
+            picker.dismiss()
+
+        def on_edit(instance, *args):
+            # L'icône stylo ouvre l'édition de la date en texte
+            # Le picker gère cela automatiquement, pas besoin d'action spéciale
+            pass
 
         picker = MDModalDatePicker()
-        picker.bind(on_save=on_date)
+        picker.bind(on_ok=on_ok, on_cancel=on_cancel, on_edit=on_edit)
         picker.open()
 
     def on_pre_enter(self, *args):

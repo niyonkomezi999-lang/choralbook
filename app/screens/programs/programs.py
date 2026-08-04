@@ -50,7 +50,7 @@ class ProgramsScreen(MDScreen):
         btn_archived = self.ids.get("btn_archived")
         app = App.get_running_app()
         if btn_upcoming:
-            btn_upcoming.md_bg_color = app.theme_cls.primary_color
+            btn_upcoming.md_bg_color = app.theme_cls.primaryColor
         if btn_archived:
             btn_archived.md_bg_color = (0.5, 0.5, 0.5, 1)
         self.refresh_list()
@@ -61,7 +61,7 @@ class ProgramsScreen(MDScreen):
         btn_archived = self.ids.get("btn_archived")
         app = App.get_running_app()
         if btn_archived:
-            btn_archived.md_bg_color = app.theme_cls.primary_color
+            btn_archived.md_bg_color = app.theme_cls.primaryColor
         if btn_upcoming:
             btn_upcoming.md_bg_color = (0.5, 0.5, 0.5, 1)
         self.refresh_list()

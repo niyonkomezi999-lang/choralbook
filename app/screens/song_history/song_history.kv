@@ -1,0 +1,27 @@
+#:kivy 2.3.1
+
+<SongHistoryScreen>
+    BoxLayout:
+        orientation: "vertical"
+
+        # Toolbar
+        MDTopAppBar:
+            elevation: 4
+            MDTopAppBarTitle:
+                id: toolbar_title
+                text: "Historique du chant"
+            MDTopAppBarLeadingButtonContainer:
+                MDActionTopAppBarButton:
+                    icon: "arrow-left"
+                    on_release: root.go_back()
+
+        # Scrollable content area
+        ScrollView:
+            do_scroll_y: True
+            BoxLayout:
+                id: content
+                orientation: "vertical"
+                spacing: dp(10)
+                padding: dp(12)
+                size_hint_y: None
+                height: self.minimum_height

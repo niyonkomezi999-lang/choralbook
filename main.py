@@ -25,22 +25,23 @@ from app.themes.theme_manager import ThemeManager
 from app.services.user_service import UserService
 from app.services.choir_service import ChoirService
 from app.services.song_service import SongService
+from app.widgets.bottom_nav import LightGlassBottomNavBar
 
 # Import Screens
 from app.screens.home.home import HomeScreen
 from app.screens.song_detail.song_detail import SongDetailScreen
 from app.screens.song_edit.song_edit import SongEditScreen
-from app.screens.song_reader_screen import SongReaderScreen
-from app.screens.song_history_screen import SongHistoryScreen
-from app.screens.qr_scanner_screen import QRScannerScreen
+from app.screens.song_reader.song_reader import SongReaderScreen
+from app.screens.song_history.song_history import SongHistoryScreen
+from app.screens.qr_scanner.qr_scanner import QRScannerScreen
 from app.screens.programs.programs import ProgramsScreen
 from app.screens.program_edit.program_edit import ProgramEditScreen
 from app.screens.program_detail.program_detail import ProgramDetailScreen
 from app.screens.choir.choir import ChoirScreen
-from app.screens.members_screen import MembersScreen
+from app.screens.members.members import MembersScreen
 from app.screens.sync.sync import SyncScreen
 from app.screens.settings.settings import SettingsScreen
-from app.screens.recycle_screen import RecycleScreen
+from app.screens.recycle.recycle import RecycleScreen
 from app.screens.history.history import HistoryScreen
 
 
@@ -51,58 +52,6 @@ NAV_TABS = [
     ("sync",     "sync",                  "Synchro"),
     ("settings", "cog",                   "Paramètres"),
 ]
-
-
-class BottomNavBar(MDBoxLayout):
-    """Barre de navigation inférieure personnalisée."""
-
-    def __init__(self, screen_manager, **kwargs):
-        super().__init__(**kwargs)
-        self.sm = screen_manager
-        self.orientation = "horizontal"
-        self.size_hint_y = None
-        self.height = "56dp"
-        self.md_bg_color = (0.12, 0.12, 0.12, 1)
-
-        self.buttons = {}
-        for name, icon, label in NAV_TABS:
-            col = BoxLayout(orientation="vertical", padding="0dp", spacing="0dp")
-            btn = MDIconButton(
-                icon=icon,
-                theme_icon_color="Custom",
-                icon_color=(1, 1, 1, 0.6),
-                font_size="24dp",
-                size_hint=(1, None),
-                height="24dp",
-                on_release=lambda x, n=name: self.switch(n),
-            )
-            lbl = MDLabel(
-                text=label,
-                halign="center",
-                font_style="Label",
-                role="medium",
-                theme_text_color="Custom",
-                text_color=(1, 1, 1, 0.6),
-                size_hint=(1, None),
-                height="14dp",
-                font_size="10sp",
-            )
-            col.add_widget(btn)
-            col.add_widget(lbl)
-            self.add_widget(col)
-            self.buttons[name] = (btn, lbl)
-
-        self.highlight("home")
-
-    def switch(self, name):
-        self.sm.current = name
-        self.highlight(name)
-
-    def highlight(self, active):
-        for name, (btn, lbl) in self.buttons.items():
-            color = (0.4, 0.8, 0.6, 1) if name == active else (1, 1, 1, 0.6)
-            btn.icon_color = color
-            lbl.text_color = color
 
 
 class ChoralBookApp(MDApp):
@@ -170,7 +119,7 @@ class ChoralBookApp(MDApp):
         tab_sm.add_widget(SettingsScreen(name="settings"))
 
         # Barre de navigation inférieure
-        nav_bar = BottomNavBar(screen_manager=tab_sm)
+        nav_bar = LightGlassBottomNavBar(screen_manager=tab_sm)
 
         # Layout principal : onglets + barre nav
         main_layout = BoxLayout(orientation="vertical")

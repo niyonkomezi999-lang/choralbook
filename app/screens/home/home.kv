@@ -154,38 +154,61 @@
 <GlassSearchBar>
     orientation: "horizontal"
     size_hint_y: None
-    height: dp(50)
-    padding: [dp(14), dp(6), dp(14), dp(6)]
+    height: dp(56)
+    padding: [dp(16), dp(4), dp(12), dp(4)]
     spacing: dp(8)
     canvas.before:
+        # Ombre extrêmement douce type Apple (Depth elevation)
         Color:
-            rgba: 0.106, 0.118, 0.165, 1
+            rgba: 0, 0, 0, root.shadow_alpha
+        RoundedRectangle:
+            pos: (self.x, self.y - dp(1.5))
+            size: self.size
+            radius: [dp(28)]
+        # Fond verre blanc très lumineux 82% (rgba 255, 255, 255, 0.82)
+        Color:
+            rgba: 1, 1, 1, 0.82
         RoundedRectangle:
             pos: self.pos
             size: self.size
-            radius: [dp(25)]
+            radius: [dp(28)]
+        # Bordure fine 1dp (#E2E8F0 -> #8B5CF6 au focus via animation 180ms)
         Color:
-            rgba: 1, 1, 1, 0.08
+            rgba: root.border_color
         Line:
-            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(25))
-            width: 0.8
-    MDLabel:
-        text: "🔍"
-        font_size: "17sp"
-        size_hint: None, None
-        size: dp(28), dp(38)
-        halign: "center"
-        valign: "center"
-    MDTextField:
+            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(28))
+            width: 1.0
+
+    # Icône gauche (magnify - #64748B, 20dp)
+    MDIconButton:
+        icon: "magnify"
+        theme_icon_color: "Custom"
+        icon_color: 0.392, 0.455, 0.545, 1  # #64748B
+        user_font_size: dp(20)
+        pos_hint: {"center_y": 0.5}
+
+    # Champ de texte principal (TextInput 100% transparent, zéro rectangle intérieur)
+    TextInput:
         id: search_field
-        hint_text: "Rechercher par numéro ou titre…"
-        mode: "filled"
-        fill_color_normal: 0, 0, 0, 0
-        fill_color_focus: 0, 0, 0, 0
-        line_color_normal: 0, 0, 0, 0
-        line_color_focus: 0.486, 0.302, 1.0, 1
-        text_color_normal: 0.92, 0.93, 0.96, 1
-        font_size: "14sp"
+        hint_text: "Rechercher un chant..."
+        multiline: False
+        background_color: 0, 0, 0, 0
+        background_normal: ""
+        background_active: ""
+        foreground_color: 0.059, 0.090, 0.165, 1       # #0F172A
+        hint_text_color: 0.580, 0.639, 0.722, 1      # #94A3B8
+        cursor_color: 0.545, 0.361, 0.965, 1         # #8B5CF6
+        font_size: "16sp"
+        padding: [0, dp(14), 0, dp(14)]
+        pos_hint: {"center_y": 0.5}
+
+    # Icône droite (tune - #64748B, 20dp)
+    MDIconButton:
+        icon: "tune"
+        theme_icon_color: "Custom"
+        icon_color: 0.392, 0.455, 0.545, 1  # #64748B
+        user_font_size: dp(20)
+        pos_hint: {"center_y": 0.5}
 
 <StatsBadge>
     orientation: "vertical"
@@ -240,34 +263,11 @@
         spacing: dp(12)
         padding: [dp(16), dp(14), dp(16), dp(8)]
 
-        # 1. Header glassmorphique
-        GlassChoirHeader:
-            id: choir_header
-            on_touch_down: root.show_choir_switch_dialog() if self.collide_point(args[1].pos[0], args[1].pos[1]) else None
-
-        # 2. Bandeau de statistiques
-        BoxLayout:
-            orientation: "horizontal"
-            size_hint_y: None
-            height: dp(66)
-            spacing: dp(10)
-            Widget:  # spacer
-            StatsBadge:
-                id: songs_count_badge
-                icon: "🎵"
-                value: "—"
-                label: "Chants"
-            StatsBadge:
-                id: cat_count_badge
-                icon: "🏷️"
-                value: "—"
-                label: "Catégories"
-
-        # 3. Barre de recherche
+        # 1. Barre de recherche
         GlassSearchBar:
             id: search_bar
 
-        # 4. Chips catégories
+        # 2. Chips catégories
         ScrollView:
             id: category_scroll
             size_hint_y: None
@@ -284,7 +284,7 @@
                 spacing: dp(8)
                 width: dp(400)
 
-        # 5. Label aucune chorale
+        # 3. Label aucune chorale
         MDLabel:
             id: no_choir_label
             text: "Aucune chorale n'existe encore.\nCréez votre première chorale pour commencer."
@@ -296,7 +296,7 @@
             height: dp(60)
             opacity: 0
 
-        # 6. Liste des chants
+        # 4. Liste des chants
         ScrollView:
             do_scroll_y: True
             GridLayout:
@@ -307,7 +307,7 @@
                 padding: [0, dp(4), 0, dp(70)]
                 height: self.minimum_height
 
-    # 7. FAB
+    # 5. FAB
     MDFabButton:
         id: fab
         icon: "plus"

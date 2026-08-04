@@ -1,0 +1,47 @@
+#:kivy 2.3.1
+
+<RecycleScreen>
+    BoxLayout:
+        orientation: "vertical"
+
+        # Toolbar
+        MDTopAppBar:
+            elevation: 4
+            MDTopAppBarTitle:
+                text: "Corbeille"
+            MDTopAppBarLeadingButtonContainer:
+                MDActionTopAppBarButton:
+                    icon: "arrow-left"
+                    on_release: root.go_back()
+
+        # Scrollable content area
+        ScrollView:
+            do_scroll_y: True
+            BoxLayout:
+                id: list_layout
+                orientation: "vertical"
+                spacing: dp(8)
+                padding: dp(12)
+                size_hint_y: None
+                height: self.minimum_height
+
+        # Admin actions (RM072)
+        BoxLayout:
+            orientation: "horizontal"
+            spacing: dp(10)
+            size_hint_y: None
+            height: dp(44)
+            padding: [dp(12), 0, dp(12), 0]
+
+            MDButton:
+                id: purge_old_btn
+                on_release: root.do_purge_old()
+                MDButtonText:
+                    text: "Purger > 30 j"
+
+            MDButton:
+                id: empty_btn
+                md_bg_color: 0.8, 0.2, 0.2, 1
+                on_release: root.do_empty()
+                MDButtonText:
+                    text: "Tout vider"

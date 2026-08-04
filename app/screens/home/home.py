@@ -17,7 +17,7 @@ from kivy.uix.gridlayout import GridLayout
 from kivy.app import App
 from kivy.metrics import dp
 from kivy.clock import Clock
-from kivy.properties import StringProperty, BooleanProperty, ObjectProperty
+from kivy.properties import StringProperty, BooleanProperty, ObjectProperty, ListProperty, NumericProperty
 from app.widgets.song_card import SongCard
 from app.services.song_service import SongService
 from app.services.choir_service import ChoirService
@@ -76,7 +76,12 @@ class GlassChoirHeader(BoxLayout):
 
 
 class GlassSearchBar(BoxLayout):
-    """Barre de recherche glassmorphique — design dans home.kv"""
+    """Barre de recherche glassmorphique premium 10/10 — Design System ChoralBook"""
+    is_focused = BooleanProperty(False)
+    border_color = ListProperty([0.886, 0.910, 0.941, 1.0])  # #E2E8F0 (Normal)
+    shadow_alpha = NumericProperty(0.035)                    # Ombre extrêmement douce Apple (Normal)
+    text = StringProperty("")
+
     def __init__(self, on_text=None, **kwargs):
         self._on_text = on_text
         super().__init__(**kwargs)
@@ -85,8 +90,24 @@ class GlassSearchBar(BoxLayout):
         """Appelé après que le KV a été chargé"""
         super().on_kv_post(base_widget)
         field = self.ids.get("search_field")
-        if field and self._on_text:
-            field.bind(text=self._on_text)
+        if field:
+            field.bind(text=self._on_field_text_change)
+            field.bind(focus=self._on_focus_change)
+            if self._on_text:
+                field.bind(text=self._on_text)
+
+    def _on_field_text_change(self, instance, value):
+        self.text = value
+        if self._on_text:
+            self._on_text(instance, value)
+
+    def _on_focus_change(self, instance, value):
+        from kivy.animation import Animation
+        self.is_focused = value
+        target_border = [0.545, 0.361, 0.965, 1.0] if value else [0.886, 0.910, 0.941, 1.0] # #8B5CF6 vs #E2E8F0
+        target_shadow = 0.065 if value else 0.035
+        anim = Animation(border_color=target_border, shadow_alpha=target_shadow, duration=0.18, transition="out_quad")
+        anim.start(self)
 
 
 class StatsBadge(BoxLayout):
@@ -210,7 +231,7 @@ class HomeScreen(MDScreen):
         dialog_content = BoxLayout(orientation="vertical", spacing=dp(8), padding=dp(12))
         name_field = MDTextField(
             hint_text="Nom de la nouvelle chorale",
-            mode="round", size_hint_y=None, height=dp(48))
+            mode="filled", size_hint_y=None, height=dp(48))
         dialog_content.add_widget(name_field)
 
         def _create_chorus(instance):

@@ -1,0 +1,27 @@
+#:kivy 2.3.1
+
+<MembersScreen>
+    BoxLayout:
+        orientation: "vertical"
+
+        # Toolbar
+        MDTopAppBar:
+            elevation: 4
+            MDTopAppBarTitle:
+                id: toolbar_title
+                text: "Membres de la chorale"
+            MDTopAppBarLeadingButtonContainer:
+                MDActionTopAppBarButton:
+                    icon: "arrow-left"
+                    on_release: root.go_back()
+
+        # Scrollable content area
+        ScrollView:
+            do_scroll_y: True
+            BoxLayout:
+                id: list_layout
+                orientation: "vertical"
+                spacing: dp(8)
+                padding: dp(12)
+                size_hint_y: None
+                height: self.minimum_height
