@@ -1,7 +1,4 @@
-#import os
 
-# Force SDL2 backend instead of ANGLE to avoid DLL error 1114
-#os.environ["KIVY_GL_BACKEND"] = "sdl2"
 import os
 
 os.environ["KIVY_GL_BACKEND"] = "angle_sdl2"

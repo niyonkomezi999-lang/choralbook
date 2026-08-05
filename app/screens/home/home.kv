@@ -250,10 +250,62 @@
         theme_text_color: "Custom"
         text_color: 0.35, 0.38, 0.48, 1
 
+<ChoralAppBar@BoxLayout>:
+    orientation: "horizontal"
+    size_hint_y: None
+    height: dp(64)
+    padding: [dp(8), 0, dp(8), 0]
+    spacing: dp(12)
+    canvas.before:
+        Color:
+            rgba: (1, 1, 1, 1) if app.theme_cls.theme_style == "Light" else (0.055, 0.063, 0.094, 1)
+        Rectangle:
+            pos: self.pos
+            size: self.size
+
+    MDIconButton:
+        icon: "menu"
+        pos_hint: {"center_y": .5}
+        theme_icon_color: "Custom"
+        icon_color: (0.1, 0.1, 0.1, 1) if app.theme_cls.theme_style == "Light" else (0.9, 0.9, 0.9, 1)
+
+    Widget: # Spacer gauche
+
+    BoxLayout:
+        orientation: "vertical"
+        size_hint_x: None
+        width: dp(140)
+        pos_hint: {"center_y": .5}
+        spacing: dp(-4)
+        MDIcon:
+            icon: "music-note"
+            size_hint: None, None
+            size: dp(24), dp(24)
+            pos_hint: {"center_x": .5}
+            theme_icon_color: "Custom"
+            icon_color: (0.486, 0.302, 1.0, 1)
+        MDLabel:
+            text: "ChoralBook"
+            font_style: "Headline"
+            role: "small"
+            halign: "center"
+            bold: True
+            theme_text_color: "Custom"
+            text_color: (0.1, 0.1, 0.2, 1) if app.theme_cls.theme_style == "Light" else (0.9, 0.9, 1, 1)
+
+    Widget: # Spacer droite
+
+    MDIconButton:
+        icon: "weather-sunny" if app.theme_cls.theme_style == "Light" else "weather-night"
+        pos_hint: {"center_y": .5}
+        on_release: app.toggle_theme()
+        theme_icon_color: "Custom"
+        icon_color: (0.1, 0.1, 0.1, 1) if app.theme_cls.theme_style == "Light" else (0.9, 0.9, 0.9, 1)
+
 <HomeScreen>
     canvas.before:
         Color:
-            rgba: 0.055, 0.063, 0.094, 1
+            rgba: (0.98, 0.98, 1, 1) if app.theme_cls.theme_style == "Light" else (0.055, 0.063, 0.094, 1)
         Rectangle:
             pos: self.pos
             size: self.size
@@ -261,11 +313,18 @@
     BoxLayout:
         orientation: "vertical"
         spacing: dp(12)
-        padding: [dp(16), dp(14), dp(16), dp(8)]
 
-        # 1. Barre de recherche
-        GlassSearchBar:
-            id: search_bar
+        # 0. AppBar
+        ChoralAppBar:
+
+        BoxLayout:
+            orientation: "vertical"
+            spacing: dp(12)
+            padding: [dp(16), dp(0), dp(16), dp(8)]
+
+            # 1. Barre de recherche
+            GlassSearchBar:
+                id: search_bar
 
         # 2. Chips catégories
         ScrollView:
