@@ -1,6 +1,7 @@
 from kivy.utils import platform
 from kivy.event import EventDispatcher
 from kivy.properties import StringProperty
+from kivy.core.window import Window
 
 class ThemeManager(EventDispatcher):
     theme_style = StringProperty("Light")  # Light or Dark
@@ -23,6 +24,14 @@ class ThemeManager(EventDispatcher):
         app.theme_cls.theme_style = self.theme_style
         app.theme_cls.primary_palette = "Blue"
         app.theme_cls.accent_palette = "Green"
+        if self.theme_style == "Light":
+            Window.clearcolor = (0.98, 0.98, 1.0, 1.0)
+            if hasattr(app.theme_cls, "backgroundColor"):
+                app.theme_cls.backgroundColor = (0.98, 0.98, 1.0, 1.0)
+        else:
+            Window.clearcolor = (0.055, 0.063, 0.094, 1.0)
+            if hasattr(app.theme_cls, "backgroundColor"):
+                app.theme_cls.backgroundColor = (0.055, 0.063, 0.094, 1.0)
 
     def get_chorus_color(self):
         """
