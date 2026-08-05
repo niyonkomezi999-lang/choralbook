@@ -31,7 +31,35 @@ C_FAV_OFF        = (148/255, 163/255, 184/255, 1.0)   # #94A3B8  Favori inactif
 C_FAV_ON         = (139/255, 92/255, 246/255, 1.0)    # #8B5CF6  Favori actif (Violet ChoralBook)
 C_CHEVRON        = (148/255, 163/255, 184/255, 1.0)   # #94A3B8  Chevron
 
-# Couleurs des dots de catégorie
+import zlib
+
+# ── 20 Couleurs officielles pour les catégories (calculées par hash) ───────────
+CATEGORY_DOT_COLORS = [
+    (124/255, 77/255, 255/255, 1.0),   # 1. Violet Indigo
+    (59/255, 130/255, 246/255, 1.0),   # 2. Bleu Royal
+    (16/255, 185/255, 129/255, 1.0),   # 3. Vert Émeraude
+    (236/255, 72/255, 153/255, 1.0),   # 4. Rose Magenta
+    (245/255, 158/255, 11/255, 1.0),   # 5. Orange Ambre
+    (20/255, 184/255, 166/255, 1.0),   # 6. Cyan / Teal
+    (249/255, 115/255, 22/255, 1.0),   # 7. Orange Profond
+    (168/255, 85/255, 247/255, 1.0),   # 8. Pourpre
+    (14/255, 165/255, 233/255, 1.0),   # 9. Bleu Ciel
+    (132/255, 204/255, 22/255, 1.0),   # 10. Vert Lime
+    (239/255, 68/255, 68/255, 1.0),    # 11. Rouge Crayon
+    (251/255, 113/255, 133/255, 1.0),  # 12. Rose Corail
+    (234/255, 179/255, 8/255, 1.0),    # 13. Jaune Or
+    (52/255, 211/255, 153/255, 1.0),   # 14. Vert Menthe
+    (99/255, 102/255, 241/255, 1.0),   # 15. Bleu Indigo
+    (217/255, 70/255, 239/255, 1.0),   # 16. Fuchsia
+    (45/255, 212/255, 191/255, 1.0),   # 17. Turquoise
+    (217/255, 119/255, 6/255, 1.0),    # 18. Orange Brûlé
+    (100/255, 116/255, 139/255, 1.0),  # 19. Gris Ardoise
+    (139/255, 92/255, 246/255, 1.0),   # 20. Violet ChoralBook
+]
+
+C_DOT_DEFAULT = CATEGORY_DOT_COLORS[18]   # Gris ardoise par défaut
+
+
 def _normalize(s: str) -> str:
     """Normalise une chaîne : minuscules + suppression des accents courants."""
     s = s.lower().strip()
@@ -46,25 +74,18 @@ def _normalize(s: str) -> str:
     return s
 
 
-# Table de correspondance normalisée
-_DOT_TABLE = {
-    "louange":   (59/255, 130/255, 246/255, 1.0),    # #3B82F6 Bleu
-    "adoration": (236/255, 72/255, 153/255, 1.0),    # #EC4899 Rose
-    "communion": (16/255, 185/255, 129/255, 1.0),    # #10B981 Vert
-    "noel":      (245/255, 158/255, 11/255, 1.0),    # #F59E0B Orange
-    "general":   (100/255, 116/255, 139/255, 1.0),   # #64748B Gris
-}
-
-
 def _get_dot_color(category_name: str) -> tuple:
-    """Retourne la couleur du dot selon la catégorie (insensible à la casse et aux accents)."""
+    """
+    Retourne la couleur du dot calculée de manière déterministe par hash parmi 20 couleurs.
+    Les mêmes catégories ont toujours strictement la même couleur.
+    """
     if not category_name:
-        return _DOT_TABLE["general"]
+        return C_DOT_DEFAULT
     key = _normalize(category_name)
-    for k, color in _DOT_TABLE.items():
-        if k in key or key in k:
-            return color
-    return C_DOT_DEFAULT
+    if not key:
+        return C_DOT_DEFAULT
+    idx = zlib.crc32(key.encode('utf-8')) % len(CATEGORY_DOT_COLORS)
+    return CATEGORY_DOT_COLORS[idx]
 
 
 class _NumberBadge(Widget):
@@ -80,11 +101,11 @@ class _NumberBadge(Widget):
         super().__init__(**kwargs)
         self.size_hint = (None, None)
         self.size = (dp(36), dp(36))
-        
-    
+
+
 
         with self.canvas.before:
-            
+
             #fond
             self._c_bg = Color(*C_BADGE_BG)
             self._rect = RoundedRectangle(

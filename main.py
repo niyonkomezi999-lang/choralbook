@@ -73,6 +73,11 @@ class ChoralBookApp(MDApp):
     def current_choir(self, value):
         self.choir_manager.set_choir(value)
 
+    def toggle_theme(self, *args):
+        """Bascule entre les thèmes clair/sombre via le ThemeManager (utilisé par le KV)."""
+        theme_mgr = ThemeManager()
+        theme_mgr.toggle_theme(self)
+
     def build(self):
         try:
             return self._build_inner()

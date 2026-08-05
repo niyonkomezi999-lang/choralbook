@@ -267,7 +267,7 @@
         icon: "menu"
         pos_hint: {"center_y": .5}
         theme_icon_color: "Custom"
-        icon_color: (0.1, 0.1, 0.1, 1) if app.theme_cls.theme_style == "Light" else (0.9, 0.9, 0.9, 1)
+        icon_color: (0.1, 0.1, 0.1, 1) if app.theme_cls.theme_style == "Light" else (1, 1, 1, 1)
 
     Widget: # Spacer gauche
 
@@ -285,13 +285,12 @@
             theme_icon_color: "Custom"
             icon_color: (0.486, 0.302, 1.0, 1)
         MDLabel:
-            text: "ChoralBook"
+            text: "[color=#0F172A]Choral[/color][color=#7C4DFF]Book[/color]" if app.theme_cls.theme_style == "Light" else "[color=#FFFFFF]Choral[/color][color=#7C4DFF]Book[/color]"
+            markup: True
             font_style: "Headline"
             role: "small"
             halign: "center"
             bold: True
-            theme_text_color: "Custom"
-            text_color: (0.1, 0.1, 0.2, 1) if app.theme_cls.theme_style == "Light" else (0.9, 0.9, 1, 1)
 
     Widget: # Spacer droite
 
@@ -300,7 +299,7 @@
         pos_hint: {"center_y": .5}
         on_release: app.toggle_theme()
         theme_icon_color: "Custom"
-        icon_color: (0.1, 0.1, 0.1, 1) if app.theme_cls.theme_style == "Light" else (0.9, 0.9, 0.9, 1)
+        icon_color: (0.1, 0.1, 0.1, 1) if app.theme_cls.theme_style == "Light" else (1, 1, 1, 1)
 
 <HomeScreen>
     canvas.before:
@@ -318,6 +317,7 @@
         ChoralAppBar:
 
         BoxLayout:
+            id: content_box
             orientation: "vertical"
             spacing: dp(12)
             padding: [dp(16), dp(0), dp(16), dp(8)]
@@ -326,45 +326,45 @@
             GlassSearchBar:
                 id: search_bar
 
-        # 2. Chips catégories
-        ScrollView:
-            id: category_scroll
-            size_hint_y: None
-            height: dp(38)
-            do_scroll_x: True
-            do_scroll_y: False
-            bar_color: 0, 0, 0, 0
-            bar_inactive_color: 0, 0, 0, 0
-            BoxLayout:
-                id: category_bar
-                orientation: "horizontal"
-                size_hint: None, None
-                height: dp(38)
-                spacing: dp(8)
-                width: dp(400)
-
-        # 3. Label aucune chorale
-        MDLabel:
-            id: no_choir_label
-            text: "Aucune chorale n'existe encore.\nCréez votre première chorale pour commencer."
-            font_style: "Body"
-            halign: "center"
-            theme_text_color: "Custom"
-            text_color: 0.35, 0.38, 0.48, 1
-            size_hint_y: None
-            height: dp(60)
-            opacity: 0
-
-        # 4. Liste des chants
-        ScrollView:
-            do_scroll_y: True
-            GridLayout:
-                id: songs_layout
-                cols: 1
-                spacing: dp(8)
+            # 2. Chips catégories
+            ScrollView:
+                id: category_scroll
                 size_hint_y: None
-                padding: [0, dp(4), 0, dp(70)]
-                height: self.minimum_height
+                height: dp(38)
+                do_scroll_x: True
+                do_scroll_y: False
+                bar_color: 0, 0, 0, 0
+                bar_inactive_color: 0, 0, 0, 0
+                BoxLayout:
+                    id: category_bar
+                    orientation: "horizontal"
+                    size_hint: None, None
+                    height: dp(38)
+                    spacing: dp(8)
+                    width: dp(400)
+
+            # 3. Label aucune chorale
+            MDLabel:
+                id: no_choir_label
+                text: "Aucune chorale n'existe encore.\nCréez votre première chorale pour commencer."
+                font_style: "Body"
+                halign: "center"
+                theme_text_color: "Custom"
+                text_color: 0.35, 0.38, 0.48, 1
+                size_hint_y: None
+                height: dp(60)
+                opacity: 0
+
+            # 4. Liste des chants
+            ScrollView:
+                do_scroll_y: True
+                GridLayout:
+                    id: songs_layout
+                    cols: 1
+                    spacing: dp(8)
+                    size_hint_y: None
+                    padding: [0, dp(4), 0, dp(70)]
+                    height: self.minimum_height
 
     # 5. FAB
     MDFabButton:
