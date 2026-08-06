@@ -1,0 +1,155 @@
+﻿
+> class MDNavigationDrawerItem(
+      MDListItem, StateFocusBehavior, BaseNavigationDrawerItem
+  ):
+      """
+      Implements an item for the :class:`~MDNavigationDrawer` menu list.
+  
+      For more information, see in the
+      :class:`~kivymd.uix.list.list.MDListItem` and
+      :class:`~kivymd.uix.behaviors.focus_behavior.StateFocusBehavior` and
+      :class:`~BaseNavigationDrawerItem`
+      classes documentation.
+  
+      .. versionadded:: 1.0.0
+      """
+  
+      active_indicator_color = ColorProperty(None)
+      """
+      The active indicator color in (r, g, b, a) or string format.
+  
+      .. versionadded:: 2.0.0
+  
+      :attr:`active_indicator_color` is a :class:`~kivy.properties.ColorProperty`
+      and defaults to `None`.
+      """
+  
+      inactive_indicator_color = ColorProperty(None)
+      """
+      The inactive indicator color in (r, g, b, a) or string format.
+  
+      .. versionadded:: 2.0.0
+  
+      :attr:`inactive_indicator_color` is a :class:`~kivy.properties.ColorProperty`
+      and defaults to `None`.
+      """
+  
+      def add_widget(self, widget, *args, **kwargs):
+          if isinstance(
+              widget,
+              (
+                  MDNavigationDrawerItemLeadingIcon,
+                  MDNavigationDrawerItemText,
+                  MDNavigationDrawerItemTrailingText,
+              ),
+          ):
+              widget._drawer_item = self
+          return super().add_widget(widget)
+  
+      def on_release(self, *args) -> None:
+          """
+          Fired when the item is released
+          (i.e. the touch/click that pressed the item goes away).
+          """
+  
+          self.selected = not self.selected
+  
+      def on_selected(self, instance, value):
+          """Fired when the :attr:`selected` value changes"""
+  
+          self._drawer_menu.update_items_color(self)
+  
+  
+> class MDNavigationDrawerItemLeadingIcon(
+      MDListItemLeadingIcon, BaseNavigationDrawerItem
+  ):
+      """
+      Implements the leading icon for the menu list item.
+  
+      For more information, see in the
+      :class:`~kivymd.uix.list.list.MDListItemLeadingIcon` and
+      :class:`~BaseNavigationDrawerItem`
+      classes documentation.
+  
+      .. versionadded:: 2.0.0
+      """
+  
+  
+> class MDNavigationDrawerItemText(
+      MDListItemSupportingText, BaseNavigationDrawerItem
+  ):
+      """
+      Implements the text for the menu list item.
+  
+      For more information, see in the
+      :class:`~kivymd.uix.list.list.MDListItemSupportingText` and
+      :class:`~BaseNavigationDrawerItem`
+      classes documentation.
+  
+      .. versionadded:: 2.0.0
+      """
+  
+  
+> class MDNavigationDrawerItemTrailingText(
+      MDListItemTrailingSupportingText, BaseNavigationDrawerItem
+  ):
+      """
+      Implements the supporting text for the menu list item.
+  
+      For more information, see in the
+      :class:`~kivymd.uix.list.list.MDListItemTrailingSupportingText` and
+      :class:`~BaseNavigationDrawerItem`
+      classes documentation.
+  
+      .. versionadded:: 2.0.0
+      """
+  
+  
+  class MDNavigationDrawerMenu(MDScrollView):
+      """
+      Implements a scrollable list for menu items of the
+      :class:`~MDNavigationDrawer` class.
+  
+      For more information, see in the
+      :class:`~kivymd.uix.scrollview.MDScrollView` class documentation.
+  
+      .. versionadded:: 1.0.0
+  
+      .. code-block:: kv
+  
+          MDNavigationDrawer:
+  
+              MDNavigationDrawerMenu:
+  
+                  # Your menu items.
+                  ...
+      """
+  
+      spacing = NumericProperty(0)
+      """
+      Spacing between children, in pixels.
+  
+      :attr:`spacing` is a :class:`~kivy.properties.NumericProperty`
+      and defaults to `0`.
+      """
+  
+      def add_widget(self, widget, *args, **kwargs):
+          if isinstance(widget, GridLayout):
+              return super().add_widget(widget, *args, **kwargs)
+          else:
+              if isinstance(widget, MDNavigationDrawerItem):
+                  widget._drawer_menu = self
+              self.ids.menu.add_widget(widget)
+  
+      def update_items_color(self, item: MDNavigationDrawerItem) -> None:
+          for widget in self.ids.menu.children:
+              if issubclass(widget.__class__, MDNavigationDrawerItem):
+                  if widget is not item:
+                      widget.md_bg_color = (
+                          widget.theme_cls.surfaceContainerLowColor
+                          if not widget.inactive_indicator_color
+                          else widget.inactive_indicator_color
+                      )
+                  else:
+
+
