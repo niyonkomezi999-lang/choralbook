@@ -16,7 +16,7 @@ NAV_ITEMS = [
 ]
 
 # Couleurs officielles Mode Clair (ChoralBook Design System)
-COLOR_ACTIVE = [139/255.0, 92/255.0, 246/255.0, 1.0]    # #8B5CF6 (Violet ChoralBook)
+COLOR_ACTIVE = [124/255.0, 77/255.0, 255/255.0, 1.0]    # #7C4DFF (Violet ChoralBook — identique au titre AppBar)
 COLOR_INACTIVE = [100/255.0, 116/255.0, 139/255.0, 1.0] # #64748B (Gris Slate)
 COLOR_BORDER = [226/255.0, 232/255.0, 240/255.0, 0.60]  # #E2E8F0 fondu à 60% opacité
 
@@ -45,9 +45,9 @@ class NavTabItem(RelativeLayout):
         self.on_select_cb = on_select
         self.size_hint = (0.25, 1)  # 4 colonnes distribuées à 25% chacune
 
-        # ── Indicateur supérieur d'onglet actif (#8B5CF6) ─────────────
+# ── Indicateur supérieur d'onglet actif (#7C4DFF) ─────────────
         with self.canvas.after:
-            self.indicator_color_inst = Color(139/255.0, 92/255.0, 246/255.0, self.indicator_opacity)
+            self.indicator_color_inst = Color(124/255.0, 77/255.0, 255/255.0, self.indicator_opacity)
             self.indicator_bar = RoundedRectangle(
                 pos=(self.x + (self.width - dp(24)) / 2, self.top - dp(3)),
                 size=(dp(24), dp(3)),

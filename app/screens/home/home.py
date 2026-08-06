@@ -104,7 +104,7 @@ class GlassSearchBar(BoxLayout):
     def _on_focus_change(self, instance, value):
         from kivy.animation import Animation
         self.is_focused = value
-        target_border = [0.545, 0.361, 0.965, 1.0] if value else [0.886, 0.910, 0.941, 1.0] # #8B5CF6 vs #E2E8F0
+        target_border = [124/255.0, 77/255.0, 255/255.0, 1.0] if value else [0.886, 0.910, 0.941, 1.0] # #7C4DFF vs #E2E8F0
         target_shadow = 0.065 if value else 0.035
         anim = Animation(border_color=target_border, shadow_alpha=target_shadow, duration=0.18, transition="out_quad")
         anim.start(self)
