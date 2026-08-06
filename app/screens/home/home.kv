@@ -268,6 +268,7 @@
         pos_hint: {"center_y": .5}
         theme_icon_color: "Custom"
         icon_color: (0.1, 0.1, 0.1, 1) if app.theme_cls.theme_style == "Light" else (1, 1, 1, 1)
+        on_release: app.show_menu()
 
     Widget: # Spacer gauche
 
@@ -310,69 +311,95 @@
             pos: self.pos
             size: self.size
 
-    BoxLayout:
-        orientation: "vertical"
-        spacing: dp(12)
+    MDNavigationLayout:
 
-        # 0. AppBar
-        ChoralAppBar:
+        MDScreenManager:
 
-        BoxLayout:
-            id: content_box
-            orientation: "vertical"
-            spacing: dp(12)
-            padding: [dp(16), dp(0), dp(16), dp(8)]
+            MDScreen:
 
-            # 1. Barre de recherche
-            GlassSearchBar:
-                id: search_bar
-
-            # 2. Chips catégories
-            ScrollView:
-                id: category_scroll
-                size_hint_y: None
-                height: dp(38)
-                do_scroll_x: True
-                do_scroll_y: False
-                bar_color: 0, 0, 0, 0
-                bar_inactive_color: 0, 0, 0, 0
                 BoxLayout:
-                    id: category_bar
-                    orientation: "horizontal"
-                    size_hint: None, None
-                    height: dp(38)
-                    spacing: dp(8)
-                    width: dp(400)
+                    orientation: "vertical"
+                    spacing: dp(12)
 
-            # 3. Label aucune chorale
-            MDLabel:
-                id: no_choir_label
-                text: "Aucune chorale n'existe encore.\nCréez votre première chorale pour commencer."
-                font_style: "Body"
-                halign: "center"
-                theme_text_color: "Custom"
-                text_color: 0.35, 0.38, 0.48, 1
-                size_hint_y: None
-                height: dp(0)
-                opacity: 0
+                    # 0. AppBar
+                    ChoralAppBar:
 
-            # 4. Liste des chants
-            ScrollView:
-                do_scroll_y: True
-                GridLayout:
-                    id: songs_layout
-                    cols: 1
-                    spacing: dp(8)
-                    size_hint_y: None
-                    padding: [0, dp(4), 0, dp(70)]
-                    height: self.minimum_height
+                    BoxLayout:
+                        id: content_box
+                        orientation: "vertical"
+                        spacing: dp(12)
+                        padding: [dp(16), dp(0), dp(16), dp(8)]
 
-    # 5. FAB
-    MDFabButton:
-        id: fab
-        icon: "plus"
-        pos_hint: {"right": 0.94, "y": 0.03}
-        elevation: 8
-        md_bg_color: 0.486, 0.302, 1.0, 1
-        icon_color: 1, 1, 1, 1
-        on_release: root.go_to_add_song()
+                        # 1. Barre de recherche
+                        GlassSearchBar:
+                            id: search_bar
+
+                        # 2. Chips catégories
+                        ScrollView:
+                            id: category_scroll
+                            size_hint_y: None
+                            height: dp(38)
+                            do_scroll_x: True
+                            do_scroll_y: False
+                            bar_color: 0, 0, 0, 0
+                            bar_inactive_color: 0, 0, 0, 0
+                            BoxLayout:
+                                id: category_bar
+                                orientation: "horizontal"
+                                size_hint: None, None
+                                height: dp(38)
+                                spacing: dp(8)
+                                width: dp(400)
+
+                        # 3. Label aucune chorale
+                        MDLabel:
+                            id: no_choir_label
+                            text: "Aucune chorale n'existe encore.\nCréez votre première chorale pour commencer."
+                            font_style: "Body"
+                            halign: "center"
+                            theme_text_color: "Custom"
+                            text_color: 0.35, 0.38, 0.48, 1
+                            size_hint_y: None
+                            height: dp(0)
+                            opacity: 0
+
+                        # 4. Liste des chants
+                        ScrollView:
+                            do_scroll_y: True
+                            GridLayout:
+                                id: songs_layout
+                                cols: 1
+                                spacing: dp(8)
+                                size_hint_y: None
+                                padding: [0, dp(4), 0, dp(70)]
+                                height: self.minimum_height
+
+                # 5. FAB
+                MDFabButton:
+                    id: fab
+                    icon: "plus"
+                    pos_hint: {"right": 0.94, "y": 0.03}
+                    elevation: 8
+                    md_bg_color: 0.486, 0.302, 1.0, 1
+                    icon_color: 1, 1, 1, 1
+                    on_release: root.go_to_add_song()
+
+        # Menu latéral (drawer) — s'ouvre de gauche à droite
+        MDNavigationDrawer:
+            id: nav_drawer
+            anchor: "left"
+            radius: [0, dp(20), dp(20), 0]
+            md_bg_color: (1, 1, 1, 1) if app.theme_cls.theme_style == "Light" else (0.055, 0.063, 0.094, 1)
+
+            MDNavigationDrawerMenu:
+
+                MDNavigationDrawerHeader:
+                    title: "ChoralBook"
+                    source: ""
+
+                MDNavigationDrawerDivider:
+
+                MDNavigationDrawerItem:
+                    icon: "sync"
+                    text: "Synchronisation"
+                    on_release: root.open_sync()

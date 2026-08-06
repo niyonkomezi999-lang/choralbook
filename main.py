@@ -78,6 +78,15 @@ class ChoralBookApp(MDApp):
         theme_mgr = ThemeManager()
         theme_mgr.toggle_theme(self)
 
+    def show_menu(self, *args):
+        """Ouvre le menu/panneau latéral de l'écran courant (appelé depuis le KV)."""
+        screen = getattr(self, "tab_sm", None)
+        if screen and screen.current_screen:
+            handler = getattr(screen.current_screen, "show_menu", None)
+            if handler:
+                handler(*args)
+                return
+
     def build(self):
         try:
             return self._build_inner()

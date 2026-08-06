@@ -397,7 +397,7 @@ class HomeScreen(MDScreen):
             card = SongCard(song=s, on_click=self.go_to_song_detail)
             songs_layout.add_widget(card)
 
-    # ── Navigation ──────────────────────────────────────────────────────────
+# ── Navigation ──────────────────────────────────────────────────────────
 
     def go_to_song_detail(self, song):
         app = App.get_running_app()
@@ -408,6 +408,20 @@ class HomeScreen(MDScreen):
         app = App.get_running_app()
         app.current_song = None
         app.open_screen("song_edit")
+
+    def show_menu(self, *args):
+        """Ouvre le menu/panneau latéral (drawer) de l'écran d'accueil."""
+        drawer = self.ids.get("nav_drawer")
+        if drawer:
+            drawer.set_state("open")
+
+    def open_sync(self, *args):
+        """Ouvre l'onglet Synchronisation depuis le drawer latéral."""
+        app = App.get_running_app()
+        drawer = self.ids.get("nav_drawer")
+        if drawer:
+            drawer.set_state("close")
+        app.goto_tab("sync")
 
 
 # ── Chargement automatique du fichier KV (design séparé — Doc 10 §5) ─────────
