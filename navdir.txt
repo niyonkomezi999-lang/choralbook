@@ -1,9 +1,0 @@
-﻿
-Name               
-----               
-__pycache__        
-navigationdrawer.kv
-navigationdrawer.py
-__init__.py        
-
-

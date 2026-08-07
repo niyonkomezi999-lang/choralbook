@@ -40,16 +40,32 @@ class CategoryChip(BoxLayout):
         self.text = text
         self.is_active = is_active
         self._on_select = on_select
+        self._pressed = False
+        self._press_pos = (0, 0)
         super().__init__(**kwargs)
         # Largeur adaptative
         self.width = dp(28 + max(len(text) * 8, 30))
 
     def on_touch_down(self, touch):
+        # Ne consomme PAS le toucher ici pour permettre à la ScrollView
+        # de capter le geste de glissement horizontal. On mémorise simplement
+        # la position du press pour détecter un vrai "tap" à la relâche.
         if self.collide_point(*touch.pos):
-            if self._on_select:
-                self._on_select()
-            return True
+            self._pressed = True
+            self._press_pos = touch.pos
         return super().on_touch_down(touch)
+
+    def on_touch_up(self, touch):
+        # Si le toucher était un simple tap (peu de mouvement), on déclenche
+        # la sélection. Sinon (glissement horizontal), on laisse défiler.
+        if self._pressed and self.collide_point(*touch.pos):
+            self._pressed = False
+            dx = abs(touch.pos[0] - self._press_pos[0])
+            dy = abs(touch.pos[1] - self._press_pos[1])
+            if dx + dy < dp(10):
+                if self._on_select:
+                    self._on_select()
+        return super().on_touch_up(touch)
 
 
 class GlassChoirHeader(BoxLayout):
