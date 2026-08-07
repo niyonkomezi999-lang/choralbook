@@ -47,6 +47,22 @@ class SongService:
     def list_categories(self, choir_id):
         return self.song_repo.get_categories_by_choir(choir_id)
 
+    def _cleanup_empty_category(self, category_id):
+        """
+        Supprime immédiatement une catégorie si elle ne contient plus aucun
+        chant actif. Utilisée après une modification (changement de catégorie)
+        ou une suppression de chant afin qu'aucune catégorie "vide" ne subsiste.
+        """
+        if not category_id:
+            return
+        try:
+            count = self.song_repo.count_songs_in_category(category_id)
+            if count == 0:
+                self.song_repo.delete_category(category_id)
+        except Exception:
+            # Ne jamais bloquer l'opération principale si le nettoyage échoue.
+            pass
+
     # --- SONGS ---
     def create_song(self, choir_id, title, blocks_data, category_id=None, created_by=None):
         """
@@ -160,11 +176,19 @@ class SongService:
                 )
             updated_blocks.append(block)
 
+        # Si le chant change de catégorie, l'ancienne catégorie peut devenir
+        # vide : on la supprime automatiquement.
+        old_category_id = existing_song.category_id
+
         existing_song.title = title.strip()
         existing_song.category_id = category_id
         existing_song.blocks = updated_blocks
         
-        return self.song_repo.update_song(existing_song, actor_user_id)
+        result = self.song_repo.update_song(existing_song, actor_user_id)
+
+        if old_category_id and old_category_id != category_id:
+            self._cleanup_empty_category(old_category_id)
+        return result
 
     def logical_delete_song(self, song_id, actor_user_id):
         existing_song = self.song_repo.get_by_id(song_id)
@@ -172,7 +196,11 @@ class SongService:
             raise SongNotFoundError(f"Song with ID {song_id} not found.")
             
         self._verify_write_permission(existing_song.choir_id, actor_user_id)
+        old_category_id = existing_song.category_id
         self.song_repo.logical_delete(song_id, actor_user_id)
+        # Après la suppression du chant, sa catégorie peut devenir vide :
+        # on la supprime automatiquement.
+        self._cleanup_empty_category(old_category_id)
 
     def restore_song(self, song_uuid, actor_user_id):
         existing_song = self.song_repo.get_by_uuid(song_uuid)
