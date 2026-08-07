@@ -367,7 +367,10 @@
 
                         # 4. Liste des chants
                         ScrollView:
+                            id: songs_scroll
                             do_scroll_y: True
+                            do_scroll_x: False
+                            effect_y: ScrollEffect()  # Arrêt net vertical, sans rebond ni espace vide
                             GridLayout:
                                 id: songs_layout
                                 cols: 1
