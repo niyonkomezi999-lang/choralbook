@@ -376,9 +376,17 @@ class HomeScreen(MDScreen):
                 text=cat["name"], is_active=(self.current_category_id == cat_id),
                 on_select=lambda cid=cat_id: self.select_category(cid)))
 
-        # Recalcul largeur du scrollable
-        total_w = sum(c.width + dp(8) for c in category_bar.children) + dp(8)
-        category_bar.width = max(total_w, dp(400))
+# Recalcul largeur du scrollable : somme des largeurs des puces +
+        # espacement entre elles (le BoxLayout applique déjà spacing entre les
+        # enfants, donc on ne l'ajoute que (n-1) fois). Le minimum est la largeur
+        # du ScrollView (viewport) afin de ne pas créer d'espace vide à la fin.
+        category_scroll = self.ids.get("category_scroll")
+        n = len(category_bar.children)
+        content_w = sum(c.width for c in category_bar.children)
+        if n > 1:
+            content_w += dp(8) * (n - 1)
+        viewport_w = category_scroll.width if category_scroll else dp(400)
+        category_bar.width = max(content_w, viewport_w)
 
     def select_category(self, category_id):
         self.current_category_id = category_id
