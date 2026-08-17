@@ -43,8 +43,6 @@ class CategoryChip(BoxLayout):
         self._pressed = False
         self._press_pos = (0, 0)
         super().__init__(**kwargs)
-        # Largeur adaptative
-        self.width = dp(28 + max(len(text) * 8, 30))
 
     def on_touch_down(self, touch):
         # Ne consomme PAS le toucher ici pour permettre à la ScrollView
@@ -376,17 +374,10 @@ class HomeScreen(MDScreen):
                 text=cat["name"], is_active=(self.current_category_id == cat_id),
                 on_select=lambda cid=cat_id: self.select_category(cid)))
 
-# Recalcul largeur du scrollable : somme des largeurs des puces +
-        # espacement entre elles (le BoxLayout applique déjà spacing entre les
-        # enfants, donc on ne l'ajoute que (n-1) fois). Le minimum est la largeur
-        # du ScrollView (viewport) afin de ne pas créer d'espace vide à la fin.
+# Recalcul largeur du scrollable : basé sur minimum_width des puces
         category_scroll = self.ids.get("category_scroll")
-        n = len(category_bar.children)
-        content_w = sum(c.width for c in category_bar.children)
-        if n > 1:
-            content_w += dp(8) * (n - 1)
         viewport_w = category_scroll.width if category_scroll else dp(400)
-        category_bar.width = max(content_w, viewport_w)
+        category_bar.width = max(category_bar.minimum_width, viewport_w)
 
     def select_category(self, category_id):
         self.current_category_id = category_id
