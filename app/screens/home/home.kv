@@ -180,32 +180,32 @@
     padding: [dp(16), dp(4), dp(12), dp(4)]
     spacing: dp(8)
     canvas.before:
-        # Ombre extrêmement douce type Apple (Depth elevation)
+        # Ombre extrêmement douce type Apple (Mode clair uniquement)
         Color:
-            rgba: 0, 0, 0, root.shadow_alpha
+            rgba: (0, 0, 0, root.shadow_alpha) if app.theme_cls.theme_style == "Light" else (0, 0, 0, 0)
         RoundedRectangle:
             pos: (self.x, self.y - dp(1.5))
             size: self.size
             radius: [dp(28)]
-        # Fond verre blanc très lumineux 82% (rgba 255, 255, 255, 0.82)
+        # Fond de la barre : #12141D en mode sombre vs 82% blanc clair en mode clair
         Color:
-            rgba: 1, 1, 1, 0.82
+            rgba: C('#12141D') if app.theme_cls.theme_style == "Dark" else (1, 1, 1, 0.82)
         RoundedRectangle:
             pos: self.pos
             size: self.size
             radius: [dp(28)]
-        # Bordure fine 1dp (#E2E8F0 -> #8B5CF6 au focus via animation 180ms)
+        # Bordure fine 1dp (#252938 -> #7C3AED en mode sombre, #E2E8F0 -> #7C4DFF en mode clair)
         Color:
             rgba: root.border_color
         Line:
             rounded_rectangle: (self.x, self.y, self.width, self.height, dp(28))
             width: 1.0
 
-    # Icône gauche (magnify - #64748B, 20dp)
+    # Icône gauche (magnify - #94A3B8 / #A78BFA au focus en mode sombre, #64748B en mode clair)
     MDIconButton:
         icon: "magnify"
         theme_icon_color: "Custom"
-        icon_color: 0.392, 0.455, 0.545, 1  # #64748B
+        icon_color: (C('#A78BFA') if root.is_focused else C('#94A3B8')) if app.theme_cls.theme_style == "Dark" else (0.392, 0.455, 0.545, 1)
         user_font_size: dp(20)
         pos_hint: {"center_y": 0.5}
 
@@ -217,18 +217,18 @@
         background_color: 0, 0, 0, 0
         background_normal: ""
         background_active: ""
-        foreground_color: 0.059, 0.090, 0.165, 1       # #0F172A
-        hint_text_color: 0.580, 0.639, 0.722, 1      # #94A3B8
-        cursor_color: 0.545, 0.361, 0.965, 1         # #8B5CF6
+        foreground_color: C('#F1F5F9') if app.theme_cls.theme_style == "Dark" else (0.059, 0.090, 0.165, 1)
+        hint_text_color: C('#7C879B') if app.theme_cls.theme_style == "Dark" else (0.580, 0.639, 0.722, 1)
+        cursor_color: C('#A78BFA') if app.theme_cls.theme_style == "Dark" else (0.545, 0.361, 0.965, 1)
         font_size: "16sp"
         padding: [0, dp(14), 0, dp(14)]
         pos_hint: {"center_y": 0.5}
 
-    # Icône droite (tune - #64748B, 20dp)
+    # Icône droite (tune - #94A3B8 / #A78BFA au focus en mode sombre, #64748B en mode clair)
     MDIconButton:
         icon: "tune"
         theme_icon_color: "Custom"
-        icon_color: 0.392, 0.455, 0.545, 1  # #64748B
+        icon_color: (C('#A78BFA') if root.is_focused else C('#94A3B8')) if app.theme_cls.theme_style == "Dark" else (0.392, 0.455, 0.545, 1)
         user_font_size: dp(20)
         pos_hint: {"center_y": 0.5}
 

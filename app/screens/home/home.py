@@ -114,6 +114,21 @@ class GlassSearchBar(BoxLayout):
             field.bind(focus=self._on_focus_change)
             if self._on_text:
                 field.bind(text=self._on_text)
+        app = App.get_running_app()
+        if app and hasattr(app, "theme_cls"):
+            app.theme_cls.bind(theme_style=self.update_theme_colors)
+        self.update_theme_colors()
+
+    def update_theme_colors(self, *args):
+        app = App.get_running_app()
+        is_dark = app and hasattr(app, "theme_cls") and app.theme_cls.theme_style == "Dark"
+        from kivy.utils import get_color_from_hex as C
+        if is_dark:
+            self.border_color = C('#7C3AED') if self.is_focused else C('#252938')
+            self.shadow_alpha = 0.0
+        else:
+            self.border_color = [124/255.0, 77/255.0, 255/255.0, 1.0] if self.is_focused else [0.886, 0.910, 0.941, 1.0]
+            self.shadow_alpha = 0.065 if self.is_focused else 0.035
 
     def _on_field_text_change(self, instance, value):
         self.text = value
@@ -122,9 +137,17 @@ class GlassSearchBar(BoxLayout):
 
     def _on_focus_change(self, instance, value):
         from kivy.animation import Animation
+        from kivy.app import App
+        from kivy.utils import get_color_from_hex as C
         self.is_focused = value
-        target_border = [124/255.0, 77/255.0, 255/255.0, 1.0] if value else [0.886, 0.910, 0.941, 1.0] # #7C4DFF vs #E2E8F0
-        target_shadow = 0.065 if value else 0.035
+        app = App.get_running_app()
+        is_dark = app and hasattr(app, "theme_cls") and app.theme_cls.theme_style == "Dark"
+        if is_dark:
+            target_border = C('#7C3AED') if value else C('#252938')
+            target_shadow = 0.0
+        else:
+            target_border = [124/255.0, 77/255.0, 255/255.0, 1.0] if value else [0.886, 0.910, 0.941, 1.0]
+            target_shadow = 0.065 if value else 0.035
         anim = Animation(border_color=target_border, shadow_alpha=target_shadow, duration=0.18, transition="out_quad")
         anim.start(self)
 
