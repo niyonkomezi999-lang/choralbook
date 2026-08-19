@@ -192,8 +192,15 @@ class SongCard(BoxLayout):
         self.on_click_callback = on_click
         self._touch_start_pos = None
 
-        # Lire l'état favori depuis le modèle si disponible
-        if hasattr(song, "is_favorite"):
+        from app.services.song_service import SongService
+        from kivy.app import App
+        app = App.get_running_app()
+        self.song_service = SongService()
+
+        # Lire l'état favori depuis la base de données via SongService
+        if app and app.current_user and hasattr(song, "id"):
+            self.is_favorite = self.song_service.is_favorite(app.current_user.id, song.id)
+        elif hasattr(song, "is_favorite"):
             self.is_favorite = bool(song.is_favorite)
 
         # Layout racine horizontal
@@ -337,7 +344,7 @@ class SongCard(BoxLayout):
             spacing=dp(2),
         )
 
-        # Favori (aligné avec le titre, 24dp)
+        # Favori (aligné avec le titre, 32dp x 32dp)
         fav_anchor = AnchorLayout(
             anchor_x="center",
             anchor_y="center",
@@ -346,9 +353,11 @@ class SongCard(BoxLayout):
         )
         self._fav_btn = MDIconButton(
             icon="heart" if self.is_favorite else "heart-outline",
+            theme_text_color="Custom",
+            text_color=(124/255.0, 58/255.0, 237/255.0, 1.0) if self.is_favorite else (148/255.0, 163/255.0, 184/255.0, 1.0),
             theme_icon_color="Custom",
-            icon_color=C_FAV_ON if self.is_favorite else C_FAV_OFF,
-            font_size=dp(20),
+            icon_color=(124/255.0, 58/255.0, 237/255.0, 1.0) if self.is_favorite else (148/255.0, 163/255.0, 184/255.0, 1.0),
+            font_size="20sp",
             size_hint=(None, None),
             size=(dp(32), dp(32)),
             on_release=self._toggle_favorite,
@@ -378,20 +387,46 @@ class SongCard(BoxLayout):
 
     # ── Toggle favori ────────────────────────────────────────────────────────
     def _toggle_favorite(self, *args):
-        """Bascule l'état favori avec animation douce."""
-        self.is_favorite = not self.is_favorite
-        if self.is_favorite:
-            self._fav_btn.icon       = "heart"
-            self._fav_btn.icon_color = C_FAV_ON
+        """Bascule l'état favori en base via SongService et met à jour la couleur du cœur."""
+        from kivy.app import App
+        app = App.get_running_app()
+        if not (app and app.current_user and self.song):
+            return
+        user_id = app.current_user.id
+        song_id = self.song.id
+
+        current_fav = self.song_service.is_favorite(user_id, song_id)
+        if current_fav:
+            self.song_service.remove_favorite(user_id, song_id)
+            self.is_favorite = False
         else:
-            self._fav_btn.icon       = "heart-outline"
-            self._fav_btn.icon_color = C_FAV_OFF
+            self.song_service.add_favorite(user_id, song_id)
+            self.is_favorite = True
+
         if hasattr(self.song, "is_favorite"):
             self.song.is_favorite = self.is_favorite
+
+        self._update_fav_style()
+
+    def _update_fav_style(self):
+        if self.is_favorite:
+            self._fav_btn.icon = "heart"
+            self._fav_btn.theme_text_color = "Custom"
+            self._fav_btn.text_color = (124/255.0, 58/255.0, 237/255.0, 1.0)
+            self._fav_btn.theme_icon_color = "Custom"
+            self._fav_btn.icon_color = (124/255.0, 58/255.0, 237/255.0, 1.0)
+        else:
+            self._fav_btn.icon = "heart-outline"
+            self._fav_btn.theme_text_color = "Custom"
+            self._fav_btn.text_color = (148/255.0, 163/255.0, 184/255.0, 1.0)
+            self._fav_btn.theme_icon_color = "Custom"
+            self._fav_btn.icon_color = (148/255.0, 163/255.0, 184/255.0, 1.0)
 
     # ── Gestion du toucher (animation 150ms + callback) ──────────────────────
     def on_touch_down(self, touch):
         if self.collide_point(*touch.pos):
+            if self._fav_btn.collide_point(*touch.pos):
+                return self._fav_btn.on_touch_down(touch)
             self._touch_start_pos = touch.pos
             # Ombre renforcée + légère élévation (opacité)
             self.shadow_color_inst.a = C_SHADOW_PRESS[3]
