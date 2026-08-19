@@ -49,7 +49,7 @@ class SongDetailScreen(MDScreen):
         if fav_btn:
             is_fav = self.song_service.is_favorite(app.current_user.id, song.id)
             fav_btn.icon = "star" if is_fav else "star-outline"
-            fav_btn.icon_color = (1, 0.75, 0, 1) if is_fav else (0.5, 0.5, 0.5, 1)
+            fav_btn.icon_color = (0.96, 0.62, 0.04, 1) if is_fav else ((0.39, 0.45, 0.55, 1) if app.theme_cls.theme_style == "Light" else (0.7, 0.75, 0.85, 1))
 
         # Update edit/delete buttons based on permissions
         edit_delete_container = self.ids.get("edit_delete_container")
@@ -61,13 +61,13 @@ class SongDetailScreen(MDScreen):
                 edit_btn = MDIconButton(
                     icon="pencil",
                     theme_icon_color="Custom",
-                    icon_color=(0.267, 0.541, 1.0, 1),
+                    icon_color=(0.486, 0.302, 1.0, 1),
                     on_release=self.go_to_edit
                 )
                 delete_btn = MDIconButton(
                     icon="trash-can",
                     theme_icon_color="Custom",
-                    icon_color=(0.9, 0.2, 0.2, 1),
+                    icon_color=(0.93, 0.27, 0.27, 1),
                     on_release=self.delete_song
                 )
                 edit_delete_container.add_widget(edit_btn)
@@ -107,11 +107,11 @@ class SongDetailScreen(MDScreen):
         if current_is_fav:
             self.song_service.remove_favorite(app.current_user.id, song.id)
             instance.icon = "star-outline"
-            instance.icon_color = (0.5, 0.5, 0.5, 1)
+            instance.icon_color = (0.39, 0.45, 0.55, 1) if app.theme_cls.theme_style == "Light" else (0.7, 0.75, 0.85, 1)
         else:
             self.song_service.add_favorite(app.current_user.id, song.id)
             instance.icon = "star"
-            instance.icon_color = (1, 0.75, 0, 1)
+            instance.icon_color = (0.96, 0.62, 0.04, 1)
 
     def delete_song(self, instance):
         app = App.get_running_app()
