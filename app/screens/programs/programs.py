@@ -15,6 +15,7 @@ from app.services.song_service import SongService
 from app.services.choir_service import ChoirService
 from app.core.constants import ROLE_ADMIN, ROLE_CHOIR_MASTER
 from app.core.choir_manager import CurrentChoirManager
+from app.screens.home.home import MDFabButton
 
 
 class ProgramsScreen(MDScreen):
