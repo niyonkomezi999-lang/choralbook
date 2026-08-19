@@ -20,6 +20,28 @@
             pos: root.right - dp(160), root.y - dp(50)
             size: dp(200), dp(200)
 
+<MDFabButton>
+    icon: "plus"
+    theme_icon_color: "Custom"
+    icon_color: C('#FFFFFF')
+    user_font_size: dp(24)
+    size_hint: None, None
+    size: dp(56), dp(56)
+    radius: [dp(16)]
+    canvas.before:
+        Color:
+            rgba: 0, 0, 0, (0.10 if self.state == "normal" else 0.05)
+        RoundedRectangle:
+            pos: (self.x, self.y - dp(2)) if self.state == "normal" else (self.x, self.y - dp(1))
+            size: self.size
+            radius: [dp(16)]
+        Color:
+            rgba: C('#7C3AED') if self.state == "normal" else C('#6D28D9')
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(16)]
+
 <CategoryChip>
     size_hint: None, None
     height: dp(36)
@@ -382,11 +404,7 @@
                 # 5. FAB
                 MDFabButton:
                     id: fab
-                    icon: "plus"
-                    pos_hint: {"right": 0.94, "y": 0.03}
-                    elevation: 8
-                    md_bg_color: 0.486, 0.302, 1.0, 1
-                    icon_color: 1, 1, 1, 1
+                    pos_hint: {"right": 0.96, "y": 0.03}
                     on_release: root.go_to_add_song()
 
 # Menu latéral (drawer) — s'ouvre de gauche à droite

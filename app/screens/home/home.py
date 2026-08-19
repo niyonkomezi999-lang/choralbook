@@ -6,7 +6,7 @@ Structure : screens/home/ (Doc 10 §5)
 """
 
 from kivymd.uix.screen import MDScreen
-from kivymd.uix.button import MDButton, MDButtonText
+from kivymd.uix.button import MDButton, MDButtonText, MDIconButton
 from kivymd.uix.textfield import MDTextField
 from kivymd.uix.label import MDLabel
 from kivymd.uix.dialog import MDDialog, MDDialogButtonContainer, MDDialogContentContainer, MDDialogHeadlineText
@@ -28,6 +28,11 @@ from app.core.app_config import AppConfig
 
 class GradientBackground(Widget):
     """Fond dégradé — design dans home.kv"""
+    pass
+
+
+class MDFabButton(MDIconButton):
+    """Bouton flottant d'ajout (+), carré 56x56 avec coins arrondis 16dp — design ChoralBook #7C3AED"""
     pass
 
 
