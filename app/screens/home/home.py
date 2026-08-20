@@ -458,8 +458,16 @@ class HomeScreen(MDScreen):
         if drawer:
             drawer.set_state("open")
 
+    def open_settings(self, *args):
+        """Ouvre l'onglet Paramètres depuis le drawer latéral."""
+        app = App.get_running_app()
+        drawer = self.ids.get("nav_drawer")
+        if drawer:
+            drawer.set_state("close")
+        app.goto_tab("settings")
+
     def open_sync(self, *args):
-        """Ouvre l'onglet Synchronisation depuis le drawer latéral."""
+        """Ouvre l'onglet Synchronisation depuis le drawer latéral (compatibilité)."""
         app = App.get_running_app()
         drawer = self.ids.get("nav_drawer")
         if drawer:

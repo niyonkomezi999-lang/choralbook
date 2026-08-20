@@ -426,14 +426,14 @@
             MDNavigationDrawerMenu:
 
                 MDNavigationDrawerItem:
-                    on_release: root.open_sync()
+                    on_release: root.open_settings()
 
                     MDNavigationDrawerItemLeadingIcon:
-                        icon: "sync"
+                        icon: "cog-outline"
                         theme_icon_color: "Custom"
                         icon_color: (0.486, 0.302, 1.0, 1)
 
                     MDNavigationDrawerItemText:
-                        text: "Synchronisation"
+                        text: "Paramètres"
                         theme_text_color: "Custom"
                         text_color: (0.1, 0.1, 0.1, 1) if app.theme_cls.theme_style == "Light" else (1, 1, 1, 1)

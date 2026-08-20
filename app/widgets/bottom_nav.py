@@ -12,7 +12,7 @@ NAV_ITEMS = [
     ("home",     "music-note-outline",     "Chants"),
     ("programs", "calendar-month-outline", "Programmes"),
     ("choirs",   "account-group-outline",  "Chorales"),
-    ("settings", "cog-outline",            "Paramètres"),
+    ("sync",     "sync",                   "Synchro"),
 ]
 
 # Couleurs officielles Mode Clair (ChoralBook Design System)
