@@ -1,6 +1,6 @@
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.relativelayout import RelativeLayout
-from kivy.graphics import Color, RoundedRectangle, Line
+from kivy.graphics import Color, RoundedRectangle
 from kivy.properties import StringProperty, BooleanProperty, ColorProperty, NumericProperty
 from kivy.animation import Animation
 from kivy.metrics import dp
@@ -18,26 +18,19 @@ NAV_ITEMS = [
 ]
 
 # ── Couleurs ChoralBook Design System ──────────────────────────────
-# 1. Violet d'accent EXISTANT (réutilisé exactement tel quel pour l'onglet actif)
+# 1. Violet d'accent EXISTANT (réutilisé exactement tel quel — STRICTEMENT NON MODIFIÉ)
 COLOR_ACTIVE = [124/255.0, 77/255.0, 255/255.0, 1.0]          # #7C4DFF (Violet ChoralBook)
 
-# 2. Mode Clair (STRICTEMENT NON MODIFIÉ)
+# 2. Mode Clair (STRICTEMENT NON MODIFIÉ — sans aucun trait de séparation)
 COLOR_INACTIVE_LIGHT = [100/255.0, 116/255.0, 139/255.0, 1.0] # #64748B (Gris Slate)
 COLOR_BG_LIGHT = [1.0, 1.0, 1.0, 0.85]                       # Verre Blanc (85% opacité)
-COLOR_SHEEN_LIGHT = [1.0, 1.0, 1.0, 0.25]                    # Reflet Sheen
-COLOR_BORDER_LIGHT = [226/255.0, 232/255.0, 240/255.0, 0.60]  # #E2E8F0 opacité 60%
-COLOR_RIM_LIGHT = [1.0, 1.0, 1.0, 0.50]                     # Ligne de brillance blanche
-COLOR_SHADOW_LIGHT = [0.0, 0.0, 0.0, 0.04]                   # Ombre douce 4%
 
 # 3. Mode Sombre (Spécifications ChoralBook Dark Velvet)
-COLOR_INACTIVE_DARK = [138/255.0, 147/255.0, 168/255.0, 1.0]  # #8A93A8 (Onglets inactifs: icônes et textes)
+COLOR_INACTIVE_DARK = [148/255.0, 157/255.0, 179/255.0, 1.0]  # #949DB3 (Icônes et textes inactifs: lisibilité et contraste améliorés)
 COLOR_BG_DARK = [18/255.0, 20/255.0, 29/255.0, 1.0]          # #12141D (Fond de la barre de navigation)
-COLOR_BORDER_DARK = [37/255.0, 42/255.0, 58/255.0, 1.0]      # #252A3A (Bordure supérieure subtile)
-COLOR_SHADOW_DARK = [0.0, 0.0, 0.0, 0.25]                    # Ombre supérieure mode sombre
 
-# Alias de rétrocompatibilité pour les imports existants
+# Alias de rétrocompatibilité
 COLOR_INACTIVE = COLOR_INACTIVE_LIGHT
-COLOR_BORDER = COLOR_BORDER_LIGHT
 
 
 class NavTabItem(RelativeLayout):
@@ -174,12 +167,12 @@ class NavTabItem(RelativeLayout):
 
 class LightGlassBottomNavBar(MDBoxLayout):
     """
-    Barre de Navigation Inférieure ChoralBook
+    Barre de Navigation Inférieure ChoralBook (Minimaliste & Premium)
+    - AUCUN TRAIT NI LIGNE DE SÉPARATION (Ni en mode sombre, ni en mode clair)
+    - La séparation s'effectue purement par le contraste de couleur de surface
     - Mode Clair: Surface en verre blanc & translucide (85% opacité)
-    - Mode Sombre: Fond #12141D, bordure #252A3A, inactifs #8A93A8, actif violet #7C4DFF
-    - Hauteur: 72 dp
-    - Coins supérieurs: 24 dp
-    - 4 Onglets distribués à 25% chacun
+    - Mode Sombre: Surface fond #12141D, inactifs #949DB3, actif violet #7C4DFF
+    - Hauteur: 72 dp, Coins supérieurs: 24 dp, 4 Onglets distribués à 25% chacun
     """
 
     def __init__(self, screen_manager, **kwargs):
@@ -192,47 +185,15 @@ class LightGlassBottomNavBar(MDBoxLayout):
         self.spacing = 0
 
         theme_style = getattr(ThemeManager(), "theme_style", "Light")
-
         initial_bg = COLOR_BG_DARK if theme_style == "Dark" else COLOR_BG_LIGHT
-        initial_border = COLOR_BORDER_DARK if theme_style == "Dark" else COLOR_BORDER_LIGHT
-        initial_sheen = [1.0, 1.0, 1.0, 0.0] if theme_style == "Dark" else COLOR_SHEEN_LIGHT
-        initial_rim = [1.0, 1.0, 1.0, 0.0] if theme_style == "Dark" else COLOR_RIM_LIGHT
-        initial_shadow = COLOR_SHADOW_DARK if theme_style == "Dark" else COLOR_SHADOW_LIGHT
 
-        # Canvas avec prise en charge dynamique des thèmes Clair et Sombre
+        # Canvas pur et épuré (sans aucune ligne supérieure ni ombre de séparation)
         with self.canvas.before:
-            # 1. Ombre supérieure
-            self.shadow_color = Color(*initial_shadow)
-            self.rect_shadow = RoundedRectangle(
-                pos=(self.x, self.y + dp(1.5)),
-                size=self.size,
-                radius=[dp(24), dp(24), 0, 0]
-            )
-            # 2. Fond de la barre (#12141D en mode sombre, verre 85% en mode clair)
             self.bg_color = Color(*initial_bg)
             self.rect_bg = RoundedRectangle(
                 pos=self.pos,
                 size=self.size,
                 radius=[dp(24), dp(24), 0, 0]
-            )
-            # 3. Reflet optique de verre (mode clair uniquement)
-            self.sheen_color = Color(*initial_sheen)
-            self.rect_sheen = RoundedRectangle(
-                pos=(self.x, self.y + self.height * 0.45),
-                size=(self.width, self.height * 0.55),
-                radius=[dp(24), dp(24), 0, 0]
-            )
-            # 4. Bordure haute (#252A3A en mode sombre, #E2E8F0 opacité 60% en mode clair)
-            self.border_color = Color(*initial_border)
-            self.top_line = Line(
-                points=[self.x, self.top - dp(0.5), self.right, self.top - dp(0.5)],
-                width=dp(1)
-            )
-            # 5. Ligne de brillance blanche sous le bord (mode clair uniquement)
-            self.rim_color = Color(*initial_rim)
-            self.rim_line = Line(
-                points=[self.x + dp(24), self.top - dp(1.5), self.right - dp(24), self.top - dp(1.5)],
-                width=dp(0.8)
             )
 
         self.bind(pos=self._update_graphics, size=self._update_graphics)
@@ -260,29 +221,15 @@ class LightGlassBottomNavBar(MDBoxLayout):
     def update_theme(self, theme_style):
         if theme_style == "Dark":
             self.bg_color.rgba = COLOR_BG_DARK
-            self.border_color.rgba = COLOR_BORDER_DARK
-            self.sheen_color.rgba = [1.0, 1.0, 1.0, 0.0]
-            self.rim_color.rgba = [1.0, 1.0, 1.0, 0.0]
-            self.shadow_color.rgba = COLOR_SHADOW_DARK
         else:
             self.bg_color.rgba = COLOR_BG_LIGHT
-            self.border_color.rgba = COLOR_BORDER_LIGHT
-            self.sheen_color.rgba = COLOR_SHEEN_LIGHT
-            self.rim_color.rgba = COLOR_RIM_LIGHT
-            self.shadow_color.rgba = COLOR_SHADOW_LIGHT
 
         for tab_item in self.tabs.values():
             tab_item.update_theme(theme_style)
 
     def _update_graphics(self, *args):
-        self.rect_shadow.pos = (self.x, self.y + dp(1.5))
-        self.rect_shadow.size = self.size
         self.rect_bg.pos = self.pos
         self.rect_bg.size = self.size
-        self.rect_sheen.pos = (self.x, self.y + self.height * 0.45)
-        self.rect_sheen.size = (self.width, self.height * 0.55)
-        self.top_line.points = [self.x, self.top - dp(0.5), self.x + self.width, self.top - dp(0.5)]
-        self.rim_line.points = [self.x + dp(24), self.top - dp(1.5), self.x + self.width - dp(24), self.top - dp(1.5)]
 
     def switch_tab(self, name):
         if self.sm and hasattr(self.sm, "current"):
