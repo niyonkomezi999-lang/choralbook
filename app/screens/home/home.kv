@@ -49,7 +49,7 @@
     width: max(dp(44), chip_label.texture_size[0] + dp(28))
     canvas.before:
         Color:
-            rgba: C('#7C3AED') if root.is_active else (C('#EEF0F6') if app.theme_cls.theme_style == "Light" else (0.165, 0.18, 0.245, 1))
+            rgba: C('#7C3AED') if root.is_active else (C('#EEF0F6') if app.theme_cls.theme_style == "Light" else C('#1A1D2B'))
         RoundedRectangle:
             pos: self.pos
             size: self.size
@@ -64,7 +64,7 @@
         size_hint: 1, 1
         text_size: None, None
         theme_text_color: "Custom"
-        text_color: C('#FFFFFF') if root.is_active else (C('#667085') if app.theme_cls.theme_style == "Light" else (0.55, 0.58, 0.68, 1))
+        text_color: C('#FFFFFF') if root.is_active else (C('#667085') if app.theme_cls.theme_style == "Light" else C('#8A93A8'))
 
 <GlassChoirHeader>
     orientation: "horizontal"
