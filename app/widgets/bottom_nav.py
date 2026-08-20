@@ -78,16 +78,17 @@ class NavTabItem(RelativeLayout):
         self.icon_box.add_widget(self.icon_btn)
         self.content_box.add_widget(self.icon_box)
 
-        # Libellé (14sp Medium, respiration visuelle aérée)
+        # Libellé parfaitement centré et lisible (13sp)
         self.lbl = MDLabel(
             text=self.label_text,
             halign="center",
             valign="center",
-            font_size="14sp",
+            font_size="13sp",
             theme_text_color="Custom",
             text_color=self.current_color,
             size_hint=(1, None),
-            height=dp(18)
+            height=dp(18),
+            shorten=False
         )
         self.content_box.add_widget(self.lbl)
         self.add_widget(self.content_box)
