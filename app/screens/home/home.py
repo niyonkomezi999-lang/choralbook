@@ -120,15 +120,25 @@ class GlassSearchBar(BoxLayout):
         self.update_theme_colors()
 
     def update_theme_colors(self, *args):
+        """
+        Appelée lors du changement de thème.
+        Annule TOUTES les animations en cours (focus/unfocus) avant d'appliquer
+        la couleur neutre non-focalisée du thème courant. Cela évite que l'animation
+        de focus (couleur violette) ne s'exécute APRÈS le changement de thème
+        et n'écrase la couleur neutre qu'on vient d'appliquer.
+        """
+        from kivy.animation import Animation
+        from kivy.utils import get_color_from_hex as C
+        # Annuler toutes les animations en cours sur ces propriétés
+        Animation.cancel_all(self, 'border_color', 'shadow_alpha')
         app = App.get_running_app()
         is_dark = app and hasattr(app, "theme_cls") and app.theme_cls.theme_style == "Dark"
-        from kivy.utils import get_color_from_hex as C
         if is_dark:
-            self.border_color = C('#7C3AED') if self.is_focused else C('#252938')
+            self.border_color = C('#252938')   # Couleur neutre sombre — non-focalisée
             self.shadow_alpha = 0.0
         else:
-            self.border_color = [124/255.0, 77/255.0, 255/255.0, 1.0] if self.is_focused else [0.886, 0.910, 0.941, 1.0]
-            self.shadow_alpha = 0.065 if self.is_focused else 0.035
+            self.border_color = [0.886, 0.910, 0.941, 1.0]   # Couleur neutre clair — non-focalisée
+            self.shadow_alpha = 0.035
 
     def _on_field_text_change(self, instance, value):
         self.text = value
