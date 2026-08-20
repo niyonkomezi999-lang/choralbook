@@ -440,6 +440,14 @@ class HomeScreen(MDScreen):
             card = SongCard(song=s, on_click=self.go_to_song_detail)
             songs_layout.add_widget(card)
 
+        # ── Remettre automatiquement le défilement en haut (scroll_y = 1.0) ───
+        def _reset_scroll(dt):
+            songs_scroll = self.ids.get("songs_scroll")
+            if songs_scroll:
+                songs_scroll.scroll_y = 1.0
+
+        Clock.schedule_once(_reset_scroll, 0)
+
 # ── Navigation ──────────────────────────────────────────────────────────
 
     def go_to_song_detail(self, song):
