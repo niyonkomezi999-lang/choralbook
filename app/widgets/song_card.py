@@ -1,9 +1,10 @@
 """
-SongCard — Carte officielle des chants ChoralBook (Mode clair)
-Design System ChoralBook v2 — Material Design 3 Premium
+SongCard — Carte officielle des chants ChoralBook (Mode clair & Mode sombre)
+Design System ChoralBook v3 — Material Design 3 Dark Velvet Premium
 Conforme à la charte graphique ChoralBook et cohérente avec :
   - GlassSearchBar (home.kv)
   - LightGlassBottomNavBar (app/widgets/bottom_nav.py)
+  - ThemeManager (app/themes/theme_manager.py)
 """
 
 from kivy.uix.boxlayout import BoxLayout
@@ -16,22 +17,47 @@ from kivy.properties import BooleanProperty
 from kivymd.uix.label import MDLabel
 from kivymd.uix.button import MDIconButton
 
-
-# ── Palette officielle Mode Clair (ChoralBook Design System) ─────────────────
-C_CARD_BG        = (1.0, 1.0, 1.0, 1.0)              # #FFFFFF  Fond carte
-C_CARD_BG_PRESS  = (0.98, 0.98, 1.0, 1.0)            # Fond légèrement plus clair au clic
-C_CARD_BORDER    = (226/255, 232/255, 240/255, 1.0)   # #E2E8F0  Bordure 1dp
-C_SHADOW         = (0, 0, 0, 0.06)                    # Ombre légère Apple-style
-C_SHADOW_PRESS   = (0, 0, 0, 0.12)                    # Ombre renforcée au clic
-C_BADGE_BG       = (238/255, 242/255, 255/255, 1.0)   # #EEF2FF  Fond badge numéro
-C_BADGE_TEXT     = (79/255, 70/255, 229/255, 1.0)     # #4F46E5  Texte badge
-C_TITLE          = (15/255, 23/255, 42/255, 1.0)      # #0F172A  Titre
-C_TEXT_MUTED     = (100/255, 116/255, 139/255, 1.0)   # #64748B  Catégorie
-C_FAV_OFF        = (148/255, 163/255, 184/255, 1.0)   # #94A3B8  Favori inactif
-C_FAV_ON         = (139/255, 92/255, 246/255, 1.0)    # #8B5CF6  Favori actif (Violet ChoralBook)
-C_CHEVRON        = (148/255, 163/255, 184/255, 1.0)   # #94A3B8  Chevron
-
+from app.themes.theme_manager import ThemeManager
 import zlib
+
+
+# ── Palette Mode Clair (ChoralBook Design System — STRICTEMENT IDENTIQUE) ───
+C_CARD_BG_LIGHT        = (1.0, 1.0, 1.0, 1.0)              # #FFFFFF  Fond carte
+C_CARD_BORDER_LIGHT    = (226/255, 232/255, 240/255, 1.0)   # #E2E8F0  Bordure 1dp
+C_SHADOW_LIGHT         = (0, 0, 0, 0.06)                    # Ombre légère Apple-style
+C_BADGE_BG_LIGHT       = (238/255, 242/255, 255/255, 1.0)   # #EEF2FF  Fond badge numéro
+C_TITLE_LIGHT          = (15/255, 23/255, 42/255, 1.0)      # #0F172A  Titre
+C_TEXT_MUTED_LIGHT     = (100/255, 116/255, 139/255, 1.0)   # #64748B  Catégorie
+C_FAV_OFF_LIGHT        = (148/255, 163/255, 184/255, 1.0)   # #94A3B8  Favori inactif
+C_CHEVRON_LIGHT        = (148/255, 163/255, 184/255, 1.0)   # #94A3B8  Chevron
+
+
+# ── Palette Mode Sombre (Dark Velvet Design System — NOUVELLES SPÉCIFICATIONS) ─
+C_CARD_BG_DARK        = (18/255, 20/255, 29/255, 1.0)      # #12141D  Fond carte sombre
+C_CARD_BORDER_DARK    = (37/255, 42/255, 58/255, 0.60)     # #252A3A  Bordure subtile
+C_SHADOW_DARK         = (0, 0, 0, 0.15)                    # Ombre extrêmement discrète
+C_BADGE_BG_DARK       = (26/255, 29/255, 43/255, 1.0)      # #1A1D2B  Fond badge sombre
+C_TITLE_DARK          = (244/255, 244/255, 245/255, 1.0)   # #F4F4F5  Titre clair lisible
+C_TEXT_MUTED_DARK     = (138/255, 147/255, 168/255, 1.0)   # #8A93A8  Catégorie secondaire
+C_FAV_OFF_DARK        = (138/255, 147/255, 168/255, 1.0)   # #8A93A8  Favori inactif
+C_CHEVRON_DARK        = (148/255, 163/255, 184/255, 1.0)   # #94A3B8  Chevron
+
+
+# ── Couleurs Communes et Invariables (Mode Clair & Mode Sombre) ───────────────
+C_BADGE_TEXT          = (79/255, 70/255, 229/255, 1.0)     # #4F46E5  Texte numéro (STRICTEMENT INVARIABLE)
+C_FAV_ON              = (124/255, 77/255, 255/255, 1.0)    # #7C4DFF  Violet d'accent ChoralBook (STRICTEMENT INVARIABLE)
+
+# Alias de rétrocompatibilité pour le mode clair
+C_CARD_BG = C_CARD_BG_LIGHT
+C_CARD_BORDER = C_CARD_BORDER_LIGHT
+C_SHADOW = C_SHADOW_LIGHT
+C_SHADOW_PRESS = (0, 0, 0, 0.12)
+C_BADGE_BG = C_BADGE_BG_LIGHT
+C_TITLE = C_TITLE_LIGHT
+C_TEXT_MUTED = C_TEXT_MUTED_LIGHT
+C_FAV_OFF = C_FAV_OFF_LIGHT
+C_CHEVRON = C_CHEVRON_LIGHT
+
 
 # ── 20 Couleurs officielles pour les catégories (calculées par hash) ───────────
 CATEGORY_DOT_COLORS = [
@@ -77,7 +103,7 @@ def _normalize(s: str) -> str:
 def _get_dot_color(category_name: str) -> tuple:
     """
     Retourne la couleur du dot calculée de manière déterministe par hash parmi 20 couleurs.
-    Les mêmes catégories ont toujours strictement la même couleur.
+    Les mêmes catégories ont toujours strictement la même couleur en mode clair comme en mode sombre.
     """
     if not category_name:
         return C_DOT_DEFAULT
@@ -91,10 +117,11 @@ def _get_dot_color(category_name: str) -> tuple:
 class _NumberBadge(Widget):
     """
     Badge carré du numéro de chant.
-    - Dimensions : 36 × 36 dp  (optimisé densité)
+    - Dimensions : 36 × 36 dp
     - Coins : 10 dp
-    - Fond : #EEF2FF
-    - Texte : #4F46E5, 14sp SemiBold
+    - Fond Mode Clair : #EEF2FF
+    - Fond Mode Sombre : #1A1D2B
+    - Texte : #4F46E5, 14sp SemiBold (STRICTEMENT INVARIABLE)
     """
 
     def __init__(self, number_str: str, **kwargs):
@@ -102,12 +129,11 @@ class _NumberBadge(Widget):
         self.size_hint = (None, None)
         self.size = (dp(36), dp(36))
 
-
+        theme_style = getattr(ThemeManager(), "theme_style", "Light")
+        badge_bg = C_BADGE_BG_DARK if theme_style == "Dark" else C_BADGE_BG_LIGHT
 
         with self.canvas.before:
-
-            #fond
-            self._c_bg = Color(*C_BADGE_BG)
+            self._c_bg = Color(*badge_bg)
             self._rect = RoundedRectangle(
                 pos=self.pos,
                 size=self.size,
@@ -116,7 +142,7 @@ class _NumberBadge(Widget):
 
         self.bind(pos=self._redraw, size=self._redraw)
 
-        # Label numéro (centré dans le badge)
+        # Label numéro — C_BADGE_TEXT (#4F46E5) est strictement conservé en mode clair et sombre !
         self._lbl = MDLabel(
             text=number_str,
             font_size="14sp",
@@ -130,6 +156,10 @@ class _NumberBadge(Widget):
         )
         self._lbl.pos = self.pos
         self.bind(pos=self._lbl.setter("pos"))
+
+    def update_theme(self, theme_style):
+        badge_bg = C_BADGE_BG_DARK if theme_style == "Dark" else C_BADGE_BG_LIGHT
+        self._c_bg.rgba = badge_bg
 
     def _redraw(self, *args):
         self._rect.pos  = self.pos
@@ -154,6 +184,9 @@ class _CategoryDot(Widget):
 
         self.bind(pos=self._redraw, size=self._redraw)
 
+        self._dot.pos = self.pos
+        self._dot.size = self.size
+
     def _redraw(self, *args):
         self._dot.pos  = self.pos
         self._dot.size = self.size
@@ -161,7 +194,7 @@ class _CategoryDot(Widget):
 
 class SongCard(BoxLayout):
     """
-    Carte officielle des chants ChoralBook (Mode clair) — v3 Haute Densité.
+    Carte officielle des chants ChoralBook — Dual Theme (Mode Clair & Mode Sombre Dark Velvet).
 
     Structure :
     ┌──────────────────────────────────────────────────────┐
@@ -170,18 +203,9 @@ class SongCard(BoxLayout):
     │ └─────┘  ● Général                                    │
     └──────────────────────────────────────────────────────┘
 
-    - Hauteur        : 72 dp  (7+ cartes visibles sur Android 6,5")
-    - Padding        : 12 dp
-    - Border Radius  : 18 dp
-    - Fond           : #FFFFFF
-    - Bordure        : #E2E8F0, 1dp
-    - Ombre          : légère (0.06 alpha), Apple-style
-    - Badge numéro   : 36×36dp, radius 10dp, #EEF2FF / #4F46E5
-    - Titre          : 17sp SemiBold, #0F172A, aligné avec le badge
-    - Catégorie      : dot 6dp coloré + 13sp #64748B, sous le titre
-    - Favori         : 24dp, groupé avec le chevron à droite
-    - Chevron        : 20dp, #94A3B8, groupé avec le favori
-    - Animation      : 150ms, légère élévation + ombre renforcée
+    - Dimensions & Layout : Strictement identiques en clair et sombre (Hauteur 72dp, radius 18dp, padding 12/10/10/10)
+    - Mode Clair : Fond #FFFFFF, Bordure #E2E8F0, Badge #EEF2FF, Numéro #4F46E5, Titre #0F172A
+    - Mode Sombre : Fond #12141D, Bordure #252A3A, Badge #1A1D2B, Numéro #4F46E5 (invariable), Titre #F4F4F5
     """
 
     is_favorite = BooleanProperty(False)
@@ -203,31 +227,37 @@ class SongCard(BoxLayout):
         elif hasattr(song, "is_favorite"):
             self.is_favorite = bool(song.is_favorite)
 
-        # Layout racine horizontal
+        # Layout racine horizontal (Spécifications de structure inchangées)
         self.orientation = "horizontal"
         self.size_hint_y = None
         self.height = dp(72)
         self.padding = [dp(12), dp(10), dp(10), dp(10)]
         self.spacing = dp(12)
 
+        theme_style = getattr(ThemeManager(), "theme_style", "Light")
+
+        initial_bg = C_CARD_BG_DARK if theme_style == "Dark" else C_CARD_BG_LIGHT
+        initial_border = C_CARD_BORDER_DARK if theme_style == "Dark" else C_CARD_BORDER_LIGHT
+        initial_shadow = C_SHADOW_DARK if theme_style == "Dark" else C_SHADOW_LIGHT
+
         # ── Canvas : ombre + fond + bordure ──────────────────────────────────
         with self.canvas.before:
-            # 1. Ombre légère Apple-style
-            self.shadow_color_inst = Color(*C_SHADOW)
+            # 1. Ombre légère Apple-style (adapte opacité selon thème)
+            self.shadow_color_inst = Color(*initial_shadow)
             self._shadow = RoundedRectangle(
                 pos=(self.x, self.y - dp(2)),
                 size=self.size,
                 radius=[dp(18)]
             )
-            # 2. Fond blanc pur
-            self.bg_color_inst = Color(*C_CARD_BG)
+            # 2. Fond (#FFFFFF en mode clair, #12141D en mode sombre)
+            self.bg_color_inst = Color(*initial_bg)
             self._bg = RoundedRectangle(
                 pos=self.pos,
                 size=self.size,
                 radius=[dp(18)]
             )
-            # 3. Bordure fine 1dp #E2E8F0
-            self.border_color_inst = Color(*C_CARD_BORDER)
+            # 3. Bordure fine 1dp (#E2E8F0 en mode clair, #252A3A en mode sombre)
+            self.border_color_inst = Color(*initial_border)
             self._border = Line(
                 rounded_rectangle=(
                     self.x + 0.5, self.y + 0.5,
@@ -238,6 +268,44 @@ class SongCard(BoxLayout):
 
         self.bind(pos=self._redraw, size=self._redraw)
         self._build_content()
+
+        # Écouter les changements de thème globaux
+        ThemeManager().bind(theme_style=self._on_theme_changed)
+        self.update_theme(theme_style)
+
+    def _on_theme_changed(self, instance, value):
+        self.update_theme(value)
+
+    def update_theme(self, theme_style=None):
+        if theme_style is None:
+            theme_style = getattr(ThemeManager(), "theme_style", "Light")
+
+        if theme_style == "Dark":
+            self.bg_color_inst.rgba = C_CARD_BG_DARK
+            self.border_color_inst.rgba = C_CARD_BORDER_DARK
+            self.shadow_color_inst.rgba = C_SHADOW_DARK
+            if hasattr(self, "_title_lbl") and self._title_lbl:
+                self._title_lbl.text_color = C_TITLE_DARK
+            if hasattr(self, "_cat_lbl") and self._cat_lbl:
+                self._cat_lbl.text_color = C_TEXT_MUTED_DARK
+            if hasattr(self, "_chevron") and self._chevron:
+                self._chevron.icon_color = C_CHEVRON_DARK
+        else:
+            self.bg_color_inst.rgba = C_CARD_BG_LIGHT
+            self.border_color_inst.rgba = C_CARD_BORDER_LIGHT
+            self.shadow_color_inst.rgba = C_SHADOW_LIGHT
+            if hasattr(self, "_title_lbl") and self._title_lbl:
+                self._title_lbl.text_color = C_TITLE_LIGHT
+            if hasattr(self, "_cat_lbl") and self._cat_lbl:
+                self._cat_lbl.text_color = C_TEXT_MUTED_LIGHT
+            if hasattr(self, "_chevron") and self._chevron:
+                self._chevron.icon_color = C_CHEVRON_LIGHT
+
+        if hasattr(self, "_badge") and self._badge:
+            self._badge.update_theme(theme_style)
+
+        if hasattr(self, "_fav_btn") and self._fav_btn:
+            self._update_fav_style()
 
     # ── Mise à jour du canvas ────────────────────────────────────────────────
     def _redraw(self, *args):
@@ -276,9 +344,9 @@ class SongCard(BoxLayout):
             size_hint=(None, 1),
             width=dp(36),
         )
-        badge = _NumberBadge(number_str=num_str)
-        badge_container.add_widget(badge)
-        badge_container.add_widget(badge._lbl)
+        self._badge = _NumberBadge(number_str=num_str)
+        badge_container.add_widget(self._badge)
+        badge_container.add_widget(self._badge._lbl)
         self.add_widget(badge_container)
 
         # ── 2. Zone centrale (titre + catégorie) ─────────────────────────────
@@ -288,7 +356,12 @@ class SongCard(BoxLayout):
             size_hint_x=1,
         )
 
-        # Titre du chant (17sp SemiBold #0F172A — élément dominant, max 2 lignes)
+        # Titre du chant (17sp SemiBold — #0F172A en clair, #F4F4F5 en sombre)
+        theme_style = getattr(ThemeManager(), "theme_style", "Light")
+        title_color = C_TITLE_DARK if theme_style == "Dark" else C_TITLE_LIGHT
+        muted_color = C_TEXT_MUTED_DARK if theme_style == "Dark" else C_TEXT_MUTED_LIGHT
+        chevron_color = C_CHEVRON_DARK if theme_style == "Dark" else C_CHEVRON_LIGHT
+
         self._title_lbl = MDLabel(
             text=song.title,
             font_size="17sp",
@@ -296,7 +369,7 @@ class SongCard(BoxLayout):
             halign="left",
             valign="center",
             theme_text_color="Custom",
-            text_color=C_TITLE,
+            text_color=title_color,
             shorten=True,
             shorten_from="right",
             max_lines=2,
@@ -304,7 +377,7 @@ class SongCard(BoxLayout):
             height=dp(26),
         )
 
-        # Catégorie : ● dot coloré + texte 13sp #64748B
+        # Catégorie : ● dot coloré + texte 13sp (#64748B clair / #8A93A8 sombre)
         cat_row = BoxLayout(
             orientation="horizontal",
             spacing=dp(5),
@@ -326,7 +399,7 @@ class SongCard(BoxLayout):
             halign="left",
             valign="center",
             theme_text_color="Custom",
-            text_color=C_TEXT_MUTED,
+            text_color=muted_color,
         )
         cat_row.add_widget(dot_anchor)
         cat_row.add_widget(self._cat_lbl)
@@ -336,7 +409,6 @@ class SongCard(BoxLayout):
         self.add_widget(center_col)
 
         # ── 3. Zone droite : favori (haut) + chevron (bas) ───────────────────
-        # Les deux actions forment un seul groupe visuel compact à droite.
         right_col = BoxLayout(
             orientation="vertical",
             size_hint=(None, 1),
@@ -351,12 +423,14 @@ class SongCard(BoxLayout):
             size_hint=(1, None),
             height=dp(32),
         )
+        fav_color = C_FAV_ON if self.is_favorite else (C_FAV_OFF_DARK if theme_style == "Dark" else C_FAV_OFF_LIGHT)
+
         self._fav_btn = MDIconButton(
             icon="heart" if self.is_favorite else "heart-outline",
             theme_text_color="Custom",
-            text_color=(124/255.0, 58/255.0, 237/255.0, 1.0) if self.is_favorite else (148/255.0, 163/255.0, 184/255.0, 1.0),
+            text_color=fav_color,
             theme_icon_color="Custom",
-            icon_color=(124/255.0, 58/255.0, 237/255.0, 1.0) if self.is_favorite else (148/255.0, 163/255.0, 184/255.0, 1.0),
+            icon_color=fav_color,
             font_size="20sp",
             size_hint=(None, None),
             size=(dp(32), dp(32)),
@@ -375,7 +449,7 @@ class SongCard(BoxLayout):
         self._chevron = MDIconButton(
             icon="chevron-right",
             theme_icon_color="Custom",
-            icon_color=C_CHEVRON,
+            icon_color=chevron_color,
             font_size=dp(18),
             size_hint=(None, None),
             size=(dp(22), dp(22)),
@@ -409,18 +483,21 @@ class SongCard(BoxLayout):
         self._update_fav_style()
 
     def _update_fav_style(self):
+        theme_style = getattr(ThemeManager(), "theme_style", "Light")
+        fav_off_color = C_FAV_OFF_DARK if theme_style == "Dark" else C_FAV_OFF_LIGHT
+
         if self.is_favorite:
             self._fav_btn.icon = "heart"
             self._fav_btn.theme_text_color = "Custom"
-            self._fav_btn.text_color = (124/255.0, 58/255.0, 237/255.0, 1.0)
+            self._fav_btn.text_color = C_FAV_ON
             self._fav_btn.theme_icon_color = "Custom"
-            self._fav_btn.icon_color = (124/255.0, 58/255.0, 237/255.0, 1.0)
+            self._fav_btn.icon_color = C_FAV_ON
         else:
             self._fav_btn.icon = "heart-outline"
             self._fav_btn.theme_text_color = "Custom"
-            self._fav_btn.text_color = (148/255.0, 163/255.0, 184/255.0, 1.0)
+            self._fav_btn.text_color = fav_off_color
             self._fav_btn.theme_icon_color = "Custom"
-            self._fav_btn.icon_color = (148/255.0, 163/255.0, 184/255.0, 1.0)
+            self._fav_btn.icon_color = fav_off_color
 
     # ── Gestion du toucher (animation 150ms + callback) ──────────────────────
     def on_touch_down(self, touch):
