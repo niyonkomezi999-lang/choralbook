@@ -14,6 +14,7 @@ from app.services.song_service import SongService
 from app.services.choir_service import ChoirService
 from app.core.constants import ROLE_ADMIN, ROLE_CHOIR_MASTER
 from kivymd.uix.button import MDIconButton
+from kivy.utils import get_color_from_hex
 
 
 class SongDetailScreen(MDScreen):
@@ -31,25 +32,34 @@ class SongDetailScreen(MDScreen):
         song = self.song_service.get_song(app.current_song.id)
         app.current_song = song
 
-        # Update toolbar title
+        # Update toolbar title and number - update the label directly
         num_str = f"{song.number:03d}" if isinstance(song.number, int) else str(song.number)
+        toolbar_number_label = self.ids.get("toolbar_number_label")
         toolbar_title = self.ids.get("toolbar_title")
+        if toolbar_number_label:
+            toolbar_number_label.text = num_str
+            # The label already has the correct color (#4F46E5) set in KV, which is invariant
         if toolbar_title:
-            toolbar_title.text = f"{num_str} - {song.title}"
+            if app.theme_cls.theme_style == "Light":
+                title_color = (15/255, 23/255, 42/255, 1)  # #0F172A
+            else:
+                title_color = (244/255, 244/255, 245/255, 1)  # #F4F4F5
+            toolbar_title.text = song.title
+            toolbar_title.text_color = title_color
+            toolbar_title.markup = True
 
-        # References to permanent widgets
-        action_bar = self.ids.get("action_bar")
-        spacer = self.ids.get("spacer")
-        content_layout = self.ids.get("content_layout")
-        if not (action_bar and spacer and content_layout):
-            return
-
-        # Update favorite button state directly
+        # Update favorite button state directly (using heart now)
         fav_btn = self.ids.get("fav_btn")
         if fav_btn:
             is_fav = self.song_service.is_favorite(app.current_user.id, song.id)
-            fav_btn.icon = "star" if is_fav else "star-outline"
-            fav_btn.icon_color = (0.96, 0.62, 0.04, 1) if is_fav else ((0.39, 0.45, 0.55, 1) if app.theme_cls.theme_style == "Light" else (0.7, 0.75, 0.85, 1))
+            fav_btn.icon = "heart" if is_fav else "heart-outline"
+            if is_fav:
+                fav_btn.icon_color = (124/255, 77/255, 255/255, 1)  # #7C4DFF - Violet ChoralBook
+            else:
+                if app.theme_cls.theme_style == "Light":
+                    fav_btn.icon_color = (148/255, 163/255, 184/255, 1)  # #94A3B8
+                else:
+                    fav_btn.icon_color = (138/255, 147/255, 168/255, 1)  # #8A93A8
 
         # Update edit/delete buttons based on permissions
         edit_delete_container = self.ids.get("edit_delete_container")
@@ -61,41 +71,51 @@ class SongDetailScreen(MDScreen):
                 edit_btn = MDIconButton(
                     icon="pencil",
                     theme_icon_color="Custom",
-                    icon_color=(0.486, 0.302, 1.0, 1),
+                    icon_color=(124/255, 77/255, 255/255, 1),  # #7C4DFF - Violet ChoralBook
                     on_release=self.go_to_edit
                 )
                 delete_btn = MDIconButton(
                     icon="trash-can",
                     theme_icon_color="Custom",
-                    icon_color=(0.93, 0.27, 0.27, 1),
+                    icon_color=(237/255, 69/255, 69/255, 1),  # #ED4545 - Red discreet
                     on_release=self.delete_song
                 )
                 edit_delete_container.add_widget(edit_btn)
                 edit_delete_container.add_widget(delete_btn)
 
-        # Refresh lyrics display: clear then rebuild
-        content_layout.clear_widgets()
-        # Re-add the permanent UI components
-        content_layout.add_widget(action_bar)
-        content_layout.add_widget(spacer)
-        # Add lyric blocks
-        for block in song.blocks:
-            # Block type label
-            block_header = ChorusLabel(
-                block_type=block.type,
-                text_content=f"{block.type.capitalize()}:",
-                font_size_val=16,
-                bold=True
-            )
-            content_layout.add_widget(block_header)
+        # Set colors for fullscreen and history buttons (neutral)
+        if app.theme_cls.theme_style == "Light":
+            neutral_color = (57/255, 69/255, 89/255, 1)  # #394555
+        else:
+            neutral_color = (112/255, 117/255, 133/255, 1)  # #707585
+        fullscreen_btn = self.ids.get("fullscreen_btn")
+        history_btn = self.ids.get("history_btn")
+        if fullscreen_btn:
+            fullscreen_btn.icon_color = neutral_color
+        if history_btn:
+            history_btn.icon_color = neutral_color
 
-            # Block body lyrics
-            block_body = ChorusLabel(
-                block_type=block.type,
-                text_content=block.content,
-                font_size_val=20
-            )
-            content_layout.add_widget(block_body)
+        # Refresh lyrics display: clear the lyric container and rebuild
+        lyric_container = self.ids.get("lyric_container")
+        if lyric_container:
+            lyric_container.clear_widgets()
+            for block in song.blocks:
+                # Block type label
+                block_header = ChorusLabel(
+                    block_type=block.type,
+                    text_content=f"{block.type.capitalize()}:",
+                    font_size_val=16,
+                    bold=True
+                )
+                lyric_container.add_widget(block_header)
+
+                # Block body lyrics
+                block_body = ChorusLabel(
+                    block_type=block.type,
+                    text_content=block.content,
+                    font_size_val=20
+                )
+                lyric_container.add_widget(block_body)
 
     def toggle_favorite(self, instance):
         app = App.get_running_app()
@@ -106,12 +126,15 @@ class SongDetailScreen(MDScreen):
         current_is_fav = self.song_service.is_favorite(app.current_user.id, song.id)
         if current_is_fav:
             self.song_service.remove_favorite(app.current_user.id, song.id)
-            instance.icon = "star-outline"
-            instance.icon_color = (0.39, 0.45, 0.55, 1) if app.theme_cls.theme_style == "Light" else (0.7, 0.75, 0.85, 1)
+            instance.icon = "heart-outline"
+            if app.theme_cls.theme_style == "Light":
+                instance.icon_color = (148/255, 163/255, 184/255, 1)  # #94A3B8
+            else:
+                instance.icon_color = (138/255, 147/255, 168/255, 1)  # #8A93A8
         else:
             self.song_service.add_favorite(app.current_user.id, song.id)
-            instance.icon = "star"
-            instance.icon_color = (0.96, 0.62, 0.04, 1)
+            instance.icon = "heart"
+            instance.icon_color = (124/255, 77/255, 255/255, 1)  # #7C4DFF - Violet ChoralBook
 
     def delete_song(self, instance):
         app = App.get_running_app()

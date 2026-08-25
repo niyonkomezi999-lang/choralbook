@@ -1,6 +1,7 @@
 #:kivy 2.3.1
 #:import C kivy.utils.get_color_from_hex
 #:import dp kivy.metrics.dp
+#:import _NumberBadge app.widgets.song_card
 
 <SongDetailScreen>
     md_bg_color: (0.98, 0.98, 1, 1) if app.theme_cls.theme_style == "Light" else (0.055, 0.063, 0.094, 1)
@@ -18,17 +19,17 @@
         BoxLayout:
             orientation: "horizontal"
             size_hint_y: None
-            height: dp(56)
+            height: dp(64)
             padding: [dp(8), 0, dp(16), 0]
             spacing: dp(8)
             canvas.before:
                 Color:
-                    rgba: (1, 1, 1, 1) if app.theme_cls.theme_style == "Light" else (0.055, 0.063, 0.094, 1)
+                    rgba: (0.98, 0.98, 1, 0.9) if app.theme_cls.theme_style == "Light" else (0.055, 0.063, 0.094, 0.9)
                 Rectangle:
                     pos: self.pos
                     size: self.size
                 Color:
-                    rgba: (0.89, 0.91, 0.94, 1) if app.theme_cls.theme_style == "Light" else (1, 1, 1, 0.08)
+                    rgba: (0.89, 0.91, 0.94, 0.2) if app.theme_cls.theme_style == "Light" else (1, 1, 1, 0.04)
                 Line:
                     points: [self.x, self.y, self.right, self.y]
                     width: 1.0
@@ -40,9 +41,51 @@
                 icon_color: (0.06, 0.09, 0.16, 1) if app.theme_cls.theme_style == "Light" else (1, 1, 1, 1)
                 on_release: root.go_back()
 
+            # Number badge - recreate appearance from SongCard's _NumberBadge for perfect consistency
+            AnchorLayout:
+                anchor_x: "center"
+                anchor_y: "center"
+                size_hint_x: None
+                width: dp(36)
+                Widget:
+                    id: toolbar_number_badge_container
+                    size_hint: None, None
+                    size: dp(36), dp(36)
+                    canvas.before:
+                        Color:
+                            rgba: (238/255, 242/255, 255/255, 0.9) if app.theme_cls.theme_style == "Light" else (26/255, 29/255, 43/255, 0.9)
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(10)]
+                        Color:
+                            rgba: (0, 0, 0, 0.1) if app.theme_cls.theme_style == "Light" else (0, 0, 0, 0.2)
+                        Line:
+                            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(10))
+                            width: 1.0
+                    MDLabel:
+                        id: toolbar_number_label
+                        text: "001"  # will be set in Python
+                        font_size: "14sp"
+                        bold: True
+                        halign: "center"
+                        valign: "center"
+                        theme_text_color: "Custom"
+                        text_color: (79/255, 70/255, 229/255, 1)  # #4F46E5 - SAME AS HOME PAGE SONG NUMBER
+                        size_hint: None, None
+                        size: dp(36), dp(36)
+                        pos: self.parent.pos
+
+            MDLabel:
+                text: "·"
+                theme_text_color: "Custom"
+                text_color: (0.06, 0.09, 0.16, 0.6) if app.theme_cls.theme_style == "Light" else (0.6, 0.6, 0.6, 0.6)
+                pos_hint: {"center_y": .5}
+                font_size: "18sp"
+
             MDLabel:
                 id: toolbar_title
-                text: "Détails du Chant"
+                text: ""  # will be set in Python
                 font_style: "Title"
                 role: "medium"
                 bold: True
@@ -50,7 +93,8 @@
                 shorten_from: "right"
                 pos_hint: {"center_y": .5}
                 theme_text_color: "Custom"
-                text_color: (0.06, 0.09, 0.16, 1) if app.theme_cls.theme_style == "Light" else (1, 1, 1, 1)
+                markup: True
+                # Will set color in Python based on theme but keep number color invariant
 
         # Scrollable content
         ScrollView:
@@ -65,35 +109,53 @@
                 height: self.minimum_height
                 canvas.before:
                     Color:
-                        rgba: (1, 1, 1, 1) if app.theme_cls.theme_style == "Light" else (0.106, 0.118, 0.165, 0.85)
+                        rgba: (1, 1, 1, 0.9) if app.theme_cls.theme_style == "Light" else (0.07, 0.08, 0.11, 0.9)
                     RoundedRectangle:
                         pos: self.pos
                         size: self.size
                         radius: [dp(16)]
                     Color:
-                        rgba: (0.89, 0.91, 0.94, 1) if app.theme_cls.theme_style == "Light" else (1, 1, 1, 0.08)
+                        rgba: (0, 0, 0, 0.1) if app.theme_cls.theme_style == "Light" else C('#1A1D2B')
                     Line:
                         rounded_rectangle: (self.x, self.y, self.width, self.height, dp(16))
                         width: 1.0
 
-                # Action toolbar (favorite, edit, delete, fullscreen, history)
+# Action toolbar (favorite, edit, delete, fullscreen, history)
                 BoxLayout:
                     id: action_bar
                     orientation: "horizontal"
                     size_hint_y: None
                     height: dp(44)
                     spacing: dp(6)
+                    padding: [dp(16), 0, dp(16), 0]
+                    canvas.before:
+                        # Glassmorphism effect - subtle transparency
+                        Color:
+                            rgba: (1, 1, 1, 0.85) if app.theme_cls.theme_style == "Light" else (0.18, 0.20, 0.28, 0.85)
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(12)]
+                        # Subtle border
+                        Color:
+                            rgba: (0.89, 0.91, 0.94, 0.15) if app.theme_cls.theme_style == "Light" else (0.26, 0.30, 0.40, 0.15)
+                        Line:
+                            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(12))
+                            width: 1.0
+                        # Neumorphism - very subtle shadow for depth
+                        Color:
+                            rgba: (0, 0, 0, 0.03) if app.theme_cls.theme_style == "Light" else (0, 0, 0, 0.1)
+                        Ellipse:
+                            pos: (self.x + self.width/2 - dp(8), self.y - dp(4))
+                            size: dp(16), dp(16)
 
-                    # Favorite button (always present)
                     MDIconButton:
                         id: fav_btn
-                        icon: "star-outline"
+                        icon: "heart-outline"
                         theme_icon_color: "Custom"
-                        icon_color: (0.96, 0.62, 0.04, 1)
                         pos_hint: {"center_y": 0.5}
                         on_release: root.toggle_favorite(self)
 
-                    # Container for edit and delete buttons (shown only if user has write permissions)
                     BoxLayout:
                         id: edit_delete_container
                         orientation: "horizontal"
@@ -101,28 +163,34 @@
                         height: dp(44)
                         spacing: dp(4)
 
-                    Widget: # Spacer flexible
+                    # Add some space to separate left and right groups
+                    Widget:
+                        size_hint_x: None
+                        width: dp(12)
 
-                    # Fullscreen reader button (always present)
                     MDIconButton:
                         id: fullscreen_btn
                         icon: "fullscreen"
                         theme_icon_color: "Custom"
-                        icon_color: (0.39, 0.45, 0.55, 1) if app.theme_cls.theme_style == "Light" else (0.7, 0.75, 0.85, 1)
                         pos_hint: {"center_y": 0.5}
                         on_release: root.go_to_reader(self)
 
-                    # Version history button (always present)
                     MDIconButton:
                         id: history_btn
                         icon: "history"
                         theme_icon_color: "Custom"
-                        icon_color: (0.39, 0.45, 0.55, 1) if app.theme_cls.theme_style == "Light" else (0.7, 0.75, 0.85, 1)
                         pos_hint: {"center_y": 0.5}
                         on_release: root.go_to_history(self)
 
-                # Add some bottom padding to prevent content from touching bottom
-                Widget:
-                    id: spacer
+                    # Add some bottom padding to prevent content from touching bottom
+                    Widget:
+                        id: spacer
+                        size_hint_y: None
+                        height: dp(12)
+
+                # Lyric container
+                BoxLayout:
+                    id: lyric_container
+                    orientation: "vertical"
                     size_hint_y: None
-                    height: dp(12)
+                    height: self.minimum_height
