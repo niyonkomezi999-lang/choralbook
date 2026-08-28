@@ -42,10 +42,28 @@ class SongReaderScreen(MDScreen):
         )
         lyrics_layout.add_widget(title_label)
 
-        # Display each block
+        # Display each block in real order with automatic verse numbering
+        couplet_count = 0
         for block in song.blocks:
+            raw_type = str(block.type).strip().lower()
+            b_type = "refrain" if raw_type in ("refrain", "chorus") else "couplet"
+
+            if b_type == "couplet":
+                couplet_count += 1
+                header_text = f"Couplet {couplet_count}"
+            else:
+                header_text = "Refrain"
+
+            header = ChorusLabel(
+                block_type=b_type,
+                text_content=header_text,
+                font_size_val=self.font_size_val - 2,
+                bold=True
+            )
+            lyrics_layout.add_widget(header)
+
             body = ChorusLabel(
-                block_type=block.type,
+                block_type=b_type,
                 text_content=block.content,
                 font_size_val=self.font_size_val
             )

@@ -26,7 +26,7 @@ class TestConflictResolution(unittest.TestCase):
         self.choir = self.choir_service.create_choir(name="Conflict Choir", owner_id=self.user.id)
         self.song = self.song_service.create_song(
             choir_id=self.choir.id, title="Chant Conflit",
-            blocks_data=[{"type": "VERSE", "content": "Local"}],
+            blocks_data=[{"type": "couplet", "content": "Local"}],
             created_by=self.user.id)
 
     def tearDown(self):

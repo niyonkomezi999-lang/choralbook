@@ -99,11 +99,21 @@ class SongDetailScreen(MDScreen):
         lyric_container = self.ids.get("lyric_container")
         if lyric_container:
             lyric_container.clear_widgets()
+            couplet_count = 0
             for block in song.blocks:
-                # Block type label
+                raw_type = str(block.type).strip().lower()
+                b_type = "refrain" if raw_type in ("refrain", "chorus") else "couplet"
+
+                if b_type == "couplet":
+                    couplet_count += 1
+                    header_text = f"Couplet {couplet_count}"
+                else:
+                    header_text = "Refrain"
+
+                # Block header (Couplet 1, Couplet 2... ou Refrain)
                 block_header = ChorusLabel(
-                    block_type=block.type,
-                    text_content=f"{block.type.capitalize()}:",
+                    block_type=b_type,
+                    text_content=header_text,
                     font_size_val=16,
                     bold=True
                 )
@@ -111,7 +121,7 @@ class SongDetailScreen(MDScreen):
 
                 # Block body lyrics
                 block_body = ChorusLabel(
-                    block_type=block.type,
+                    block_type=b_type,
                     text_content=block.content,
                     font_size_val=20
                 )

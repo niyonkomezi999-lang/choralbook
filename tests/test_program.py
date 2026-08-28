@@ -30,10 +30,10 @@ class TestProgramService(unittest.TestCase):
 
         self.s1 = self.song_service.create_song(
             choir_id=self.choir.id, title="Entrée",
-            blocks_data=[{"type": "VERSE", "content": "ABC"}], created_by=self.user.id)
+            blocks_data=[{"type": "couplet", "content": "ABC"}], created_by=self.user.id)
         self.s2 = self.song_service.create_song(
             choir_id=self.choir.id, title="Gloria",
-            blocks_data=[{"type": "CHORUS", "content": "DEF"}], created_by=self.user.id)
+            blocks_data=[{"type": "refrain", "content": "DEF"}], created_by=self.user.id)
 
     def tearDown(self):
         DatabaseConnection().close()

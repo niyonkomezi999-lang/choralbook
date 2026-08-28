@@ -110,17 +110,20 @@ class SongEditScreen(MDScreen):
         popup.open()
 
     def add_empty_block(self, *args):
-        self.add_block_widget(BLOCK_VERSE, "")
+        self.add_block_widget("Couplet", "")
 
     def add_block_widget(self, block_type, content, uuid_val=None):
+        raw_type = str(block_type).strip().lower()
+        display_type = "Refrain" if raw_type in ("refrain", "chorus") else "Couplet"
+
         block_layout = BoxLayout(orientation="horizontal", spacing=dp(10), size_hint_y=None, height=dp(100))
 
-        # Spinner for block type selection
+        # Spinner for block type selection (uniquement Couplet et Refrain)
         spinner = Spinner(
-            text=block_type,
-            values=(BLOCK_INTRO, BLOCK_VERSE, BLOCK_CHORUS, BLOCK_BRIDGE),
+            text=display_type,
+            values=("Couplet", "Refrain"),
             size_hint=(None, None),
-            width=dp(100),
+            width=dp(110),
             height=dp(44)
         )
 
@@ -184,10 +187,11 @@ class SongEditScreen(MDScreen):
         if category_id is None and cat_name not in ("Choisir Catégorie", ""):
             category_id = self.song_service.create_category(app.current_choir.id, cat_name, app.current_user.id)
 
-        # Assemble blocks data
+        # Assemble blocks data (type strictly 'couplet' or 'refrain')
         blocks_data = []
         for b_item in self.block_layouts:
-            b_type = b_item["spinner"].text
+            ui_type = b_item["spinner"].text.strip().lower()
+            b_type = "refrain" if ui_type == "refrain" else "couplet"
             b_content = b_item["field"].text.strip()
             b_uuid = b_item["uuid"]
 

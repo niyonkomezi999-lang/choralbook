@@ -20,7 +20,7 @@ class ChorusLabel(MDLabel):
         self._render_text()
 
     def _render_text(self):
-        if self.block_type == "CHORUS":
+        if self.block_type in ("refrain", "CHORUS", "REFRAIN"):
             color = self.theme_mgr.get_chorus_color()
             self.text = f"[color={color}][i]{self.text_content}[/i][/color]"
         else:

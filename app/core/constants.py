@@ -19,12 +19,17 @@ def role_label(role):
     return ROLE_LABELS.get(role, role)
 
 # Song block types
-BLOCK_INTRO = "INTRO"
-BLOCK_VERSE = "VERSE"
-BLOCK_CHORUS = "CHORUS"
-BLOCK_BRIDGE = "BRIDGE"
+BLOCK_COUPLET = "couplet"
+BLOCK_REFRAIN = "refrain"
 
-ALL_BLOCKS = [BLOCK_INTRO, BLOCK_VERSE, BLOCK_CHORUS, BLOCK_BRIDGE]
+# Rétrocompatibilité alias
+BLOCK_VERSE = BLOCK_COUPLET
+BLOCK_CHORUS = BLOCK_REFRAIN
+BLOCK_INTRO = BLOCK_COUPLET
+BLOCK_BRIDGE = BLOCK_COUPLET
+
+# Seuls 'couplet' et 'refrain' sont autorisés
+ALL_BLOCKS = [BLOCK_COUPLET, BLOCK_REFRAIN]
 
 # Program status
 STATUS_PRIVATE = "PRIVATE"

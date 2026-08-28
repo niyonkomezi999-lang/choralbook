@@ -87,7 +87,7 @@ CREATE_TABLES_SQL = [
         uuid TEXT NOT NULL UNIQUE,
         song_id INTEGER NOT NULL,
         order_number INTEGER NOT NULL,
-        type TEXT NOT NULL CHECK(type IN ('INTRO', 'VERSE', 'CHORUS', 'BRIDGE')),
+        type TEXT NOT NULL CHECK(type IN ('couplet', 'refrain')),
         content TEXT NOT NULL,
         version INTEGER NOT NULL DEFAULT 1,
         updated_by INTEGER,

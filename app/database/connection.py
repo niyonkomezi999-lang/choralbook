@@ -31,8 +31,32 @@ class DatabaseConnection:
     def _init_db(self):
         cursor = self._connection.cursor()
         try:
-            for query in CREATE_TABLES_SQL:
-                cursor.execute(query)
+            # Check if song_blocks needs table migration for constraint update
+            cursor.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='song_blocks';")
+            row = cursor.fetchone()
+            if row and ('VERSE' in row['sql'] or 'CHORUS' in row['sql']):
+                cursor.execute("PRAGMA foreign_keys = OFF;")
+                cursor.execute("ALTER TABLE song_blocks RENAME TO song_blocks_old;")
+                for query in CREATE_TABLES_SQL:
+                    cursor.execute(query)
+                cursor.execute("""
+                    INSERT INTO song_blocks (id, uuid, song_id, order_number, type, content, version, updated_by, updated_at)
+                    SELECT id, uuid, song_id, order_number,
+                        CASE 
+                            WHEN type IN ('CHORUS', 'refrain', 'REFRAIN') THEN 'refrain'
+                            ELSE 'couplet'
+                        END as type,
+                        content, version, updated_by, updated_at
+                    FROM song_blocks_old;
+                """)
+                cursor.execute("DROP TABLE song_blocks_old;")
+                cursor.execute("PRAGMA foreign_keys = ON;")
+            else:
+                for query in CREATE_TABLES_SQL:
+                    cursor.execute(query)
+                cursor.execute("UPDATE song_blocks SET type = 'couplet' WHERE type IN ('VERSE', 'INTRO', 'BRIDGE', 'OUTRO');")
+                cursor.execute("UPDATE song_blocks SET type = 'refrain' WHERE type IN ('CHORUS', 'REFRAIN');")
+
             for index_query in CREATE_INDEXES_SQL:
                 cursor.execute(index_query)
             self._connection.commit()

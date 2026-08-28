@@ -37,15 +37,15 @@ class TestSyncEngine(unittest.TestCase):
         
         # Local version (A): block 1 modified
         blocks_a = [
-            SongBlock(uuid=block1_uuid, song_id=1, order_number=1, type="VERSE", content="Couplet 1 - Modifié localement", version=2),
-            SongBlock(uuid=block2_uuid, song_id=1, order_number=2, type="CHORUS", content="Refrain - Original", version=1)
+            SongBlock(uuid=block1_uuid, song_id=1, order_number=1, type="couplet", content="Couplet 1 - Modifié localement", version=2),
+            SongBlock(uuid=block2_uuid, song_id=1, order_number=2, type="refrain", content="Refrain - Original", version=1)
         ]
         song_a = Song(uuid=song_uuid, choir_id=1, number=1, title="Gloria", version=2, blocks=blocks_a)
         
         # Remote version (B): block 2 modified
         blocks_b = [
-            SongBlock(uuid=block1_uuid, song_id=2, order_number=1, type="VERSE", content="Couplet 1 - Original", version=1),
-            SongBlock(uuid=block2_uuid, song_id=2, order_number=2, type="CHORUS", content="Refrain - Modifié à distance", version=2)
+            SongBlock(uuid=block1_uuid, song_id=2, order_number=1, type="couplet", content="Couplet 1 - Original", version=1),
+            SongBlock(uuid=block2_uuid, song_id=2, order_number=2, type="refrain", content="Refrain - Modifié à distance", version=2)
         ]
         song_b = Song(uuid=song_uuid, choir_id=1, number=1, title="Gloria", version=2, blocks=blocks_b)
         
@@ -70,13 +70,13 @@ class TestSyncEngine(unittest.TestCase):
         
         # Local version (A)
         blocks_a = [
-            SongBlock(uuid=block_uuid, song_id=1, order_number=1, type="VERSE", content="Couplet 1 - Version A", version=2)
+            SongBlock(uuid=block_uuid, song_id=1, order_number=1, type="couplet", content="Couplet 1 - Version A", version=2)
         ]
         song_a = Song(uuid=song_uuid, choir_id=1, number=1, title="Gloria", version=2, blocks=blocks_a)
         
         # Remote version (B)
         blocks_b = [
-            SongBlock(uuid=block_uuid, song_id=2, order_number=1, type="VERSE", content="Couplet 1 - Version B", version=2)
+            SongBlock(uuid=block_uuid, song_id=2, order_number=1, type="couplet", content="Couplet 1 - Version B", version=2)
         ]
         song_b = Song(uuid=song_uuid, choir_id=1, number=1, title="Gloria", version=2, blocks=blocks_b)
         
@@ -123,9 +123,9 @@ class TestSyncEngine(unittest.TestCase):
         # Same version but divergent title -> real SONG conflict must be recorded
         block_uuid = "block-meta"
         song_uuid = "song-meta"
-        blocks_a = [SongBlock(uuid=block_uuid, song_id=1, order_number=1, type="VERSE", content="Identique", version=1)]
+        blocks_a = [SongBlock(uuid=block_uuid, song_id=1, order_number=1, type="couplet", content="Identique", version=1)]
         song_a = Song(uuid=song_uuid, choir_id=1, number=1, title="Gloria A", category_id=1, version=2, blocks=blocks_a)
-        blocks_b = [SongBlock(uuid=block_uuid, song_id=2, order_number=1, type="VERSE", content="Identique", version=1)]
+        blocks_b = [SongBlock(uuid=block_uuid, song_id=2, order_number=1, type="couplet", content="Identique", version=1)]
         song_b = Song(uuid=song_uuid, choir_id=1, number=1, title="Gloria B", category_id=2, version=2, blocks=blocks_b)
 
         result = merge_songs(song_a, song_b)
@@ -240,7 +240,7 @@ class TestSyncIntegration(unittest.TestCase):
         self.song_service.create_song(
             choir_id=self.choir.id,
             title="Chant Manifest",
-            blocks_data=[{"type": "VERSE", "content": "Contenu"}],
+            blocks_data=[{"type": "couplet", "content": "Contenu"}],
             created_by=self.user.id
         )
         manifest = CatalogComparer.build_catalog_manifest(
@@ -255,7 +255,7 @@ class TestSyncIntegration(unittest.TestCase):
         created = self.song_service.create_song(
             choir_id=self.choir.id,
             title="Chant Remote",
-            blocks_data=[{"type": "VERSE", "content": "Original"}],
+            blocks_data=[{"type": "couplet", "content": "Original"}],
             created_by=self.user.id
         )
         local = self.song_repo.get_by_uuid(created.uuid)
@@ -263,7 +263,7 @@ class TestSyncIntegration(unittest.TestCase):
         # Build the "remote" representation as it arrives over the wire.
         remote_blocks = [
             SongBlock(uuid=local.blocks[0].uuid, song_id=None, order_number=1,
-                      type="VERSE", content="Modifié à distance", version=2)
+                      type="couplet", content="Modifié à distance", version=2)
         ]
         remote = Song(uuid=local.uuid, choir_id=self.choir.id, number=local.number,
                       title=local.title, category_id=local.category_id,

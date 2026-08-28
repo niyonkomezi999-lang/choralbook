@@ -36,8 +36,8 @@ class TestSongService(unittest.TestCase):
 
     def test_create_song_success(self):
         blocks_data = [
-            {"type": "VERSE", "content": "Couplet 1 paroles"},
-            {"type": "CHORUS", "content": "Refrain paroles"}
+            {"type": "couplet", "content": "Couplet 1 paroles"},
+            {"type": "refrain", "content": "Refrain paroles"}
         ]
         song = self.song_service.create_song(
             choir_id=self.choir.id,
@@ -59,7 +59,7 @@ class TestSongService(unittest.TestCase):
         self.assertEqual(song2.number, 2)
 
     def test_create_song_empty_title_fails(self):
-        blocks_data = [{"type": "VERSE", "content": "Content"}]
+        blocks_data = [{"type": "couplet", "content": "Content"}]
         with self.assertRaises(EmptySongContentError):
             self.song_service.create_song(
                 choir_id=self.choir.id,
@@ -69,7 +69,7 @@ class TestSongService(unittest.TestCase):
             )
 
     def test_logical_delete_and_restore(self):
-        blocks_data = [{"type": "VERSE", "content": "Content"}]
+        blocks_data = [{"type": "couplet", "content": "Content"}]
         song = self.song_service.create_song(
             choir_id=self.choir.id,
             title="Chant A Supprimer",
@@ -95,7 +95,7 @@ class TestSongService(unittest.TestCase):
         self.assertEqual(restored.is_deleted, 0)
 
     def test_version_history_and_restore(self):
-        blocks_v1 = [{"type": "VERSE", "content": "Version 1"}]
+        blocks_v1 = [{"type": "couplet", "content": "Version 1"}]
         song = self.song_service.create_song(
             choir_id=self.choir.id, title="Chant Historique",
             blocks_data=blocks_v1, created_by=self.user.id)
@@ -103,7 +103,7 @@ class TestSongService(unittest.TestCase):
 
         # Modify -> creates version 2
         self.song_service.update_song(
-            song.id, "Chant Historique", [{"type": "VERSE", "content": "Version 2"}],
+            song.id, "Chant Historique", [{"type": "couplet", "content": "Version 2"}],
             None, self.user.id)
         updated = self.song_service.get_song(song.id)
         self.assertEqual(updated.blocks[0].content, "Version 2")
@@ -121,7 +121,7 @@ class TestSongService(unittest.TestCase):
     def test_purge_recycle_bin_admin_only(self):
         song = self.song_service.create_song(
             choir_id=self.choir.id, title="À purger",
-            blocks_data=[{"type": "VERSE", "content": "X"}], created_by=self.user.id)
+            blocks_data=[{"type": "couplet", "content": "X"}], created_by=self.user.id)
         self.song_service.logical_delete_song(song.id, self.user.id)
 
         # The owner is ADMIN, so purge works

@@ -83,12 +83,16 @@ class SongService:
         if self.song_repo.check_number_exists(choir_id, next_num):
             raise DuplicateSongNumberError(f"Song number {next_num} is already in use.")
 
-        # Create blocks
+        # Create blocks (strictement 'couplet' ou 'refrain')
         blocks = []
         for i, data in enumerate(blocks_data):
-            b_type = data.get('type')
-            if b_type not in ALL_BLOCKS:
-                raise ValueError(f"Invalid block type: {b_type}")
+            raw_type = str(data.get('type', '')).strip().lower()
+            if raw_type == 'couplet':
+                b_type = 'couplet'
+            elif raw_type == 'refrain':
+                b_type = 'refrain'
+            else:
+                raise ValueError(f"Type de bloc non autorisé : '{data.get('type')}'. Seuls 'couplet' et 'refrain' sont acceptés.")
                 
             block = SongBlock(
                 uuid=str(uuid.uuid4()),
@@ -139,11 +143,15 @@ class SongService:
         updated_blocks = []
         for i, data in enumerate(blocks_data):
             b_uuid = data.get('uuid')
-            b_type = data.get('type')
+            raw_type = str(data.get('type', '')).strip().lower()
+            if raw_type == 'couplet':
+                b_type = 'couplet'
+            elif raw_type == 'refrain':
+                b_type = 'refrain'
+            else:
+                raise ValueError(f"Type de bloc non autorisé : '{data.get('type')}'. Seuls 'couplet' et 'refrain' sont acceptés.")
+
             b_content = data.get('content', '').strip()
-            
-            if b_type not in ALL_BLOCKS:
-                raise ValueError(f"Invalid block type: {b_type}")
 
             if b_uuid and b_uuid in existing_blocks_map:
                 existing_block = existing_blocks_map[b_uuid]
