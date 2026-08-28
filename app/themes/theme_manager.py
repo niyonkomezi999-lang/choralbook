@@ -35,12 +35,12 @@ class ThemeManager(EventDispatcher):
 
     def get_chorus_color(self):
         """
-        Returns the hex color code for refrains (green) adjusted for light or dark mode.
+        Returns the hex color code for refrains (violet) adjusted for light or dark mode.
         """
         if self.theme_style == "Light":
-            return "#1B5E20"  # Dark green for readability on light backgrounds
+            return "#673AB7"  # Violet ChoralBook pour mode clair
         else:
-            return "#A5D6A7"  # Soft green for readability on dark backgrounds
+            return "#B388FF"  # Violet lumineux ChoralBook pour mode sombre
 
     def get_text_color(self):
         if self.theme_style == "Light":

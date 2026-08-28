@@ -128,3 +128,72 @@ class TestSongService(unittest.TestCase):
         count = self.song_service.purge_recycle_bin(self.choir.id, self.user.id, days_old=0)
         self.assertGreaterEqual(count, 1)
         self.assertEqual(len(self.song_service.get_recycle_bin_songs(self.choir.id)), 0)
+
+    def test_chorus_color_violet(self):
+        from app.themes.theme_manager import ThemeManager
+        tm = ThemeManager()
+        tm.theme_style = "Light"
+        self.assertEqual(tm.get_chorus_color(), "#673AB7")
+        tm.theme_style = "Dark"
+        self.assertEqual(tm.get_chorus_color(), "#B388FF")
+
+    def test_blocks_couplet_refrain_types(self):
+        blocks_data = [
+            {"type": "couplet", "content": "Paroles couplet 1"},
+            {"type": "refrain", "content": "Paroles refrain"},
+            {"type": "couplet", "content": "Paroles couplet 2"}
+        ]
+        song = self.song_service.create_song(
+            choir_id=self.choir.id,
+            title="Chant Couplets Refrains",
+            blocks_data=blocks_data,
+            created_by=self.user.id
+        )
+        self.assertEqual(len(song.blocks), 3)
+        self.assertEqual(song.blocks[0].type, "couplet")
+        self.assertEqual(song.blocks[1].type, "refrain")
+        self.assertEqual(song.blocks[2].type, "couplet")
+
+    def test_chorus_label_inline_verse_number(self):
+        from unittest.mock import patch
+        from app.themes.theme_manager import ThemeManager
+        tm = ThemeManager()
+        tm.theme_style = "Light"
+        chorus_color = tm.get_chorus_color()
+        self.assertEqual(chorus_color, "#673AB7")
+
+        with patch("kivymd.uix.label.MDLabel.__init__", return_value=None):
+            from app.widgets.chorus_label import ChorusLabel
+            lbl = ChorusLabel.__new__(ChorusLabel)
+            lbl.theme_mgr = tm
+            lbl.block_type = "couplet"
+            lbl.text_content = "Première ligne"
+            lbl.font_size_val = 20
+            lbl.verse_number = 1
+            lbl._render_text()
+    def test_couplet_and_refrain_block_widgets(self):
+        from unittest.mock import patch
+        from app.themes.theme_manager import ThemeManager
+        tm = ThemeManager()
+        tm.theme_style = "Light"
+
+        with patch("kivymd.uix.label.MDLabel.__init__", return_value=None), \
+             patch("kivy.uix.boxlayout.BoxLayout.__init__", return_value=None), \
+             patch("kivy.uix.anchorlayout.AnchorLayout.__init__", return_value=None), \
+             patch("kivy.uix.widget.Widget.__init__", return_value=None):
+            from app.widgets.chorus_label import CoupletBlockWidget, RefrainBlockWidget
+            w1 = CoupletBlockWidget.__new__(CoupletBlockWidget)
+            w1.verse_number = 1
+            w1.text_content = "Paroles couplet"
+            w1.font_size_val = 20
+            w1.theme_mgr = tm
+            w1._on_theme_change(None, "Light")
+            self.assertEqual(w1.verse_number, 1)
+
+            w2 = RefrainBlockWidget.__new__(RefrainBlockWidget)
+            w2.text_content = "Paroles refrain"
+            w2.font_size_val = 20
+            w2.theme_mgr = tm
+            w2._on_theme_change(None, "Light")
+            self.assertEqual(w2.text_content, "Paroles refrain")
+

@@ -7,7 +7,7 @@ Structure : screens/song_reader/ (Doc 10 §5)
 
 from kivymd.uix.screen import MDScreen
 from kivy.app import App
-from app.widgets.chorus_label import ChorusLabel
+from app.widgets.chorus_label import ChorusLabel, CoupletBlockWidget, RefrainBlockWidget
 from app.themes.theme_manager import ThemeManager
 
 
@@ -50,23 +50,16 @@ class SongReaderScreen(MDScreen):
 
             if b_type == "couplet":
                 couplet_count += 1
-                header_text = f"Couplet {couplet_count}"
+                body = CoupletBlockWidget(
+                    verse_number=couplet_count,
+                    text_content=block.content,
+                    font_size_val=self.font_size_val
+                )
             else:
-                header_text = "Refrain"
-
-            header = ChorusLabel(
-                block_type=b_type,
-                text_content=header_text,
-                font_size_val=self.font_size_val - 2,
-                bold=True
-            )
-            lyrics_layout.add_widget(header)
-
-            body = ChorusLabel(
-                block_type=b_type,
-                text_content=block.content,
-                font_size_val=self.font_size_val
-            )
+                body = RefrainBlockWidget(
+                    text_content=block.content,
+                    font_size_val=self.font_size_val
+                )
             lyrics_layout.add_widget(body)
 
     def zoom_in(self, *args):

@@ -9,7 +9,7 @@ from kivymd.uix.screen import MDScreen
 from kivymd.uix.boxlayout import BoxLayout
 from kivy.app import App
 from kivy.metrics import dp
-from app.widgets.chorus_label import ChorusLabel
+from app.widgets.chorus_label import ChorusLabel, CoupletBlockWidget, RefrainBlockWidget
 from app.services.song_service import SongService
 from app.services.choir_service import ChoirService
 from app.core.constants import ROLE_ADMIN, ROLE_CHOIR_MASTER
@@ -106,25 +106,16 @@ class SongDetailScreen(MDScreen):
 
                 if b_type == "couplet":
                     couplet_count += 1
-                    header_text = f"Couplet {couplet_count}"
+                    block_body = CoupletBlockWidget(
+                        verse_number=couplet_count,
+                        text_content=block.content,
+                        font_size_val=20
+                    )
                 else:
-                    header_text = "Refrain"
-
-                # Block header (Couplet 1, Couplet 2... ou Refrain)
-                block_header = ChorusLabel(
-                    block_type=b_type,
-                    text_content=header_text,
-                    font_size_val=16,
-                    bold=True
-                )
-                lyric_container.add_widget(block_header)
-
-                # Block body lyrics
-                block_body = ChorusLabel(
-                    block_type=b_type,
-                    text_content=block.content,
-                    font_size_val=20
-                )
+                    block_body = RefrainBlockWidget(
+                        text_content=block.content,
+                        font_size_val=20
+                    )
                 lyric_container.add_widget(block_body)
 
     def toggle_favorite(self, instance):
