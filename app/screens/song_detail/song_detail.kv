@@ -1,13 +1,20 @@
 #:kivy 2.3.1
 #:import C kivy.utils.get_color_from_hex
 #:import dp kivy.metrics.dp
-#:import _NumberBadge app.widgets.song_card
+#:import C_CARD_BORDER_LIGHT app.widgets.song_card.C_CARD_BORDER_LIGHT
+#:import C_CARD_BORDER_DARK app.widgets.song_card.C_CARD_BORDER_DARK
+#:import C_TITLE_LIGHT app.widgets.song_card.C_TITLE_LIGHT
+#:import C_TITLE_DARK app.widgets.song_card.C_TITLE_DARK
+#:import C_TEXT_MUTED_LIGHT app.widgets.song_card.C_TEXT_MUTED_LIGHT
+#:import C_TEXT_MUTED_DARK app.widgets.song_card.C_TEXT_MUTED_DARK
+#:import C_FAV_OFF_LIGHT app.widgets.song_card.C_FAV_OFF_LIGHT
+#:import C_FAV_OFF_DARK app.widgets.song_card.C_FAV_OFF_DARK
 
 <SongDetailScreen>
-    md_bg_color: (0.98, 0.98, 1, 1) if app.theme_cls.theme_style == "Light" else (0.055, 0.063, 0.094, 1)
+    md_bg_color: (0.98, 0.98, 1, 1) if app.theme_cls.theme_style == "Light" else (9/255, 10/255, 15/255, 1)
     canvas.before:
         Color:
-            rgba: (0.98, 0.98, 1, 1) if app.theme_cls.theme_style == "Light" else (0.055, 0.063, 0.094, 1)
+            rgba: (0.98, 0.98, 1, 1) if app.theme_cls.theme_style == "Light" else (9/255, 10/255, 15/255, 1)
         Rectangle:
             pos: self.pos
             size: self.size
@@ -15,86 +22,143 @@
     BoxLayout:
         orientation: "vertical"
 
-        # Toolbar
+        # ═══ AppBar UNIQUE à DEUX NIVEAUX (Design System ChoralBook — Compact 80dp) ═══
+        # Ligne 1 : retour + numéro + titre     Ligne 2 : favori, modifier, supprimer | plein écran, historique
         BoxLayout:
-            orientation: "horizontal"
+            orientation: "vertical"
             size_hint_y: None
-            height: dp(64)
-            padding: [dp(8), 0, dp(16), 0]
-            spacing: dp(8)
+            height: dp(80)
+            padding: [dp(8), dp(4), dp(12), dp(4)]
+            spacing: dp(0)
             canvas.before:
+                # Glassmorphism subtil : surface légèrement translucide
+                # Light Mode: #FFFFFF (0.94 opacity) | Dark Velvet Mode: #12141D (0.95 opacity)
                 Color:
-                    rgba: (0.98, 0.98, 1, 0.9) if app.theme_cls.theme_style == "Light" else (0.055, 0.063, 0.094, 0.9)
+                    rgba: (1, 1, 1, 0.94) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 0.95)
                 Rectangle:
                     pos: self.pos
                     size: self.size
+                # Bordure fine inférieure (Glass border / Dark Velvet subtil)
                 Color:
-                    rgba: (0.89, 0.91, 0.94, 0.2) if app.theme_cls.theme_style == "Light" else (1, 1, 1, 0.04)
+                    rgba: C_CARD_BORDER_LIGHT if app.theme_cls.theme_style == "Light" else C_CARD_BORDER_DARK
                 Line:
                     points: [self.x, self.y, self.right, self.y]
                     width: 1.0
 
-            MDIconButton:
-                icon: "arrow-left"
-                pos_hint: {"center_y": .5}
-                theme_icon_color: "Custom"
-                icon_color: (0.06, 0.09, 0.16, 1) if app.theme_cls.theme_style == "Light" else (1, 1, 1, 1)
-                on_release: root.go_back()
+            # ── Ligne 1 : retour + numéro + titre ─────────────────────────────
+            BoxLayout:
+                orientation: "horizontal"
+                size_hint_y: None
+                height: dp(38)
+                spacing: dp(6)
 
-            # Number badge - recreate appearance from SongCard's _NumberBadge for perfect consistency
-            AnchorLayout:
-                anchor_x: "center"
-                anchor_y: "center"
-                size_hint_x: None
-                width: dp(36)
+                MDIconButton:
+                    icon: "arrow-left"
+                    pos_hint: {"center_y": .5}
+                    size_hint: (None, None)
+                    size: (dp(36), dp(36))
+                    font_size: "22sp"
+                    theme_icon_color: "Custom"
+                    icon_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+                    on_release: root.go_back()
+
+                # Numéro "001" — MÊME couleur et MÊME font_size (17sp) que le titre pour alignement parfait sur la baseline
+                MDLabel:
+                    id: toolbar_number_label
+                    text: "001"
+                    font_size: "17sp"
+                    bold: False
+                    halign: "left"
+                    adaptive_size: True
+                    theme_text_color: "Custom"
+                    text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+                    pos_hint: {"center_y": .5}
+
+                # Séparateur discret (aligné sur la même baseline 17sp)
+                MDLabel:
+                    text: "·"
+                    font_size: "17sp"
+                    halign: "center"
+                    adaptive_size: True
+                    theme_text_color: "Custom"
+                    text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
+                    pos_hint: {"center_y": .5}
+
+                # Titre "Dieu Nous Appelle" — SemiBold (bold: True), MÊME couleur et font_size (17sp) pour baseline identique
+                MDLabel:
+                    id: toolbar_title
+                    text: ""  # sera défini en Python
+                    font_size: "17sp"
+                    bold: True
+                    halign: "left"
+                    valign: "center"
+                    shorten: True
+                    shorten_from: "right"
+                    pos_hint: {"center_y": .5}
+                    theme_text_color: "Custom"
+                    text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+                    markup: True
+
+            # ── Ligne 2 : fonctions intégrées dans la même AppBar ─────────────
+            # Gauche : favori, modifier, supprimer   Droite : plein écran, historique
+            BoxLayout:
+                orientation: "horizontal"
+                size_hint_y: None
+                height: dp(34)
+                spacing: dp(2)
+                # Alignement exact de l'ICÔNE CŒUR sur le numéro 002 (axe 50.0px)
+                # Flèche (36px) + Spacing (6px) = 42px. Décalage interne icône dans MDIconButton = 8px.
+                # Padding de 34px -> L'icône glyph ♥ commence à 50.0px du bord (exactement comme 002).
+                padding: [dp(34), 0, 0, 0]
+
+                # Favori — cœur STRICTEMENT identique à la page d'accueil (SongCard)
+                MDIconButton:
+                    id: fav_btn
+                    icon: "heart-outline"
+                    font_size: "20sp"
+                    size_hint: (None, None)
+                    size: (dp(36), dp(36))
+                    pos_hint: {"center_y": .5}
+                    theme_icon_color: "Custom"
+                    icon_color: C_FAV_OFF_LIGHT if app.theme_cls.theme_style == "Light" else C_FAV_OFF_DARK
+                    on_release: root.toggle_favorite(self)
+
+                # Modifier + Supprimer (créés dynamiquement selon les permissions)
+                BoxLayout:
+                    id: edit_delete_container
+                    orientation: "horizontal"
+                    size_hint_x: None
+                    width: self.minimum_width
+                    size_hint_y: None
+                    height: dp(38)
+                    spacing: dp(2)
+                    pos_hint: {"center_y": .5}
+
+                # Espace visuel naturel entre les deux groupes
                 Widget:
-                    id: toolbar_number_badge_container
-                    size_hint: None, None
-                    size: dp(36), dp(36)
-                    canvas.before:
-                        Color:
-                            rgba: (238/255, 242/255, 255/255, 0.9) if app.theme_cls.theme_style == "Light" else (26/255, 29/255, 43/255, 0.9)
-                        RoundedRectangle:
-                            pos: self.pos
-                            size: self.size
-                            radius: [dp(10)]
-                        Color:
-                            rgba: (0, 0, 0, 0.1) if app.theme_cls.theme_style == "Light" else (0, 0, 0, 0.2)
-                        Line:
-                            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(10))
-                            width: 1.0
-                    MDLabel:
-                        id: toolbar_number_label
-                        text: "001"  # will be set in Python
-                        font_size: "14sp"
-                        bold: True
-                        halign: "center"
-                        valign: "center"
-                        theme_text_color: "Custom"
-                        text_color: (79/255, 70/255, 229/255, 1)  # #4F46E5 - SAME AS HOME PAGE SONG NUMBER
-                        size_hint: None, None
-                        size: dp(36), dp(36)
-                        pos: self.parent.pos
+                    size_hint_x: 1
 
-            MDLabel:
-                text: "·"
-                theme_text_color: "Custom"
-                text_color: (0.06, 0.09, 0.16, 0.6) if app.theme_cls.theme_style == "Light" else (0.6, 0.6, 0.6, 0.6)
-                pos_hint: {"center_y": .5}
-                font_size: "18sp"
+                MDIconButton:
+                    id: fullscreen_btn
+                    icon: "fullscreen"
+                    font_size: "20sp"
+                    size_hint: (None, None)
+                    size: (dp(36), dp(36))
+                    pos_hint: {"center_y": .5}
+                    theme_icon_color: "Custom"
+                    icon_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
+                    on_release: root.go_to_reader(self)
 
-            MDLabel:
-                id: toolbar_title
-                text: ""  # will be set in Python
-                font_style: "Title"
-                role: "medium"
-                bold: True
-                shorten: True
-                shorten_from: "right"
-                pos_hint: {"center_y": .5}
-                theme_text_color: "Custom"
-                markup: True
-                # Will set color in Python based on theme but keep number color invariant
+                MDIconButton:
+                    id: history_btn
+                    icon: "history"
+                    font_size: "20sp"
+                    size_hint: (None, None)
+                    size: (dp(36), dp(36))
+                    pos_hint: {"center_y": .5}
+                    theme_icon_color: "Custom"
+                    icon_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
+                    on_release: root.go_to_history(self)
 
         # Scrollable content
         ScrollView:
@@ -120,75 +184,7 @@
                         rounded_rectangle: (self.x, self.y, self.width, self.height, dp(16))
                         width: 1.0
 
-# Action toolbar (favorite, edit, delete, fullscreen, history)
-                BoxLayout:
-                    id: action_bar
-                    orientation: "horizontal"
-                    size_hint_y: None
-                    height: dp(44)
-                    spacing: dp(6)
-                    padding: [dp(16), 0, dp(16), 0]
-                    canvas.before:
-                        # Glassmorphism effect - subtle transparency
-                        Color:
-                            rgba: (1, 1, 1, 0.85) if app.theme_cls.theme_style == "Light" else (0.18, 0.20, 0.28, 0.85)
-                        RoundedRectangle:
-                            pos: self.pos
-                            size: self.size
-                            radius: [dp(12)]
-                        # Subtle border
-                        Color:
-                            rgba: (0.89, 0.91, 0.94, 0.15) if app.theme_cls.theme_style == "Light" else (0.26, 0.30, 0.40, 0.15)
-                        Line:
-                            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(12))
-                            width: 1.0
-                        # Neumorphism - very subtle shadow for depth
-                        Color:
-                            rgba: (0, 0, 0, 0.03) if app.theme_cls.theme_style == "Light" else (0, 0, 0, 0.1)
-                        Ellipse:
-                            pos: (self.x + self.width/2 - dp(8), self.y - dp(4))
-                            size: dp(16), dp(16)
-
-                    MDIconButton:
-                        id: fav_btn
-                        icon: "heart-outline"
-                        theme_icon_color: "Custom"
-                        pos_hint: {"center_y": 0.5}
-                        on_release: root.toggle_favorite(self)
-
-                    BoxLayout:
-                        id: edit_delete_container
-                        orientation: "horizontal"
-                        size_hint_y: None
-                        height: dp(44)
-                        spacing: dp(4)
-
-                    # Add some space to separate left and right groups
-                    Widget:
-                        size_hint_x: None
-                        width: dp(12)
-
-                    MDIconButton:
-                        id: fullscreen_btn
-                        icon: "fullscreen"
-                        theme_icon_color: "Custom"
-                        pos_hint: {"center_y": 0.5}
-                        on_release: root.go_to_reader(self)
-
-                    MDIconButton:
-                        id: history_btn
-                        icon: "history"
-                        theme_icon_color: "Custom"
-                        pos_hint: {"center_y": 0.5}
-                        on_release: root.go_to_history(self)
-
-                    # Add some bottom padding to prevent content from touching bottom
-                    Widget:
-                        id: spacer
-                        size_hint_y: None
-                        height: dp(12)
-
-                # Lyric container
+# Lyric container
                 BoxLayout:
                     id: lyric_container
                     orientation: "vertical"
