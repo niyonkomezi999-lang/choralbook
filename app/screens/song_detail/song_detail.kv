@@ -174,18 +174,6 @@
                 padding: [dp(16), dp(16), dp(16), dp(24)]
                 size_hint_y: None
                 height: self.minimum_height
-                canvas.before:
-                    Color:
-                        rgba: (1, 1, 1, 0.9) if app.theme_cls.theme_style == "Light" else (0.07, 0.08, 0.11, 0.9)
-                    RoundedRectangle:
-                        pos: self.pos
-                        size: self.size
-                        radius: [dp(16)]
-                    Color:
-                        rgba: (0, 0, 0, 0.1) if app.theme_cls.theme_style == "Light" else C('#1A1D2B')
-                    Line:
-                        rounded_rectangle: (self.x, self.y, self.width, self.height, dp(16))
-                        width: 1.0
 
 # Lyric container
                 BoxLayout:

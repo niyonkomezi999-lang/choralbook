@@ -65,18 +65,6 @@
                 padding: dp(20)
                 size_hint_y: None
                 height: self.minimum_height
-                canvas.before:
-                    Color:
-                        rgba: (1, 1, 1, 1) if app.theme_cls.theme_style == "Light" else (0.106, 0.118, 0.165, 0.85)
-                    RoundedRectangle:
-                        pos: self.pos
-                        size: self.size
-                        radius: [dp(16)]
-                    Color:
-                        rgba: (0.89, 0.91, 0.94, 1) if app.theme_cls.theme_style == "Light" else (1, 1, 1, 0.08)
-                    Line:
-                        rounded_rectangle: (self.x, self.y, self.width, self.height, dp(16))
-                        width: 1.0
 
                 # Add some bottom padding to prevent content from touching bottom
                 Widget:

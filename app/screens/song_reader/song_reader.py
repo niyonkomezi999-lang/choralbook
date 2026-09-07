@@ -34,16 +34,6 @@ class SongReaderScreen(MDScreen):
             return
         song = app.current_song
 
-        # Title Header in Reader
-        title_label = ChorusLabel(
-            block_type="INTRO",
-            text_content=song.title,
-            font_size_val=self.font_size_val + 4,
-            bold=True,
-            halign="center"
-        )
-        lyrics_layout.add_widget(title_label)
-
         # Display each block in real order with automatic verse numbering
         couplet_count = 0
         for block in song.blocks:
@@ -71,9 +61,7 @@ class SongReaderScreen(MDScreen):
             return
 
         for child in lyrics_layout.children:
-            if isinstance(child, ChorusLabel):
-                child.update_font_size(self.font_size_val + 4)
-            elif hasattr(child, "update_font_size"):
+            if hasattr(child, "update_font_size"):
                 child.update_font_size(self.font_size_val)
         
         lyrics_layout.do_layout()
