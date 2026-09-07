@@ -1,98 +1,328 @@
 #:kivy 2.3.1
+#:import ScrollEffect kivy.effects.scroll.ScrollEffect
+#:import C kivy.utils.get_color_from_hex
+#:import dp kivy.metrics.dp
+#:import C_CARD_BORDER_LIGHT app.widgets.song_card.C_CARD_BORDER_LIGHT
+#:import C_CARD_BORDER_DARK app.widgets.song_card.C_CARD_BORDER_DARK
+#:import C_TITLE_LIGHT app.widgets.song_card.C_TITLE_LIGHT
+#:import C_TITLE_DARK app.widgets.song_card.C_TITLE_DARK
+#:import C_TEXT_MUTED_LIGHT app.widgets.song_card.C_TEXT_MUTED_LIGHT
+#:import C_TEXT_MUTED_DARK app.widgets.song_card.C_TEXT_MUTED_DARK
 
 <ProgramEditScreen>
+    md_bg_color: (0.98, 0.98, 1, 1) if app.theme_cls.theme_style == "Light" else (9/255, 10/255, 15/255, 1)
+    canvas.before:
+        Color:
+            rgba: (0.98, 0.98, 1, 1) if app.theme_cls.theme_style == "Light" else (9/255, 10/255, 15/255, 1)
+        Rectangle:
+            pos: self.pos
+            size: self.size
+
     BoxLayout:
         orientation: "vertical"
 
-        # Toolbar
-        MDTopAppBar:
-            elevation: 4
-            MDTopAppBarLeadingButtonContainer:
-                MDActionTopAppBarButton:
-                    icon: "arrow-left"
-                    on_release: root.go_back()
-            MDTopAppBarTitle:
+        # ═══ Header / AppBar ═══
+        BoxLayout:
+            orientation: "horizontal"
+            size_hint_y: None
+            height: dp(60)
+            padding: [dp(8), dp(6), dp(16), dp(6)]
+            spacing: dp(8)
+            canvas.before:
+                Color:
+                    rgba: (1, 1, 1, 0.94) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 0.95)
+                Rectangle:
+                    pos: self.pos
+                    size: self.size
+                Color:
+                    rgba: C_CARD_BORDER_LIGHT if app.theme_cls.theme_style == "Light" else C_CARD_BORDER_DARK
+                Line:
+                    points: [self.x, self.y, self.right, self.y]
+                    width: 1.0
+
+            MDIconButton:
+                icon: "arrow-left"
+                pos_hint: {"center_y": .5}
+                size_hint: (None, None)
+                size: (dp(36), dp(36))
+                font_size: "22sp"
+                theme_icon_color: "Custom"
+                icon_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+                on_release: root.go_back()
+
+            MDLabel:
                 id: toolbar_title
                 text: "Nouveau Programme"
+                font_size: "18sp"
+                bold: True
+                halign: "left"
+                valign: "center"
+                theme_text_color: "Custom"
+                text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+                pos_hint: {"center_y": .5}
 
-        # Scrollable content
+            # Top Save Action Button
+            MDButton:
+                style: "filled"
+                size_hint: (None, None)
+                height: dp(38)
+                pos_hint: {"center_y": .5}
+                on_release: root.save_program()
+                theme_bg_color: "Custom"
+                md_bg_color: C('#7C4DFF')
+                radius: [dp(12)]
+                MDButtonText:
+                    text: "Enregistrer"
+                    bold: True
+                    theme_text_color: "Custom"
+                    text_color: C('#FFFFFF')
+
+        # ═══ Scrollable Content ═══
         ScrollView:
             do_scroll_y: True
+            do_scroll_x: False
+            effect_y: ScrollEffect()
+
             BoxLayout:
                 id: content
                 orientation: "vertical"
-                spacing: dp(12)
-                padding: dp(12)
+                spacing: dp(16)
+                padding: [dp(16), dp(16), dp(16), dp(24)]
                 size_hint_y: None
                 height: self.minimum_height
 
-                # Titre
-                MDTextField:
-                    id: title_field
-                    hint_text: "Titre du programme"
-                    mode: "filled"
-                    size_hint_y: None
-                    height: dp(56)
-
-                # Date
+                # ── Card 1: Informations Générales ──
                 BoxLayout:
-                    orientation: "horizontal"
-                    spacing: dp(10)
-                    size_hint_y: None
-                    height: dp(48)
-
-                    MDLabel:
-                        id: date_lbl
-                        text: "Date: (à choisir)"
-                        font_style: "Body"
-
-                    MDButton:
-                        on_release: root.pick_date()
-                        MDButtonText:
-                            text: "Choisir la date"
-
-                # Chants du programme
-                MDLabel:
-                    text: "Chants du programme"
-                    font_style: "Title"
-                    bold: True
-
-                BoxLayout:
-                    id: songs_layout
                     orientation: "vertical"
-                    spacing: dp(6)
                     size_hint_y: None
                     height: self.minimum_height
-
-                # Visibilité
-                MDLabel:
-                    text: "Visibilité"
-                    font_style: "Title"
-                    bold: True
-
-                BoxLayout:
-                    orientation: "horizontal"
-                    spacing: dp(10)
-                    size_hint_y: None
-                    height: dp(48)
+                    spacing: dp(12)
+                    padding: dp(14)
+                    canvas.before:
+                        Color:
+                            rgba: (1, 1, 1, 1) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 1)
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(14)]
+                        Color:
+                            rgba: (0.89, 0.91, 0.94, 1) if app.theme_cls.theme_style == "Light" else (26/255, 29/255, 43/255, 1)
+                        Line:
+                            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(14))
+                            width: 1.0
 
                     MDLabel:
-                        id: status_lbl
-                        text: "Statut: Privé"
-                        font_style: "Body"
-                        size_hint_x: 0.5
+                        text: "INFORMATIONS GENERALES"
+                        font_size: "11sp"
+                        bold: True
+                        theme_text_color: "Custom"
+                        text_color: C('#7C4DFF')
+                        size_hint_y: None
+                        height: dp(18)
 
-                    Spinner:
-                        id: status_spin
-                        text: "Privé"
-                        values: "Privé", "Partagé", "Officiel"
-                        size_hint: None, None
-                        width: dp(130)
+                    # Title Input
+                    TextInput:
+                        id: title_field
+                        hint_text: "Titre du programme (ex: Messe du Dimanche)..."
+                        multiline: False
+                        size_hint_y: None
                         height: dp(44)
-                        on_text: root._on_status(self, self.text)
+                        font_size: "15sp"
+                        padding: [dp(12), dp(10), dp(12), dp(10)]
+                        background_normal: ""
+                        background_active: ""
+                        background_color: (0.97, 0.98, 1, 1) if app.theme_cls.theme_style == "Light" else (12/255, 14/255, 20/255, 1)
+                        foreground_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+                        hint_text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
+                        cursor_color: C('#7C4DFF')
 
-                # Save button
+                    # Date Picker Row
+                    BoxLayout:
+                        orientation: "horizontal"
+                        spacing: dp(10)
+                        size_hint_y: None
+                        height: dp(44)
+
+                        MDIconButton:
+                            icon: "calendar-month"
+                            theme_icon_color: "Custom"
+                            icon_color: C('#7C4DFF')
+                            size_hint: (None, None)
+                            size: (dp(38), dp(38))
+                            pos_hint: {"center_y": .5}
+                            on_release: root.pick_date()
+
+                        MDLabel:
+                            id: date_lbl
+                            text: "Date: (à choisir)"
+                            font_size: "14sp"
+                            bold: True
+                            theme_text_color: "Custom"
+                            text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+                            valign: "center"
+                            pos_hint: {"center_y": .5}
+
+                        MDButton:
+                            style: "outlined"
+                            size_hint: (None, None)
+                            height: dp(38)
+                            pos_hint: {"center_y": .5}
+                            on_release: root.pick_date()
+                            theme_bg_color: "Custom"
+                            md_bg_color: (0, 0, 0, 0)
+                            radius: [dp(10)]
+                            MDButtonText:
+                                text: "Choisir la date"
+                                font_size: "13sp"
+                                bold: True
+                                theme_text_color: "Custom"
+                                text_color: C('#7C4DFF')
+
+                # ── Card 2: Statut et Visibilité ──
+                BoxLayout:
+                    orientation: "vertical"
+                    size_hint_y: None
+                    height: self.minimum_height
+                    spacing: dp(10)
+                    padding: dp(14)
+                    canvas.before:
+                        Color:
+                            rgba: (1, 1, 1, 1) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 1)
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(14)]
+                        Color:
+                            rgba: (0.89, 0.91, 0.94, 1) if app.theme_cls.theme_style == "Light" else (26/255, 29/255, 43/255, 1)
+                        Line:
+                            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(14))
+                            width: 1.0
+
+                    MDLabel:
+                        text: "STATUT ET VISIBILITE"
+                        font_size: "11sp"
+                        bold: True
+                        theme_text_color: "Custom"
+                        text_color: C('#7C4DFF')
+                        size_hint_y: None
+                        height: dp(18)
+
+                    BoxLayout:
+                        orientation: "horizontal"
+                        spacing: dp(10)
+                        size_hint_y: None
+                        height: dp(42)
+
+                        MDIconButton:
+                            icon: "shield-account"
+                            theme_icon_color: "Custom"
+                            icon_color: C('#7C4DFF')
+                            size_hint: (None, None)
+                            size: (dp(38), dp(38))
+                            pos_hint: {"center_y": .5}
+
+                        MDLabel:
+                            id: status_lbl
+                            text: "Statut: Privé"
+                            font_size: "14sp"
+                            bold: True
+                            theme_text_color: "Custom"
+                            text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+                            valign: "center"
+                            pos_hint: {"center_y": .5}
+
+                        Spinner:
+                            id: status_spin
+                            text: "Privé"
+                            values: "Privé", "Partagé", "Officiel"
+                            size_hint: (None, None)
+                            width: dp(120)
+                            height: dp(40)
+                            pos_hint: {"center_y": .5}
+                            font_size: "13sp"
+                            background_normal: ""
+                            background_color: (0.94, 0.92, 1, 1) if app.theme_cls.theme_style == "Light" else (26/255, 29/255, 43/255, 1)
+                            color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+                            on_text: root._on_status(self, self.text)
+
+                # ── Card 3: Sélection des Chants ──
+                BoxLayout:
+                    orientation: "vertical"
+                    size_hint_y: None
+                    height: self.minimum_height
+                    spacing: dp(12)
+                    padding: dp(14)
+                    canvas.before:
+                        Color:
+                            rgba: (1, 1, 1, 1) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 1)
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(14)]
+                        Color:
+                            rgba: (0.89, 0.91, 0.94, 1) if app.theme_cls.theme_style == "Light" else (26/255, 29/255, 43/255, 1)
+                        Line:
+                            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(14))
+                            width: 1.0
+
+                    BoxLayout:
+                        orientation: "horizontal"
+                        size_hint_y: None
+                        height: dp(22)
+
+                        MDLabel:
+                            text: "CHANTS DU PROGRAMME"
+                            font_size: "11sp"
+                            bold: True
+                            theme_text_color: "Custom"
+                            text_color: C('#7C4DFF')
+
+                        MDLabel:
+                            id: selected_count_lbl
+                            text: "0 chant(s) sélectionné(s)"
+                            font_size: "12sp"
+                            bold: True
+                            halign: "right"
+                            theme_text_color: "Custom"
+                            text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
+
+                    # Search Input
+                    TextInput:
+                        id: search_field
+                        hint_text: "Rechercher par titre ou numéro..."
+                        multiline: False
+                        size_hint_y: None
+                        height: dp(40)
+                        font_size: "14sp"
+                        padding: [dp(12), dp(8), dp(12), dp(8)]
+                        background_normal: ""
+                        background_active: ""
+                        background_color: (0.97, 0.98, 1, 1) if app.theme_cls.theme_style == "Light" else (12/255, 14/255, 20/255, 1)
+                        foreground_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+                        hint_text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
+                        cursor_color: C('#7C4DFF')
+                        on_text: root.on_search_text(self.text)
+
+                    # List of songs
+                    BoxLayout:
+                        id: songs_layout
+                        orientation: "vertical"
+                        spacing: dp(8)
+                        size_hint_y: None
+                        height: self.minimum_height
+
+                # ── Bottom Action Button ──
                 MDButton:
+                    style: "filled"
+                    size_hint_y: None
+                    height: dp(48)
                     on_release: root.save_program()
+                    theme_bg_color: "Custom"
+                    md_bg_color: C('#7C4DFF')
+                    radius: [dp(14)]
                     MDButtonText:
-                        text: "Enregistrer"
+                        text: "Enregistrer le programme"
+                        font_size: "15sp"
+                        bold: True
+                        theme_text_color: "Custom"
+                        text_color: C('#FFFFFF')

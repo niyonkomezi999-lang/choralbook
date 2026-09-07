@@ -1,5 +1,5 @@
 """
-ProgramEditScreen — Logique métier uniquement
+ProgramEditScreen — Logique métier et construction visuelle dynamique
 Design séparé dans program_edit.kv (Doc 10 §5)
 Kivy 2.3.1 / KivyMD 2.0.1.dev0
 Structure : screens/program_edit/ (Doc 10 §5)
@@ -10,12 +10,22 @@ from kivymd.uix.button import MDButton, MDButtonText
 from kivymd.uix.label import MDLabel
 from kivymd.uix.selectioncontrol import MDCheckbox
 from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.anchorlayout import AnchorLayout
+from kivy.uix.widget import Widget
 from kivy.uix.spinner import Spinner
 from kivy.app import App
 from kivy.metrics import dp
+from kivy.graphics import Color, RoundedRectangle, Line
 from app.services.program_service import ProgramService
 from app.services.song_service import SongService
 from app.core.constants import STATUS_PRIVATE, STATUS_SHARED, STATUS_OFFICIAL
+from app.themes.theme_manager import ThemeManager
+from app.widgets.song_card import (
+    C_TITLE_LIGHT, C_TITLE_DARK,
+    C_TEXT_MUTED_LIGHT, C_TEXT_MUTED_DARK,
+    C_CARD_BORDER_LIGHT, C_CARD_BORDER_DARK,
+    C_BADGE_BG_LIGHT, C_BADGE_BG_DARK, C_BADGE_TEXT
+)
 
 PROGRAM_FUNCTIONS = ['Entrée', 'Kyrie', 'Gloria', 'Offertoire', 'Communion', 'Sortie', 'Autre']
 
@@ -31,10 +41,10 @@ class ProgramEditScreen(MDScreen):
         self.song_service = SongService()
         self.selected = {}  # song_id -> function
         self.selected_date = None
+        self.search_query = ""
 
     def pick_date(self, instance=None):
         from kivymd.uix.pickers import MDModalDatePicker
-        from datetime import date
 
         def on_ok(instance, *args):
             selected = picker.get_date()
@@ -50,8 +60,6 @@ class ProgramEditScreen(MDScreen):
             picker.dismiss()
 
         def on_edit(instance, *args):
-            # L'icône stylo ouvre l'édition de la date en texte
-            # Le picker gère cela automatiquement, pas besoin d'action spéciale
             pass
 
         picker = MDModalDatePicker()
@@ -62,12 +70,17 @@ class ProgramEditScreen(MDScreen):
         app = App.get_running_app()
         self.selected = {}
         self.selected_date = None
+        self.search_query = ""
+
         date_lbl = self.ids.get("date_lbl")
         title_field = self.ids.get("title_field")
         status_spin = self.ids.get("status_spin")
         status_lbl = self.ids.get("status_lbl")
         toolbar_title = self.ids.get("toolbar_title")
+        search_field = self.ids.get("search_field")
 
+        if search_field:
+            search_field.text = ""
         if date_lbl:
             date_lbl.text = "Date: (à choisir)"
         if title_field:
@@ -99,28 +112,137 @@ class ProgramEditScreen(MDScreen):
 
         self.refresh_songs()
 
-    def refresh_songs(self):
+    def on_search_text(self, text):
+        self.search_query = text
+        self.refresh_songs(search_query=text)
+
+    def refresh_songs(self, search_query=None):
+        if search_query is None:
+            search_query = self.search_query
+
         songs_layout = self.ids.get("songs_layout")
+        selected_count_lbl = self.ids.get("selected_count_lbl")
+
+        if selected_count_lbl:
+            selected_count_lbl.text = f"{len(self.selected)} chant(s) sélectionné(s)"
+
         if not songs_layout:
             return
         songs_layout.clear_widgets()
+
         app = App.get_running_app()
         if not app.current_choir:
             return
+
         songs = self.song_service.get_songs_by_choir(app.current_choir.id)
+
+        # Filtrage éventuel
+        if search_query.strip():
+            q = search_query.lower().strip()
+            songs = [
+                s for s in songs
+                if q in s.title.lower() or q in f"{s.number:03d}" or q in str(s.number)
+            ]
+
+        theme_style = getattr(ThemeManager(), "theme_style", "Light")
+        is_dark = (theme_style == "Dark")
+
         for s in songs:
-            row = BoxLayout(orientation="horizontal", spacing=dp(8), size_hint_y=None, height=dp(48))
-            chk = MDCheckbox(size_hint=(None, None), size=(dp(36), dp(36)),
-                             active=s.id in self.selected)
+            is_selected = s.id in self.selected
+            row = BoxLayout(
+                orientation="horizontal",
+                spacing=dp(10),
+                padding=[dp(10), dp(8), dp(10), dp(8)],
+                size_hint_y=None,
+                height=dp(56)
+            )
+
+            # Style de fond de carte du chant
+            bg_color = (30/255, 25/255, 52/255, 1) if (is_selected and is_dark) else (
+                (245/255, 240/255, 255/255, 1) if is_selected else (
+                    (18/255, 20/255, 29/255, 1) if is_dark else (1, 1, 1, 1)
+                )
+            )
+            border_color = (124/255, 77/255, 255/255, 1) if is_selected else (
+                C_CARD_BORDER_DARK if is_dark else C_CARD_BORDER_LIGHT
+            )
+            line_width = 1.5 if is_selected else 1.0
+
+            with row.canvas.before:
+                Color(*bg_color)
+                rect = RoundedRectangle(pos=row.pos, size=row.size, radius=[dp(12)])
+                Color(*border_color)
+                border = Line(rounded_rectangle=(row.x + 0.5, row.y + 0.5, row.width - 1, row.height - 1, dp(12)), width=line_width)
+
+            def _update_rect(instance, value, r=rect, b=border):
+                r.pos = instance.pos
+                r.size = instance.size
+                b.rounded_rectangle = (instance.x + 0.5, instance.y + 0.5, instance.width - 1, instance.height - 1, dp(12))
+
+            row.bind(pos=_update_rect, size=_update_rect)
+
+            # Checkbox
+            chk = MDCheckbox(
+                size_hint=(None, None),
+                size=(dp(32), dp(32)),
+                pos_hint={"center_y": .5},
+                active=is_selected
+            )
             chk.bind(active=lambda inst, val, sid=s.id: self._on_toggle(sid, val))
-            title = MDLabel(text=f"{s.number:03d} - {s.title}", size_hint_x=0.5)
+
+            # Badge Numéro
+            num_str = f"{s.number:03d}" if isinstance(s.number, int) else str(s.number or "—")
+            badge_box = AnchorLayout(anchor_x="center", anchor_y="center", size_hint=(None, None), size=(dp(36), dp(32)), pos_hint={"center_y": .5})
+            badge_bg = C_BADGE_BG_DARK if is_dark else C_BADGE_BG_LIGHT
+            with badge_box.canvas.before:
+                Color(*badge_bg)
+                b_rect = RoundedRectangle(pos=badge_box.pos, size=badge_box.size, radius=[dp(8)])
+            badge_box.bind(pos=lambda inst, val, r=b_rect: setattr(r, 'pos', val), size=lambda inst, val, r=b_rect: setattr(r, 'size', val))
+
+            num_lbl = MDLabel(
+                text=num_str,
+                font_size="12sp",
+                bold=True,
+                halign="center",
+                valign="center",
+                theme_text_color="Custom",
+                text_color=C_BADGE_TEXT,
+                size_hint=(1, 1)
+            )
+            badge_box.add_widget(num_lbl)
+
+            # Titre du chant
+            title_lbl = MDLabel(
+                text=s.title,
+                font_size="14sp",
+                bold=True,
+                halign="left",
+                valign="center",
+                shorten=True,
+                max_lines=1,
+                theme_text_color="Custom",
+                text_color=C_TITLE_DARK if is_dark else C_TITLE_LIGHT,
+                pos_hint={"center_y": .5}
+            )
+
+            # Rôle / Fonction Spinner
             func_spin = Spinner(
                 text=self.selected.get(s.id, 'Entrée'),
                 values=tuple(PROGRAM_FUNCTIONS),
-                size_hint=(None, None), width=dp(110), height=dp(44))
+                size_hint=(None, None),
+                width=dp(105),
+                height=dp(36),
+                pos_hint={"center_y": .5},
+                font_size="12sp",
+                background_normal="",
+                background_color=(26/255, 29/255, 43/255, 1) if is_dark else (0.94, 0.92, 1, 1),
+                color=C_TITLE_DARK if is_dark else C_TITLE_LIGHT
+            )
             func_spin.bind(text=lambda inst, val, sid=s.id: self._on_func(sid, val))
+
             row.add_widget(chk)
-            row.add_widget(title)
+            row.add_widget(badge_box)
+            row.add_widget(title_lbl)
             row.add_widget(func_spin)
             songs_layout.add_widget(row)
 
@@ -131,8 +253,17 @@ class ProgramEditScreen(MDScreen):
         else:
             self.selected.pop(song_id, None)
 
+        selected_count_lbl = self.ids.get("selected_count_lbl")
+        if selected_count_lbl:
+            selected_count_lbl.text = f"{len(self.selected)} chant(s) sélectionné(s)"
+
+        self.refresh_songs()
+
     def _on_func(self, song_id, value):
-        if song_id in self.selected:
+        if song_id not in self.selected:
+            self.selected[song_id] = value
+            self.refresh_songs()
+        else:
             self.selected[song_id] = value
 
     def _on_status(self, instance, value):
