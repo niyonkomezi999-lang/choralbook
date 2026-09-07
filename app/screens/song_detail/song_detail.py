@@ -29,6 +29,7 @@ class SongDetailScreen(MDScreen):
         super().__init__(**kwargs)
         self.song_service = SongService()
         self.choir_service = ChoirService()
+        self.font_size_val = 22  # MÊME taille de police par défaut que la page reader (SongReaderScreen)
 
     def on_pre_enter(self, *args):
         app = App.get_running_app()
@@ -109,12 +110,12 @@ class SongDetailScreen(MDScreen):
                     block_body = CoupletBlockWidget(
                         verse_number=couplet_count,
                         text_content=block.content,
-                        font_size_val=20
+                        font_size_val=self.font_size_val
                     )
                 else:
                     block_body = RefrainBlockWidget(
                         text_content=block.content,
-                        font_size_val=20
+                        font_size_val=self.font_size_val
                     )
                 lyric_container.add_widget(block_body)
 

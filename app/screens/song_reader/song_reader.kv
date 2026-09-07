@@ -1,4 +1,5 @@
 #:kivy 2.3.1
+#:import ScrollEffect kivy.effects.scroll.ScrollEffect
 
 <SongReaderScreen>
     md_bg_color: (0.98, 0.98, 1, 1) if app.theme_cls.theme_style == "Light" else (0.055, 0.063, 0.094, 1)
@@ -54,6 +55,8 @@
         # Scrollable lyrics area
         ScrollView:
             do_scroll_y: True
+            do_scroll_x: False
+            effect_y: ScrollEffect()
             padding: [dp(16), dp(16), dp(16), dp(24)]
             BoxLayout:
                 id: lyrics_layout

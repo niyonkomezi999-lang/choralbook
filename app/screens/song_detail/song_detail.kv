@@ -1,4 +1,5 @@
 #:kivy 2.3.1
+#:import ScrollEffect kivy.effects.scroll.ScrollEffect
 #:import C kivy.utils.get_color_from_hex
 #:import dp kivy.metrics.dp
 #:import C_CARD_BORDER_LIGHT app.widgets.song_card.C_CARD_BORDER_LIGHT
@@ -163,6 +164,8 @@
         # Scrollable content
         ScrollView:
             do_scroll_y: True
+            do_scroll_x: False
+            effect_y: ScrollEffect()
             padding: [dp(16), dp(16), dp(16), dp(24)]
             BoxLayout:
                 id: content_layout
@@ -188,5 +191,6 @@
                 BoxLayout:
                     id: lyric_container
                     orientation: "vertical"
+                    spacing: dp(20)
                     size_hint_y: None
                     height: self.minimum_height

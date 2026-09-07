@@ -3,6 +3,7 @@ from app.themes.theme_manager import ThemeManager
 
 class ChorusLabel(MDLabel):
     def __init__(self, block_type, text_content, font_size_val=16, verse_number=None, **kwargs):
+        halign_val = kwargs.pop("halign", "left")
         super().__init__(**kwargs)
         self.markup = True
         self.theme_mgr = ThemeManager()
@@ -16,7 +17,7 @@ class ChorusLabel(MDLabel):
         self.font_style = "Body"
         self.font_size = f"{self.font_size_val}sp"
         self.adaptive_height = True
-        self.halign = "left"
+        self.halign = halign_val
         
         self._render_text()
 
@@ -56,7 +57,7 @@ class CoupletBlockWidget(BoxLayout):
     Place le numéro (violet bold) sur la PREMIÈRE LIGNE (anchor_y="top")
     dans une colonne de gauche dédiée, et les paroles dans la colonne de droite.
     """
-    def __init__(self, verse_number, text_content, font_size_val=20, **kwargs):
+    def __init__(self, verse_number, text_content, font_size_val=22, **kwargs):
         kwargs.setdefault("orientation", "horizontal")
         kwargs.setdefault("size_hint_y", None)
         kwargs.setdefault("spacing", dp(8))
@@ -70,6 +71,8 @@ class CoupletBlockWidget(BoxLayout):
 
         clean_content = (text_content or "").strip()
         num_width = dp(24) if verse_number < 10 else dp(36)
+        if font_size_val > 20:
+            num_width = max(num_width, dp((font_size_val + 2) * (1.1 if verse_number < 10 else 1.7)))
 
         # Ancre haut-gauche pour verrouiller STRICTEMENT le numéro sur la 1ère ligne
         self.num_anchor = AnchorLayout(
@@ -117,6 +120,10 @@ class CoupletBlockWidget(BoxLayout):
         if hasattr(self, "num_label") and hasattr(self, "body_label"):
             self.num_label.font_size = f"{new_size + 2}sp"
             self.body_label.font_size = f"{new_size}sp"
+            num_width = dp(24) if self.verse_number < 10 else dp(36)
+            if new_size > 20:
+                num_width = max(num_width, dp((new_size + 2) * (1.1 if self.verse_number < 10 else 1.7)))
+            self.num_anchor.width = num_width
 
 
 class RefrainBlockWidget(BoxLayout):
@@ -124,7 +131,7 @@ class RefrainBlockWidget(BoxLayout):
     Widget horizontal pour un refrain.
     Aligné horizontalement sur la même marge que les paroles de couplet.
     """
-    def __init__(self, text_content, font_size_val=20, indent_width=dp(24), **kwargs):
+    def __init__(self, text_content, font_size_val=22, **kwargs):
         kwargs.setdefault("orientation", "horizontal")
         kwargs.setdefault("size_hint_y", None)
         kwargs.setdefault("spacing", dp(8))
@@ -136,6 +143,9 @@ class RefrainBlockWidget(BoxLayout):
         self.theme_mgr.bind(theme_style=self._on_theme_change)
 
         clean_content = (text_content or "").strip()
+        indent_width = dp(24)
+        if font_size_val > 20:
+            indent_width = max(indent_width, dp((font_size_val + 2) * 1.1))
 
         self.spacer = Widget(
             size_hint=(None, 1),
@@ -167,4 +177,9 @@ class RefrainBlockWidget(BoxLayout):
         self.font_size_val = new_size
         if hasattr(self, "body_label"):
             self.body_label.font_size = f"{new_size}sp"
+            indent_width = dp(24)
+            if new_size > 20:
+                indent_width = max(indent_width, dp((new_size + 2) * 1.1))
+            self.spacer.width = indent_width
+
 

@@ -30,6 +30,8 @@ class SongReaderScreen(MDScreen):
             return
         lyrics_layout.clear_widgets()
         app = App.get_running_app()
+        if not app or not app.current_song:
+            return
         song = app.current_song
 
         # Title Header in Reader
@@ -62,15 +64,29 @@ class SongReaderScreen(MDScreen):
                 )
             lyrics_layout.add_widget(body)
 
+    def apply_font_size_update(self):
+        lyrics_layout = self.ids.get("lyrics_layout")
+        if not lyrics_layout or not lyrics_layout.children:
+            self.refresh_lyrics()
+            return
+
+        for child in lyrics_layout.children:
+            if isinstance(child, ChorusLabel):
+                child.update_font_size(self.font_size_val + 4)
+            elif hasattr(child, "update_font_size"):
+                child.update_font_size(self.font_size_val)
+        
+        lyrics_layout.do_layout()
+
     def zoom_in(self, *args):
         if self.font_size_val < 40:
             self.font_size_val += 2
-            self.refresh_lyrics()
+            self.apply_font_size_update()
 
     def zoom_out(self, *args):
         if self.font_size_val > 14:
             self.font_size_val -= 2
-            self.refresh_lyrics()
+            self.apply_font_size_update()
 
     def exit_reader(self, *args):
         self.manager.current = "song_detail"
