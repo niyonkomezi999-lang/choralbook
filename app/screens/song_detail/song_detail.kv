@@ -63,7 +63,7 @@
                     icon_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
                     on_release: root.go_back()
 
-                # Numéro "001" — MÊME couleur et MÊME font_size (17sp) que le titre pour alignement parfait sur la baseline
+                # Numéro "001" — Visuellement secondaire sur la même baseline 17sp
                 MDLabel:
                     id: toolbar_number_label
                     text: "001"
@@ -72,7 +72,7 @@
                     halign: "left"
                     adaptive_size: True
                     theme_text_color: "Custom"
-                    text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+                    text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
                     pos_hint: {"center_y": .5}
 
                 # Séparateur discret (aligné sur la même baseline 17sp)

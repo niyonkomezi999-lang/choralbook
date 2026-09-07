@@ -18,6 +18,8 @@ from kivy.utils import get_color_from_hex
 from app.widgets.song_card import (
     C_TITLE_LIGHT,
     C_TITLE_DARK,
+    C_TEXT_MUTED_LIGHT,
+    C_TEXT_MUTED_DARK,
     C_FAV_ON,
     C_FAV_OFF_LIGHT,
     C_FAV_OFF_DARK,
@@ -40,17 +42,17 @@ class SongDetailScreen(MDScreen):
         song = self.song_service.get_song(app.current_song.id)
         app.current_song = song
 
-        # AppBar ligne 1 : numéro et titre partagent EXACTEMENT la même couleur.
-        # La hiérarchie vient uniquement de la typographie (numéro Medium / titre SemiBold).
+        # AppBar ligne 1 : numéro (secondaire) + séparateur + titre (SemiBold principal).
         theme_style = app.theme_cls.theme_style
         title_color = C_TITLE_LIGHT if theme_style == "Light" else C_TITLE_DARK
+        muted_color = C_TEXT_MUTED_LIGHT if theme_style == "Light" else C_TEXT_MUTED_DARK
 
         num_str = f"{song.number:03d}" if isinstance(song.number, int) else str(song.number)
         toolbar_number_label = self.ids.get("toolbar_number_label")
         toolbar_title = self.ids.get("toolbar_title")
         if toolbar_number_label:
             toolbar_number_label.text = num_str
-            toolbar_number_label.text_color = title_color
+            toolbar_number_label.text_color = muted_color
         if toolbar_title:
             toolbar_title.text = song.title
             toolbar_title.text_color = title_color
