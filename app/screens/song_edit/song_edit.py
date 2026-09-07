@@ -31,15 +31,15 @@ class LyricBlockEditCard(BoxLayout):
     def __init__(self, block_type="Couplet", content="", on_delete=None, **kwargs):
         kwargs.setdefault("orientation", "vertical")
         kwargs.setdefault("size_hint_y", None)
-        kwargs.setdefault("spacing", dp(8))
+        kwargs.setdefault("spacing", dp(10))
         kwargs.setdefault("padding", [dp(14), dp(12), dp(14), dp(12)])
         super().__init__(**kwargs)
 
         self.theme_mgr = ThemeManager()
         self.theme_mgr.bind(theme_style=self._on_theme_change)
 
-        # En-tête de la carte : Bouton Type (Pilule Violette) + Bouton Supprimer
-        header = BoxLayout(orientation="horizontal", size_hint_y=None, height=dp(34), spacing=dp(8))
+        # En-tête de la carte : Bouton Type (Pilule Violette Arrondie) + Bouton Supprimer
+        header = BoxLayout(orientation="horizontal", size_hint_y=None, height=dp(36), spacing=dp(8))
 
         raw_type = str(block_type).strip().lower()
         init_type = "Refrain" if raw_type in ("refrain", "chorus") else "Couplet"
@@ -47,13 +47,15 @@ class LyricBlockEditCard(BoxLayout):
         self.type_btn = Button(
             text=init_type,
             size_hint=(None, None),
-            size=(dp(100), dp(32)),
+            size=(dp(96), dp(32)),
             font_size="13sp",
             bold=True,
             background_normal="",
-            background_color=(0, 0, 0, 0)
+            background_color=(0, 0, 0, 0),
+            pos_hint={"center_y": 0.5}
         )
         self.type_btn.bind(on_release=self.toggle_type)
+        self.type_btn.bind(pos=self._update_type_btn_canvas, size=self._update_type_btn_canvas)
         header.add_widget(self.type_btn)
 
         header.add_widget(Widget())  # Spacer
@@ -63,7 +65,7 @@ class LyricBlockEditCard(BoxLayout):
             theme_icon_color="Custom",
             icon_color=(237/255, 69/255, 69/255, 0.85),
             size_hint=(None, None),
-            size=(dp(32), dp(32)),
+            size=(dp(34), dp(34)),
             font_size="18sp",
             pos_hint={"center_y": 0.5}
         )
@@ -86,15 +88,18 @@ class LyricBlockEditCard(BoxLayout):
             background_normal="",
             background_active=""
         )
-        self.text_input.bind(minimum_height=self._update_input_height)
+        self.text_input.bind(minimum_height=self._update_input_height, text=self._update_input_height)
         self.add_widget(self.text_input)
 
         self.bind(pos=self._update_canvas, size=self._update_canvas)
+        self.bind(minimum_height=self.setter("height"))
         self._update_colors()
+        self._update_input_height()
 
-    def _update_input_height(self, instance, value):
-        self.text_input.height = max(dp(90), value)
-        self.height = self.minimum_height
+    def _update_input_height(self, *args):
+        target_h = max(dp(90), self.text_input.minimum_height)
+        if self.text_input.height != target_h:
+            self.text_input.height = target_h
 
     def toggle_type(self, *args):
         if self.type_btn.text == "Couplet":
@@ -131,13 +136,21 @@ class LyricBlockEditCard(BoxLayout):
     def _update_type_btn_style(self):
         is_couplet = (self.type_btn.text == "Couplet")
         if is_couplet:
-            self.type_btn.background_color = (124/255, 77/255, 255/255, 1)
+            self.btn_bg = (124/255, 77/255, 255/255, 1)
             self.type_btn.color = (1, 1, 1, 1)
         else:
             chorus_hex = self.theme_mgr.get_chorus_color()
             chorus_color = get_color_from_hex(chorus_hex)
-            self.type_btn.background_color = (chorus_color[0], chorus_color[1], chorus_color[2], 0.25)
+            self.btn_bg = (chorus_color[0], chorus_color[1], chorus_color[2], 0.25)
             self.type_btn.color = chorus_color
+        self._update_type_btn_canvas()
+
+    def _update_type_btn_canvas(self, *args):
+        self.type_btn.canvas.before.clear()
+        bg = getattr(self, "btn_bg", (124/255, 77/255, 255/255, 1))
+        with self.type_btn.canvas.before:
+            Color(rgba=bg)
+            RoundedRectangle(pos=self.type_btn.pos, size=self.type_btn.size, radius=[dp(8)])
 
     def _update_canvas(self, *args):
         self.canvas.before.clear()
