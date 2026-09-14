@@ -100,66 +100,14 @@
                     text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
                     markup: True
 
-            # ── Ligne 2 : fonctions intégrées dans la même AppBar ─────────────
-            # Gauche : favori, modifier, supprimer   Droite : plein écran, historique
+            # ── Ligne 2 : 5 fonctions centrées avec espacement réduit et élégant ──
             BoxLayout:
+                id: action_bar_line
                 orientation: "horizontal"
                 size_hint_y: None
                 height: dp(34)
-                spacing: dp(2)
-                # Alignement exact de l'ICÔNE CŒUR sur le numéro 002 (axe 50.0px)
-                # Flèche (36px) + Spacing (6px) = 42px. Décalage interne icône dans MDIconButton = 8px.
-                # Padding de 34px -> L'icône glyph ♥ commence à 50.0px du bord (exactement comme 002).
-                padding: [dp(34), 0, 0, 0]
-
-                # Favori — cœur STRICTEMENT identique à la page d'accueil (SongCard)
-                MDIconButton:
-                    id: fav_btn
-                    icon: "heart-outline"
-                    font_size: "20sp"
-                    size_hint: (None, None)
-                    size: (dp(36), dp(36))
-                    pos_hint: {"center_y": .5}
-                    theme_icon_color: "Custom"
-                    icon_color: C_FAV_OFF_LIGHT if app.theme_cls.theme_style == "Light" else C_FAV_OFF_DARK
-                    on_release: root.toggle_favorite(self)
-
-                # Modifier + Supprimer (créés dynamiquement selon les permissions)
-                BoxLayout:
-                    id: edit_delete_container
-                    orientation: "horizontal"
-                    size_hint_x: None
-                    width: self.minimum_width
-                    size_hint_y: None
-                    height: dp(38)
-                    spacing: dp(2)
-                    pos_hint: {"center_y": .5}
-
-                # Espace visuel naturel entre les deux groupes
-                Widget:
-                    size_hint_x: 1
-
-                MDIconButton:
-                    id: fullscreen_btn
-                    icon: "fullscreen"
-                    font_size: "20sp"
-                    size_hint: (None, None)
-                    size: (dp(36), dp(36))
-                    pos_hint: {"center_y": .5}
-                    theme_icon_color: "Custom"
-                    icon_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
-                    on_release: root.go_to_reader(self)
-
-                MDIconButton:
-                    id: history_btn
-                    icon: "history"
-                    font_size: "20sp"
-                    size_hint: (None, None)
-                    size: (dp(36), dp(36))
-                    pos_hint: {"center_y": .5}
-                    theme_icon_color: "Custom"
-                    icon_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
-                    on_release: root.go_to_history(self)
+                spacing: dp(14)
+                padding: [dp(16), 0, dp(16), 0]
 
         # Scrollable content
         ScrollView:

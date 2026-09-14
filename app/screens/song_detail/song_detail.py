@@ -58,27 +58,34 @@ class SongDetailScreen(MDScreen):
             toolbar_title.text_color = title_color
             toolbar_title.markup = True
 
-        # Favori — cœur STRICTEMENT identique à celui de la page d'accueil (SongCard)
-        # Mêmes icônes, mêmes couleurs et même taille visuelle (20sp)
-        fav_btn = self.ids.get("fav_btn")
-        if fav_btn:
+        # ── Ligne 2 : 5 fonctions occupant 100% de la largeur horizontale ──
+        action_bar_line = self.ids.get("action_bar_line")
+        if action_bar_line:
+            action_bar_line.clear_widgets()
+
             is_fav = self.song_service.is_favorite(app.current_user.id, song.id)
-            fav_btn.icon = "heart" if is_fav else "heart-outline"
-            fav_btn.icon_color = C_FAV_ON if is_fav else (
-                C_FAV_OFF_LIGHT if theme_style == "Light" else C_FAV_OFF_DARK
+            fav_btn = MDIconButton(
+                icon="heart" if is_fav else "heart-outline",
+                font_size="20sp",
+                size_hint=(None, None),
+                size=(dp(36), dp(36)),
+                pos_hint={"center_y": .5},
+                theme_icon_color="Custom",
+                icon_color=C_FAV_ON if is_fav else (
+                    C_FAV_OFF_LIGHT if theme_style == "Light" else C_FAV_OFF_DARK
+                ),
+                on_release=lambda x: self.toggle_favorite(x)
             )
 
-        # Update edit/delete buttons based on permissions
-        edit_delete_container = self.ids.get("edit_delete_container")
-        if edit_delete_container:
-            edit_delete_container.clear_widgets()
+            buttons = [fav_btn]
+
             role = self.choir_service.get_user_role(app.current_choir.id, app.current_user.id)
             has_write = role in [ROLE_ADMIN, ROLE_CHOIR_MASTER]
             if has_write:
                 edit_btn = MDIconButton(
                     icon="pencil",
                     theme_icon_color="Custom",
-                    icon_color=C_FAV_ON,  # #7C4DFF - Violet ChoralBook
+                    icon_color=muted_color,
                     on_release=self.go_to_edit,
                     size_hint=(None, None),
                     size=(dp(36), dp(36)),
@@ -88,15 +95,45 @@ class SongDetailScreen(MDScreen):
                 delete_btn = MDIconButton(
                     icon="trash-can-outline",
                     theme_icon_color="Custom",
-                    icon_color=(237/255, 69/255, 69/255, 0.85),  # #ED4545 - Rouge discret
+                    icon_color=(220/255, 80/255, 80/255, 0.7),
                     on_release=self.delete_song,
                     size_hint=(None, None),
                     size=(dp(36), dp(36)),
                     font_size="20sp",
                     pos_hint={"center_y": .5}
                 )
-                edit_delete_container.add_widget(edit_btn)
-                edit_delete_container.add_widget(delete_btn)
+                buttons.append(edit_btn)
+                buttons.append(delete_btn)
+
+            fullscreen_btn = MDIconButton(
+                icon="fullscreen",
+                font_size="20sp",
+                size_hint=(None, None),
+                size=(dp(36), dp(36)),
+                pos_hint={"center_y": .5},
+                theme_icon_color="Custom",
+                icon_color=muted_color,
+                on_release=self.go_to_reader
+            )
+            buttons.append(fullscreen_btn)
+
+            history_btn = MDIconButton(
+                icon="history",
+                font_size="20sp",
+                size_hint=(None, None),
+                size=(dp(36), dp(36)),
+                pos_hint={"center_y": .5},
+                theme_icon_color="Custom",
+                icon_color=muted_color,
+                on_release=self.go_to_history
+            )
+            buttons.append(history_btn)
+
+            from kivy.uix.widget import Widget
+            action_bar_line.add_widget(Widget(size_hint_x=1))
+            for btn in buttons:
+                action_bar_line.add_widget(btn)
+            action_bar_line.add_widget(Widget(size_hint_x=1))
 
         # Refresh lyrics display: clear the lyric container and rebuild
         lyric_container = self.ids.get("lyric_container")
