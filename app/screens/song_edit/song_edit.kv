@@ -10,10 +10,10 @@
 #:import C_TEXT_MUTED_DARK app.widgets.song_card.C_TEXT_MUTED_DARK
 
 <SongEditScreen>
-    md_bg_color: (0.98, 0.98, 1, 1) if app.theme_cls.theme_style == "Light" else (9/255, 10/255, 15/255, 1)
+    md_bg_color: (248/255, 250/255, 252/255, 1) if app.theme_cls.theme_style == "Light" else (9/255, 10/255, 15/255, 1)
     canvas.before:
         Color:
-            rgba: (0.98, 0.98, 1, 1) if app.theme_cls.theme_style == "Light" else (9/255, 10/255, 15/255, 1)
+            rgba: (248/255, 250/255, 252/255, 1) if app.theme_cls.theme_style == "Light" else (9/255, 10/255, 15/255, 1)
         Rectangle:
             pos: self.pos
             size: self.size
@@ -26,11 +26,11 @@
             orientation: "horizontal"
             size_hint_y: None
             height: dp(60)
-            padding: [dp(8), dp(6), dp(16), dp(6)]
-            spacing: dp(8)
+            padding: [dp(12), dp(6), dp(16), dp(6)]
+            spacing: dp(10)
             canvas.before:
                 Color:
-                    rgba: (1, 1, 1, 0.94) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 0.95)
+                    rgba: (1, 1, 1, 0.96) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 0.96)
                 Rectangle:
                     pos: self.pos
                     size: self.size
@@ -44,7 +44,7 @@
                 icon: "arrow-left"
                 pos_hint: {"center_y": .5}
                 size_hint: (None, None)
-                size: (dp(36), dp(36))
+                size: (dp(38), dp(38))
                 font_size: "22sp"
                 theme_icon_color: "Custom"
                 icon_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
@@ -52,7 +52,7 @@
 
             MDLabel:
                 id: toolbar_title
-                text: "Modifier le chant"
+                text: "Ajouter un chant"
                 font_size: "18sp"
                 bold: True
                 halign: "left"
@@ -73,16 +73,16 @@
                 radius: [dp(12)]
                 MDButtonText:
                     text: "Enregistrer"
+                    font_size: "14sp"
                     bold: True
                     theme_text_color: "Custom"
                     text_color: C('#FFFFFF')
 
-        # Scrollable content
+        # ═══ Scrollable Content ═══
         ScrollView:
             do_scroll_y: True
             do_scroll_x: False
             effect_y: ScrollEffect()
-            padding: [dp(16), dp(16), dp(16), dp(24)]
 
             BoxLayout:
                 id: content_layout
@@ -97,8 +97,8 @@
                     orientation: "vertical"
                     size_hint_y: None
                     height: self.minimum_height
-                    spacing: dp(12)
-                    padding: dp(14)
+                    spacing: dp(14)
+                    padding: [dp(16), dp(16), dp(16), dp(16)]
                     canvas.before:
                         Color:
                             rgba: (1, 1, 1, 1) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 1)
@@ -107,7 +107,7 @@
                             size: self.size
                             radius: [dp(14)]
                         Color:
-                            rgba: (0.89, 0.91, 0.94, 1) if app.theme_cls.theme_style == "Light" else (26/255, 29/255, 43/255, 1)
+                            rgba: C_CARD_BORDER_LIGHT if app.theme_cls.theme_style == "Light" else C_CARD_BORDER_DARK
                         Line:
                             rounded_rectangle: (self.x, self.y, self.width, self.height, dp(14))
                             width: 1.0
@@ -127,12 +127,12 @@
                         hint_text: "Titre du chant..."
                         multiline: False
                         size_hint_y: None
-                        height: dp(44)
+                        height: dp(46)
                         font_size: "15sp"
-                        padding: [dp(12), dp(10), dp(12), dp(10)]
+                        padding: [dp(14), dp(11), dp(14), dp(11)]
                         background_normal: ""
                         background_active: ""
-                        background_color: (0.97, 0.98, 1, 1) if app.theme_cls.theme_style == "Light" else (12/255, 14/255, 20/255, 1)
+                        background_color: (241/255, 245/255, 249/255, 1) if app.theme_cls.theme_style == "Light" else (13/255, 14/255, 21/255, 1)
                         foreground_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
                         hint_text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
                         cursor_color: C('#7C4DFF')
@@ -141,17 +141,18 @@
                     BoxLayout:
                         orientation: "horizontal"
                         size_hint_y: None
-                        height: dp(42)
+                        height: dp(44)
                         spacing: dp(8)
 
                         Spinner:
                             id: category_spinner
                             text: "Général"
                             values: ("Général",)
+                            option_cls: "CategorySpinnerOption"
                             size_hint: (1, 1)
                             font_size: "14sp"
                             background_normal: ""
-                            background_color: (0.97, 0.98, 1, 1) if app.theme_cls.theme_style == "Light" else (12/255, 14/255, 20/255, 1)
+                            background_color: (241/255, 245/255, 249/255, 1) if app.theme_cls.theme_style == "Light" else (13/255, 14/255, 21/255, 1)
                             color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
 
                         MDIconButton:
@@ -159,7 +160,7 @@
                             theme_icon_color: "Custom"
                             icon_color: C('#7C4DFF')
                             size_hint: (None, None)
-                            size: (dp(42), dp(42))
+                            size: (dp(44), dp(44))
                             on_release: root.show_add_category_dialog()
 
                 # Section 2: Label for Blocks
@@ -193,9 +194,10 @@
                         on_release: root.add_empty_block()
                         theme_bg_color: "Custom"
                         md_bg_color: (0, 0, 0, 0)
-                        radius: [dp(12)]
+                        radius: [dp(14)]
                         MDButtonText:
                             text: "+ Ajouter un Bloc"
+                            font_size: "14sp"
                             bold: True
                             theme_text_color: "Custom"
                             text_color: C('#7C4DFF')
@@ -206,9 +208,10 @@
                         on_release: root.save_song()
                         theme_bg_color: "Custom"
                         md_bg_color: C('#7C4DFF')
-                        radius: [dp(12)]
+                        radius: [dp(14)]
                         MDButtonText:
                             text: "Enregistrer"
+                            font_size: "14sp"
                             bold: True
                             theme_text_color: "Custom"
                             text_color: C('#FFFFFF')

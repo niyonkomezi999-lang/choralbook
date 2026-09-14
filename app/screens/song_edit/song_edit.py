@@ -8,18 +8,222 @@ Structure : screens/song_edit/ (Doc 10 §5)
 from kivymd.uix.screen import MDScreen
 from kivymd.uix.button import MDButton, MDIconButton, MDButtonText
 from kivymd.uix.textfield import MDTextField
+from kivymd.uix.label import MDLabel
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.widget import Widget
 from kivy.uix.button import Button
 from kivy.uix.textinput import TextInput
-from kivy.uix.spinner import Spinner
-from kivy.uix.popup import Popup
+from kivy.uix.label import Label
+from kivy.uix.spinner import Spinner, SpinnerOption
+from kivy.uix.modalview import ModalView
 from kivy.app import App
 from kivy.metrics import dp
-from kivy.graphics import Color, RoundedRectangle, Line
+from kivy.graphics import Color, RoundedRectangle, Line, Rectangle, Ellipse
 from kivy.utils import get_color_from_hex
+from kivy.factory import Factory
 from app.services.song_service import SongService
 from app.themes.theme_manager import ThemeManager
+from app.widgets.song_card import _get_dot_color
+
+
+class CategorySpinnerOption(SpinnerOption):
+    """
+    Option de menu déroulant pour le sélecteur de catégorie.
+    Présentée sous forme de petits blocs / cartes individuelles successives,
+    avec couleur de dot et style Dual Theme (Clair & Dark Velvet).
+    """
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.background_normal = ""
+        self.background_down = ""
+        self.font_size = "14sp"
+        self.bold = True
+        self.height = dp(48)
+        self.size_hint_y = None
+        self.halign = "left"
+        self.valign = "center"
+        self.padding = [dp(34), 0, dp(14), 0]
+
+        self.bind(pos=self._redraw, size=self._redraw, text=self._redraw, state=self._redraw)
+        ThemeManager().bind(theme_style=self._on_theme_change)
+        self._update_theme()
+
+    def _on_theme_change(self, instance, value):
+        self._update_theme()
+
+    def _update_theme(self):
+        style = getattr(ThemeManager(), "theme_style", "Light")
+        is_dark = (style == "Dark")
+
+        if self.state == "down":
+            self.card_bg = (30/255, 25/255, 52/255, 1) if is_dark else (240/255, 235/255, 255/255, 1)
+            self.border_color = (124/255, 77/255, 255/255, 1)
+            self.color = (139/255, 92/255, 246/255, 1) if is_dark else (124/255, 77/255, 255/255, 1)
+        else:
+            self.card_bg = (24/255, 26/255, 37/255, 1) if is_dark else (241/255, 245/255, 249/255, 1)
+            self.border_color = (37/255, 42/255, 58/255, 0.6) if is_dark else (226/255, 232/255, 240/255, 1)
+            self.color = (244/255, 244/255, 245/255, 1) if is_dark else (15/255, 23/255, 42/255, 1)
+
+        self.background_color = (0, 0, 0, 0)
+        self._redraw()
+
+    def _redraw(self, *args):
+        self.canvas.before.clear()
+        dot_color = _get_dot_color(self.text)
+
+        # Dimension du petit bloc interne avec espacement de 6dp entre les blocs
+        block_x = self.x
+        block_y = self.y + dp(3)
+        block_w = self.width
+        block_h = self.height - dp(6)
+
+        with self.canvas.before:
+            # Fond du petit bloc arrondi
+            Color(*getattr(self, "card_bg", (1, 1, 1, 1)))
+            RoundedRectangle(pos=(block_x, block_y), size=(block_w, block_h), radius=[dp(10)])
+
+            # Bordure fine 1dp du bloc
+            Color(*getattr(self, "border_color", (0.89, 0.91, 0.94, 1)))
+            Line(rounded_rectangle=(block_x + 0.5, block_y + 0.5, block_w - 1, block_h - 1, dp(10)), width=1)
+
+            # Dot colorée de la catégorie à gauche
+            Color(*dot_color)
+            Ellipse(pos=(block_x + dp(14), self.center_y - dp(3)), size=(dp(6), dp(6)))
+
+
+Factory.register('CategorySpinnerOption', cls=CategorySpinnerOption)
+
+
+class AddCategoryModal(ModalView):
+    """
+    Boîte de dialogue modale élégante pour ajouter une nouvelle catégorie.
+    Design Dual Theme (Clair & Dark Velvet) conforme au système ChoralBook v3.
+    """
+    def __init__(self, on_create=None, **kwargs):
+        kwargs.setdefault("size_hint", (0.88, None))
+        kwargs.setdefault("auto_dismiss", True)
+        kwargs.setdefault("background", "")
+        kwargs.setdefault("background_color", (0, 0, 0, 0.5))
+        super().__init__(**kwargs)
+        self.on_create_callback = on_create
+        self.height = dp(210)
+
+        style = getattr(ThemeManager(), "theme_style", "Light")
+        is_dark = (style == "Dark")
+
+        bg_color = (18/255, 20/255, 29/255, 1) if is_dark else (1, 1, 1, 1)
+        border_color = (37/255, 42/255, 58/255, 0.8) if is_dark else (226/255, 232/255, 240/255, 1)
+        title_color = (244/255, 244/255, 245/255, 1) if is_dark else (15/255, 23/255, 42/255, 1)
+        input_bg = (13/255, 14/255, 21/255, 1) if is_dark else (241/255, 245/255, 249/255, 1)
+        input_fg = (244/255, 244/255, 245/255, 1) if is_dark else (15/255, 23/255, 42/255, 1)
+        hint_fg = (138/255, 147/255, 168/255, 1) if is_dark else (100/255, 116/255, 139/255, 1)
+
+        with self.canvas.before:
+            Color(*bg_color)
+            self._rect = RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(18)])
+            Color(*border_color)
+            self._border = Line(rounded_rectangle=(self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(18)), width=1)
+
+        self.bind(pos=self._update_rect, size=self._update_rect)
+
+        main_layout = BoxLayout(orientation="vertical", spacing=dp(14), padding=dp(20))
+
+        # En-tête (Titre + Icône)
+        title_hex = "#F4F4F5" if is_dark else "#0F172A"
+        header = BoxLayout(orientation="horizontal", spacing=dp(8), size_hint_y=None, height=dp(32))
+
+        icon = MDIconButton(
+            icon="folder-plus-outline",
+            theme_icon_color="Custom",
+            icon_color=(124/255, 77/255, 255/255, 1),
+            size_hint=(None, None),
+            size=(dp(32), dp(32)),
+            font_size="22sp",
+            pos_hint={"center_y": .5}
+        )
+
+        lbl_title = Label(
+            text=f"[color={title_hex}][b]Nouvelle catégorie[/b][/color]",
+            markup=True,
+            font_size="17sp",
+            halign="left",
+            valign="center",
+            pos_hint={"center_y": .5}
+        )
+        lbl_title.bind(size=lbl_title.setter("text_size"))
+
+        header.add_widget(icon)
+        header.add_widget(lbl_title)
+        main_layout.add_widget(header)
+
+        # Champ de saisie pour le nom de la catégorie
+        self.name_input = TextInput(
+            hint_text="Nom de la catégorie (ex: Psaume, Communion...)",
+            multiline=False,
+            size_hint_y=None,
+            height=dp(44),
+            font_size="14sp",
+            padding=[dp(14), dp(10), dp(14), dp(10)],
+            background_normal="",
+            background_active="",
+            background_color=input_bg,
+            foreground_color=input_fg,
+            hint_text_color=hint_fg,
+            cursor_color=(124/255, 77/255, 255/255, 1)
+        )
+        main_layout.add_widget(self.name_input)
+
+        # Boutons d'action
+        btn_box = BoxLayout(orientation="horizontal", spacing=dp(10), size_hint_y=None, height=dp(42))
+
+        cancel_btn = MDButton(
+            style="outlined",
+            size_hint=(0.4, 1),
+            on_release=lambda x: self.dismiss(),
+            theme_bg_color="Custom",
+            md_bg_color=(0, 0, 0, 0),
+            radius=[dp(12)]
+        )
+        cancel_btn.add_widget(MDButtonText(
+            text="Annuler",
+            font_size="13sp",
+            bold=True,
+            theme_text_color="Custom",
+            text_color=(138/255, 147/255, 168/255, 1) if is_dark else (100/255, 116/255, 139/255, 1)
+        ))
+
+        create_btn = MDButton(
+            style="filled",
+            size_hint=(0.6, 1),
+            on_release=self._submit,
+            theme_bg_color="Custom",
+            md_bg_color=(124/255, 77/255, 255/255, 1),
+            radius=[dp(12)]
+        )
+        create_btn.add_widget(MDButtonText(
+            text="Créer la catégorie",
+            font_size="13sp",
+            bold=True,
+            theme_text_color="Custom",
+            text_color=(1, 1, 1, 1)
+        ))
+
+        btn_box.add_widget(cancel_btn)
+        btn_box.add_widget(create_btn)
+        main_layout.add_widget(btn_box)
+
+        self.add_widget(main_layout)
+
+    def _submit(self, *args):
+        text = self.name_input.text.strip()
+        if text and self.on_create_callback:
+            self.on_create_callback(text)
+        self.dismiss()
+
+    def _update_rect(self, instance, value):
+        self._rect.pos = self.pos
+        self._rect.size = self.size
+        self._border.rounded_rectangle = (self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(18))
 
 
 class LyricBlockEditCard(BoxLayout):
@@ -31,8 +235,8 @@ class LyricBlockEditCard(BoxLayout):
     def __init__(self, block_type="Couplet", content="", on_delete=None, **kwargs):
         kwargs.setdefault("orientation", "vertical")
         kwargs.setdefault("size_hint_y", None)
-        kwargs.setdefault("spacing", dp(10))
-        kwargs.setdefault("padding", [dp(14), dp(12), dp(14), dp(12)])
+        kwargs.setdefault("spacing", dp(12))
+        kwargs.setdefault("padding", [dp(16), dp(14), dp(16), dp(14)])
         super().__init__(**kwargs)
 
         self.theme_mgr = ThemeManager()
@@ -63,7 +267,7 @@ class LyricBlockEditCard(BoxLayout):
         self.delete_btn = MDIconButton(
             icon="trash-can-outline",
             theme_icon_color="Custom",
-            icon_color=(237/255, 69/255, 69/255, 0.85),
+            icon_color=(237/255, 69/255, 69/255, 0.75),
             size_hint=(None, None),
             size=(dp(34), dp(34)),
             font_size="18sp",
@@ -82,9 +286,9 @@ class LyricBlockEditCard(BoxLayout):
             hint_text="Saisissez les paroles du bloc ici...",
             multiline=True,
             size_hint=(1, None),
-            height=dp(90),
+            height=dp(96),
             font_size="15sp",
-            padding=[dp(12), dp(10), dp(12), dp(10)],
+            padding=[dp(14), dp(12), dp(14), dp(12)],
             background_normal="",
             background_active=""
         )
@@ -97,7 +301,7 @@ class LyricBlockEditCard(BoxLayout):
         self._update_input_height()
 
     def _update_input_height(self, *args):
-        target_h = max(dp(90), self.text_input.minimum_height)
+        target_h = max(dp(96), self.text_input.minimum_height)
         if self.text_input.height != target_h:
             self.text_input.height = target_h
 
@@ -115,15 +319,15 @@ class LyricBlockEditCard(BoxLayout):
         style = self.theme_mgr.theme_style
         if style == "Light":
             self.bg_color = (1, 1, 1, 1)
-            self.border_color = (0.89, 0.91, 0.94, 1)
-            input_bg = (0.97, 0.98, 1, 1)
+            self.border_color = (226/255, 232/255, 240/255, 1)
+            input_bg = (241/255, 245/255, 249/255, 1)
             input_fg = (15/255, 23/255, 42/255, 1)
             hint_fg = (148/255, 163/255, 184/255, 1)
         else:
             self.bg_color = (18/255, 20/255, 29/255, 1)
-            self.border_color = (26/255, 29/255, 43/255, 1)
-            input_bg = (12/255, 14/255, 20/255, 1)
-            input_fg = (241/255, 245/255, 249/255, 1)
+            self.border_color = (37/255, 42/255, 58/255, 0.6)
+            input_bg = (13/255, 14/255, 21/255, 1)
+            input_fg = (244/255, 244/255, 245/255, 1)
             hint_fg = (100/255, 116/255, 139/255, 1)
 
         self.text_input.background_color = input_bg
@@ -141,7 +345,7 @@ class LyricBlockEditCard(BoxLayout):
         else:
             chorus_hex = self.theme_mgr.get_chorus_color()
             chorus_color = get_color_from_hex(chorus_hex)
-            self.btn_bg = (chorus_color[0], chorus_color[1], chorus_color[2], 0.25)
+            self.btn_bg = (chorus_color[0], chorus_color[1], chorus_color[2], 0.22)
             self.type_btn.color = chorus_color
         self._update_type_btn_canvas()
 
@@ -150,15 +354,15 @@ class LyricBlockEditCard(BoxLayout):
         bg = getattr(self, "btn_bg", (124/255, 77/255, 255/255, 1))
         with self.type_btn.canvas.before:
             Color(rgba=bg)
-            RoundedRectangle(pos=self.type_btn.pos, size=self.type_btn.size, radius=[dp(8)])
+            RoundedRectangle(pos=self.type_btn.pos, size=self.type_btn.size, radius=[dp(10)])
 
     def _update_canvas(self, *args):
         self.canvas.before.clear()
         with self.canvas.before:
             Color(rgba=getattr(self, "bg_color", (1, 1, 1, 1)))
-            RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(12)])
-            Color(rgba=getattr(self, "border_color", (0.89, 0.91, 0.94, 1)))
-            Line(rounded_rectangle=(self.x, self.y, self.width, self.height, dp(12)), width=1)
+            RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(14)])
+            Color(rgba=getattr(self, "border_color", (226/255, 232/255, 240/255, 1)))
+            Line(rounded_rectangle=(self.x, self.y, self.width, self.height, dp(14)), width=1)
 
 
 class SongEditScreen(MDScreen):
@@ -213,45 +417,18 @@ class SongEditScreen(MDScreen):
             self.add_empty_block()
 
     def show_add_category_dialog(self, *args):
-        content = BoxLayout(orientation="vertical", spacing=dp(12), padding=dp(16))
-        name_field = MDTextField(
-            hint_text="Nom de la nouvelle catégorie",
-            mode="outlined",
-            size_hint_y=None,
-            height=dp(48),
-        )
-        content.add_widget(name_field)
-
-        def _create_category(instance):
-            name = name_field.text.strip()
-            if not name:
-                return
+        def _on_create(cat_name):
             app = App.get_running_app()
-            self.song_service.create_category(app.current_choir.id, name, app.current_user.id)
+            self.song_service.create_category(app.current_choir.id, cat_name, app.current_user.id)
             categories = self.song_service.list_categories(app.current_choir.id)
             cat_names = [c["name"] for c in categories]
             category_spinner = self.ids.get("category_spinner")
             if category_spinner:
                 category_spinner.values = tuple(cat_names)
-                category_spinner.text = name
-            popup.dismiss()
+                category_spinner.text = cat_name
 
-        btn_layout = BoxLayout(orientation="horizontal", spacing=dp(10), size_hint_y=None, height=dp(40))
-        create_btn = MDButton(style="filled", on_release=_create_category)
-        create_btn.add_widget(MDButtonText(text="Créer"))
-        cancel_btn = MDButton(style="text", on_release=lambda x: popup.dismiss())
-        cancel_btn.add_widget(MDButtonText(text="Annuler"))
-        btn_layout.add_widget(create_btn)
-        btn_layout.add_widget(cancel_btn)
-        content.add_widget(btn_layout)
-
-        popup = Popup(
-            title="Nouvelle catégorie",
-            content=content,
-            size_hint=(0.88, 0.35),
-            auto_dismiss=False,
-        )
-        popup.open()
+        modal = AddCategoryModal(on_create=_on_create)
+        modal.open()
 
     def add_empty_block(self, *args):
         self.add_block_widget("Couplet", "")
