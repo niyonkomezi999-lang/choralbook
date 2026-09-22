@@ -1,47 +1,95 @@
 #:kivy 2.3.1
+#:import C kivy.utils.get_color_from_hex
+#:import dp kivy.metrics.dp
+#:import ScrollEffect kivy.effects.scroll.ScrollEffect
+#:import C_CARD_BORDER_LIGHT app.widgets.song_card.C_CARD_BORDER_LIGHT
+#:import C_CARD_BORDER_DARK app.widgets.song_card.C_CARD_BORDER_DARK
+#:import C_TITLE_LIGHT app.widgets.song_card.C_TITLE_LIGHT
+#:import C_TITLE_DARK app.widgets.song_card.C_TITLE_DARK
+#:import C_TEXT_MUTED_LIGHT app.widgets.song_card.C_TEXT_MUTED_LIGHT
+#:import C_TEXT_MUTED_DARK app.widgets.song_card.C_TEXT_MUTED_DARK
 
 <ProgramsScreen>
+    md_bg_color: (248/255, 250/255, 252/255, 1) if app.theme_cls.theme_style == "Light" else (9/255, 10/255, 15/255, 1)
+    canvas.before:
+        Color:
+            rgba: (248/255, 250/255, 252/255, 1) if app.theme_cls.theme_style == "Light" else (9/255, 10/255, 15/255, 1)
+        Rectangle:
+            pos: self.pos
+            size: self.size
+
     BoxLayout:
         orientation: "vertical"
 
-        # Toolbar
-        MDTopAppBar:
-            elevation: 4
-            MDTopAppBarTitle:
-                text: "Programmes de Célébration"
-
-        # Tabs (À venir / Archives)
+        # ═══ AppBar ═══
         BoxLayout:
             orientation: "horizontal"
             size_hint_y: None
-            height: dp(48)
-            padding: dp(4)
-            spacing: dp(4)
+            height: dp(60)
+            padding: [dp(16), dp(6), dp(16), dp(6)]
+            canvas.before:
+                Color:
+                    rgba: (1, 1, 1, 0.96) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 0.96)
+                Rectangle:
+                    pos: self.pos
+                    size: self.size
+                Color:
+                    rgba: C_CARD_BORDER_LIGHT if app.theme_cls.theme_style == "Light" else C_CARD_BORDER_DARK
+                Line:
+                    points: [self.x, self.y, self.right, self.y]
+                    width: 1.0
 
-            MDButton:
+            MDLabel:
+                text: "Programmes"
+                font_size: "20sp"
+                bold: True
+                halign: "left"
+                valign: "center"
+                theme_text_color: "Custom"
+                text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+
+        # ═══ Barre d'onglets ═══
+        BoxLayout:
+            orientation: "horizontal"
+            size_hint_y: None
+            height: dp(52)
+            padding: [dp(16), dp(8), dp(16), dp(8)]
+            spacing: dp(8)
+            canvas.before:
+                Color:
+                    rgba: (1, 1, 1, 0.96) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 0.96)
+                Rectangle:
+                    pos: self.pos
+                    size: self.size
+
+            # Onglet « À venir » (actif par défaut)
+            TabButton:
                 id: btn_upcoming
-                style: "elevated"
+                text: "À venir"
                 size_hint_x: 0.5
+                font_size: "14sp"
+                bold: True
                 on_release: root.show_upcoming_tab()
-                MDButtonText:
-                    text: "À venir"
 
-            MDButton:
+            # Onglet « Archiver »
+            TabButton:
                 id: btn_archived
-                style: "elevated"
+                text: "Archiver"
                 size_hint_x: 0.5
+                font_size: "14sp"
+                bold: True
                 on_release: root.show_archived_tab()
-                MDButtonText:
-                    text: "Archives"
 
-        # Scrollable list
+        # ═══ Liste scrollable ═══
         ScrollView:
             do_scroll_y: True
+            do_scroll_x: False
+            effect_y: ScrollEffect()
             GridLayout:
                 id: list_layout
                 cols: 1
                 spacing: dp(10)
-                padding: dp(12)
+                padding: [dp(16), dp(12), dp(16), dp(80)]
                 size_hint_y: None
                 height: self.minimum_height
 
@@ -50,3 +98,5 @@
         id: fab
         pos_hint: {"right": 0.96, "y": 0.03}
         on_release: root.create_new_program()
+        theme_bg_color: "Custom"
+        md_bg_color: C('#7C4DFF')
