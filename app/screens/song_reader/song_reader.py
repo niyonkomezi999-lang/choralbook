@@ -77,7 +77,11 @@ class SongReaderScreen(MDScreen):
             self.apply_font_size_update()
 
     def exit_reader(self, *args):
-        self.manager.current = "song_detail"
+        app = App.get_running_app()
+        if hasattr(app, "go_back") and hasattr(app, "navigation_stack") and app.navigation_stack:
+            app.go_back()
+        else:
+            self.manager.current = "song_detail"
 
 
 # Chargement automatique du fichier KV (design séparé — Doc 10 §5)

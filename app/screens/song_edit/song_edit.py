@@ -501,7 +501,10 @@ class SongEditScreen(MDScreen):
         if app.current_song:
             # Edit mode
             self.song_service.update_song(app.current_song.id, title, blocks_data, category_id, app.current_user.id)
-            app.open_screen("song_detail")
+            if hasattr(app, "go_back") and hasattr(app, "navigation_stack") and app.navigation_stack:
+                app.go_back()
+            else:
+                app.open_screen("song_detail")
         else:
             # Create mode
             self.song_service.create_song(app.current_choir.id, title, blocks_data, category_id, app.current_user.id)
@@ -509,7 +512,9 @@ class SongEditScreen(MDScreen):
 
     def go_back(self, *args):
         app = App.get_running_app()
-        if app.current_song:
+        if hasattr(app, "go_back") and hasattr(app, "navigation_stack") and app.navigation_stack:
+            app.go_back()
+        elif app.current_song:
             app.open_screen("song_detail")
         else:
             app.goto_tab("home")

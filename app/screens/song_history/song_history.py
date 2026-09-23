@@ -88,7 +88,10 @@ class SongHistoryScreen(MDScreen):
             finally:
                 if self._dialog:
                     self._dialog.dismiss()
-            app.open_screen("song_detail")
+            if hasattr(app, "go_back") and hasattr(app, "navigation_stack") and app.navigation_stack:
+                app.go_back()
+            else:
+                app.open_screen("song_detail")
 
         self._dialog = MDDialog(
             MDDialogHeadlineText(text="Restaurer cette version ?"),
@@ -120,7 +123,11 @@ class SongHistoryScreen(MDScreen):
         self._dialog.open()
 
     def go_back(self, *args):
-        App.get_running_app().open_screen("song_detail")
+        app = App.get_running_app()
+        if hasattr(app, "go_back") and hasattr(app, "navigation_stack") and app.navigation_stack:
+            app.go_back()
+        else:
+            app.open_screen("song_detail")
 
 
 # ── Chargement automatique du fichier KV (design séparé — Doc 10 §5) ─────────
