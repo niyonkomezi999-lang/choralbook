@@ -6,7 +6,7 @@ Structure : screens/programs/ (Doc 10 §5)
 """
 
 from kivymd.uix.screen import MDScreen
-from kivymd.uix.label import MDLabel
+from kivymd.uix.label import MDLabel, MDIcon
 from kivy.uix.label import Label
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
@@ -74,7 +74,7 @@ class ProgramCard(ButtonBehavior, BoxLayout):
         kwargs.setdefault("orientation", "vertical")
         kwargs.setdefault("size_hint_y", None)
         kwargs.setdefault("padding", [dp(16), dp(12), dp(16), dp(12)])
-        kwargs.setdefault("spacing", dp(4))
+        kwargs.setdefault("spacing", dp(6))
         super().__init__(**kwargs)
 
         self.program = program
@@ -87,6 +87,7 @@ class ProgramCard(ButtonBehavior, BoxLayout):
         bord = C_CARD_BORDER_DARK if is_dark else C_CARD_BORDER_LIGHT
         title_c = C_TITLE_DARK if is_dark else C_TITLE_LIGHT
         muted_c = C_TEXT_MUTED_DARK if is_dark else C_TEXT_MUTED_LIGHT
+        accent_c = (124/255, 77/255, 255/255, 1)
 
         with self.canvas.before:
             self._bg_color = Color(*bg)
@@ -108,37 +109,69 @@ class ProgramCard(ButtonBehavior, BoxLayout):
             height=dp(24),
         )
         self.title_lbl.bind(size=self.title_lbl.setter("text_size"))
+        self.add_widget(self.title_lbl)
+
+        # Ligne de métadonnées avec MDIcon vectoriels
+        meta_row = BoxLayout(
+            orientation="horizontal",
+            spacing=dp(16),
+            size_hint_y=None,
+            height=dp(22),
+        )
 
         # Date
-        self.date_lbl = Label(
-            text=f"📅  {program.event_date}" if program.event_date else "Date non définie",
-            font_size="13sp",
-            halign="left",
-            valign="center",
-            color=muted_c,
-            size_hint_y=None,
-            height=dp(20),
+        date_item = BoxLayout(orientation="horizontal", spacing=dp(4), size_hint=(None, 1))
+        self.date_icon = MDIcon(
+            icon="calendar-outline",
+            theme_icon_color="Custom",
+            icon_color=accent_c,
+            size_hint=(None, None),
+            size=(dp(16), dp(16)),
+            font_size="14sp",
+            pos_hint={"center_y": .5},
         )
-        self.date_lbl.bind(size=self.date_lbl.setter("text_size"))
+        date_str = program.event_date if program.event_date else "Date non définie"
+        self.date_lbl = Label(
+            text=date_str,
+            font_size="13sp",
+            color=muted_c,
+            size_hint=(None, 1),
+            pos_hint={"center_y": .5},
+        )
+        self.date_lbl.bind(texture_size=lambda inst, val: setattr(inst, 'width', val[0]))
+        date_item.add_widget(self.date_icon)
+        date_item.add_widget(self.date_lbl)
+        date_item.bind(minimum_width=date_item.setter("width"))
 
         # Nombre de chants
         songs_count = len(program.songs) if hasattr(program, "songs") and program.songs else 0
-        self.songs_lbl = Label(
-            text=f"🎵  {songs_count} chant(s)",
-            font_size="13sp",
-            halign="left",
-            valign="center",
-            color=muted_c,
-            size_hint_y=None,
-            height=dp(20),
+        songs_item = BoxLayout(orientation="horizontal", spacing=dp(4), size_hint=(None, 1))
+        self.songs_icon = MDIcon(
+            icon="music-note-outline",
+            theme_icon_color="Custom",
+            icon_color=accent_c,
+            size_hint=(None, None),
+            size=(dp(16), dp(16)),
+            font_size="14sp",
+            pos_hint={"center_y": .5},
         )
-        self.songs_lbl.bind(size=self.songs_lbl.setter("text_size"))
+        self.songs_lbl = Label(
+            text=f"{songs_count} chant(s)",
+            font_size="13sp",
+            color=muted_c,
+            size_hint=(None, 1),
+            pos_hint={"center_y": .5},
+        )
+        self.songs_lbl.bind(texture_size=lambda inst, val: setattr(inst, 'width', val[0]))
+        songs_item.add_widget(self.songs_icon)
+        songs_item.add_widget(self.songs_lbl)
+        songs_item.bind(minimum_width=songs_item.setter("width"))
 
-        self.add_widget(self.title_lbl)
-        self.add_widget(self.date_lbl)
-        self.add_widget(self.songs_lbl)
+        meta_row.add_widget(date_item)
+        meta_row.add_widget(songs_item)
 
-        self.height = dp(88)
+        self.add_widget(meta_row)
+        self.height = dp(76)
 
         if on_click:
             self.bind(on_release=lambda *a: on_click(self.program))
@@ -258,12 +291,18 @@ class ProgramsScreen(MDScreen):
     def view_program(self, program):
         app = App.get_running_app()
         app.current_program = program
-        app.root_sm.current = "program_detail"
+        if hasattr(app, "open_screen"):
+            app.open_screen("program_detail")
+        elif hasattr(app, "root_sm"):
+            app.root_sm.current = "program_detail"
 
     def create_new_program(self, instance=None):
         app = App.get_running_app()
         app.current_program = None
-        app.root_sm.current = "program_edit"
+        if hasattr(app, "open_screen"):
+            app.open_screen("program_edit")
+        elif hasattr(app, "root_sm"):
+            app.root_sm.current = "program_edit"
 
 
 # ── Chargement automatique du fichier KV (design séparé — Doc 10 §5) ─────────

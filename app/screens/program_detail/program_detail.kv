@@ -1,47 +1,128 @@
 #:kivy 2.3.1
+#:import ScrollEffect kivy.effects.scroll.ScrollEffect
+#:import C kivy.utils.get_color_from_hex
+#:import dp kivy.metrics.dp
+#:import C_CARD_BORDER_LIGHT app.widgets.song_card.C_CARD_BORDER_LIGHT
+#:import C_CARD_BORDER_DARK app.widgets.song_card.C_CARD_BORDER_DARK
+#:import C_TITLE_LIGHT app.widgets.song_card.C_TITLE_LIGHT
+#:import C_TITLE_DARK app.widgets.song_card.C_TITLE_DARK
+#:import C_TEXT_MUTED_LIGHT app.widgets.song_card.C_TEXT_MUTED_LIGHT
+#:import C_TEXT_MUTED_DARK app.widgets.song_card.C_TEXT_MUTED_DARK
 
 <ProgramDetailScreen>
+    md_bg_color: (248/255, 250/255, 252/255, 1) if app.theme_cls.theme_style == "Light" else (9/255, 10/255, 15/255, 1)
+    canvas.before:
+        Color:
+            rgba: (248/255, 250/255, 252/255, 1) if app.theme_cls.theme_style == "Light" else (9/255, 10/255, 15/255, 1)
+        Rectangle:
+            pos: self.pos
+            size: self.size
+
     BoxLayout:
         orientation: "vertical"
 
-        # Toolbar
-        MDTopAppBar:
-            elevation: 4
-            MDTopAppBarLeadingButtonContainer:
-                MDActionTopAppBarButton:
-                    icon: "arrow-left"
-                    on_release: root.go_back()
-            MDTopAppBarTitle:
+        # ═══ AppBar ═══
+        BoxLayout:
+            orientation: "horizontal"
+            size_hint_y: None
+            height: dp(60)
+            padding: [dp(12), dp(6), dp(16), dp(6)]
+            spacing: dp(10)
+            canvas.before:
+                Color:
+                    rgba: (1, 1, 1, 0.96) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 0.96)
+                Rectangle:
+                    pos: self.pos
+                    size: self.size
+                Color:
+                    rgba: C_CARD_BORDER_LIGHT if app.theme_cls.theme_style == "Light" else C_CARD_BORDER_DARK
+                Line:
+                    points: [self.x, self.y, self.right, self.y]
+                    width: 1.0
+
+            MDIconButton:
+                icon: "arrow-left"
+                pos_hint: {"center_y": .5}
+                size_hint: (None, None)
+                size: (dp(38), dp(38))
+                font_size: "22sp"
+                theme_icon_color: "Custom"
+                icon_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+                on_release: root.go_back()
+
+            MDLabel:
                 id: toolbar_title
                 text: "Programme"
+                font_size: "18sp"
+                bold: True
+                halign: "left"
+                valign: "center"
+                theme_text_color: "Custom"
+                text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+                shorten: True
+                max_lines: 1
+                pos_hint: {"center_y": .5}
 
-        # Scrollable content
+        # ═══ Scrollable Content ═══
         ScrollView:
             do_scroll_y: True
+            do_scroll_x: False
+            effect_y: ScrollEffect()
+
             BoxLayout:
                 id: content
                 orientation: "vertical"
-                spacing: dp(12)
-                padding: dp(12)
+                spacing: dp(16)
+                padding: [dp(16), dp(16), dp(16), dp(24)]
                 size_hint_y: None
                 height: self.minimum_height
 
-        # Bottom buttons (Modifier / Supprimer)
+        # ═══ Bottom Action Bar (Modifier / Supprimer) ═══
         BoxLayout:
+            id: bottom_actions
             orientation: "horizontal"
-            spacing: dp(10)
+            spacing: dp(12)
             size_hint_y: None
-            height: dp(48)
-            padding: dp(12)
+            height: dp(64)
+            padding: [dp(16), dp(8), dp(16), dp(12)]
+            canvas.before:
+                Color:
+                    rgba: (1, 1, 1, 0.96) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 0.96)
+                Rectangle:
+                    pos: self.pos
+                    size: self.size
+                Color:
+                    rgba: C_CARD_BORDER_LIGHT if app.theme_cls.theme_style == "Light" else C_CARD_BORDER_DARK
+                Line:
+                    points: [self.x, self.top, self.right, self.top]
+                    width: 1.0
 
             MDButton:
                 id: edit_btn
+                style: "filled"
+                size_hint: (0.5, 1)
                 on_release: root.go_edit()
+                theme_bg_color: "Custom"
+                md_bg_color: C('#7C4DFF')
+                radius: [dp(14)]
                 MDButtonText:
                     text: "Modifier"
+                    font_size: "14sp"
+                    bold: True
+                    theme_text_color: "Custom"
+                    text_color: C('#FFFFFF')
 
             MDButton:
                 id: del_btn
+                style: "outlined"
+                size_hint: (0.5, 1)
                 on_release: root.confirm_delete()
+                theme_bg_color: "Custom"
+                md_bg_color: (0, 0, 0, 0)
+                radius: [dp(14)]
                 MDButtonText:
                     text: "Supprimer"
+                    font_size: "14sp"
+                    bold: True
+                    theme_text_color: "Custom"
+                    text_color: C('#EF4444')

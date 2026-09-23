@@ -59,6 +59,7 @@ class ChoralBookApp(MDApp):
         self.current_song = None
         self.current_program = None
         self.local_device_uuid = None
+        self.navigation_stack = []
 
         self.choir_manager = CurrentChoirManager()
         self.user_service = UserService()
@@ -164,11 +165,30 @@ class ChoralBookApp(MDApp):
         return root_sm
 
     def open_screen(self, name):
-        """Affiche un écran plein écran (hors des onglets)."""
-        self.root_sm.current = name
+        """Affiche un écran plein écran (hors des onglets) en sauvegardant l'écran actuel."""
+        if not hasattr(self, "navigation_stack"):
+            self.navigation_stack = []
+        current = self.root_sm.current if hasattr(self, "root_sm") and self.root_sm else None
+        if current and current != name and (not self.navigation_stack or self.navigation_stack[-1] != current):
+            self.navigation_stack.append(current)
+        if hasattr(self, "root_sm") and self.root_sm:
+            self.root_sm.current = name
+
+    def go_back(self):
+        """Revient à l'écran précédent dans la pile de navigation."""
+        if hasattr(self, "navigation_stack") and self.navigation_stack:
+            prev = self.navigation_stack.pop()
+            if prev == "main":
+                self.root_sm.current = "main"
+            else:
+                self.root_sm.current = prev
+        else:
+            self.goto_tab("home")
 
     def goto_tab(self, name):
         """Revient à un onglet principal (intégré dans l'écran 'main')."""
+        if hasattr(self, "navigation_stack"):
+            self.navigation_stack.clear()
         self.tab_sm.current = name
         self.root_sm.current = "main"
         if name == "home":

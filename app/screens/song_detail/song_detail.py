@@ -191,7 +191,11 @@ class SongDetailScreen(MDScreen):
         App.get_running_app().open_screen("song_history")
 
     def go_back(self, *args):
-        App.get_running_app().goto_tab("home")
+        app = App.get_running_app()
+        if hasattr(app, "go_back"):
+            app.go_back()
+        else:
+            app.goto_tab("home")
 
 
 # Chargement automatique du fichier KV (design séparé — Doc 10 §5)
