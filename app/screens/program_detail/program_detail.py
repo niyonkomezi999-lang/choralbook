@@ -9,8 +9,11 @@ from kivymd.uix.button import MDButton, MDButtonText, MDIconButton
 from kivymd.uix.label import MDIcon
 from kivymd.uix.dialog import MDDialog, MDDialogButtonContainer, MDDialogHeadlineText, MDDialogSupportingText
 from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.anchorlayout import AnchorLayout
+from kivy.uix.button import Button
 from kivy.uix.label import Label
 from kivy.uix.behaviors import ButtonBehavior
+from kivy.uix.modalview import ModalView
 from kivy.graphics import Color, RoundedRectangle, Line
 from kivy.app import App
 from kivy.metrics import dp
@@ -279,6 +282,145 @@ class ProgramSongRow(ButtonBehavior, BoxLayout):
         self._line.rounded_rectangle = (self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(12))
 
 
+class ConfirmDeleteProgramModal(ModalView):
+    """
+    Boîte de dialogue modale élégante pour confirmer la suppression d'un programme.
+    Design Dual Theme (Clair & Dark Velvet) conforme au système ChoralBook v3.
+    """
+
+    def __init__(self, program_title, on_confirm=None, **kwargs):
+        kwargs.setdefault("size_hint", (0.88, None))
+        kwargs.setdefault("auto_dismiss", True)
+        kwargs.setdefault("background", "")
+        kwargs.setdefault("background_color", (0, 0, 0, 0))
+        kwargs.setdefault("overlay_color", (0, 0, 0, 0.55))
+        super().__init__(**kwargs)
+
+        self.on_confirm_callback = on_confirm
+        self.height = dp(210)
+
+        app = App.get_running_app()
+        if app and hasattr(app, "theme_cls"):
+            style = app.theme_cls.theme_style
+        else:
+            style = getattr(ThemeManager(), "theme_style", "Light")
+        is_dark = (style == "Dark")
+
+        bg_color = (18/255, 20/255, 29/255, 1) if is_dark else (1, 1, 1, 1)
+        border_color = (37/255, 42/255, 58/255, 0.8) if is_dark else (226/255, 232/255, 240/255, 1)
+        title_hex = "#F4F4F5" if is_dark else "#0F172A"
+        msg_color = C_TEXT_MUTED_DARK if is_dark else (71/255, 85/255, 105/255, 1)
+        cancel_bg = (26/255, 29/255, 43/255, 1) if is_dark else (241/255, 245/255, 249/255, 1)
+        cancel_fg = C_TITLE_DARK if is_dark else C_TITLE_LIGHT
+
+        main_layout = BoxLayout(orientation="vertical", spacing=dp(14), padding=dp(20))
+
+        with main_layout.canvas.before:
+            Color(*bg_color)
+            self._rect = RoundedRectangle(pos=main_layout.pos, size=main_layout.size, radius=[dp(18)])
+            Color(*border_color)
+            self._border = Line(rounded_rectangle=(main_layout.x + 0.5, main_layout.y + 0.5, main_layout.width - 1, main_layout.height - 1, dp(18)), width=1)
+
+        main_layout.bind(pos=self._update_rect, size=self._update_rect)
+
+        # En-tête (Badge d'icône poubelle + Titre)
+        header = BoxLayout(orientation="horizontal", spacing=dp(10), size_hint_y=None, height=dp(32))
+
+        icon_box = AnchorLayout(anchor_x="center", anchor_y="center", size_hint=(None, None), size=(dp(32), dp(32)))
+        with icon_box.canvas.before:
+            Color(239/255, 68/255, 68/255, 0.15)
+            i_rect = RoundedRectangle(pos=icon_box.pos, size=icon_box.size, radius=[dp(8)])
+        icon_box.bind(pos=lambda inst, val, r=i_rect: setattr(r, 'pos', val), size=lambda inst, val, r=i_rect: setattr(r, 'size', val))
+
+        icon = MDIcon(
+            icon="trash-can-outline",
+            theme_icon_color="Custom",
+            icon_color=(239/255, 68/255, 68/255, 1),
+            size_hint=(None, None),
+            size=(dp(18), dp(18)),
+            font_size="16sp",
+            pos_hint={"center_y": .5},
+        )
+        icon_box.add_widget(icon)
+        header.add_widget(icon_box)
+
+        lbl_title = Label(
+            text=f"[color={title_hex}][b]Supprimer le programme ?[/b][/color]",
+            markup=True,
+            font_size="17sp",
+            halign="left",
+            valign="center",
+            pos_hint={"center_y": .5},
+        )
+        lbl_title.bind(size=lbl_title.setter("text_size"))
+        header.add_widget(lbl_title)
+        main_layout.add_widget(header)
+
+        # Message d'avertissement
+        lbl_msg = Label(
+            text=f"« {program_title} » sera définitivement supprimé. Cette action est irréversible.",
+            font_size="13sp",
+            color=msg_color,
+            size_hint_y=None,
+            height=dp(38),
+            halign="left",
+            valign="top",
+        )
+        lbl_msg.bind(width=lambda instance, w: setattr(instance, 'text_size', (w, None)))
+        main_layout.add_widget(lbl_msg)
+
+        # Rangée de boutons (Annuler / Supprimer)
+        btn_box = BoxLayout(orientation="horizontal", spacing=dp(10), size_hint_y=None, height=dp(42))
+
+        btn_cancel = Button(
+            text="Annuler",
+            font_size="14sp",
+            bold=True,
+            color=cancel_fg,
+            background_normal="",
+            background_down="",
+            background_color=(0, 0, 0, 0),
+            size_hint=(0.5, 1),
+        )
+        with btn_cancel.canvas.before:
+            Color(*cancel_bg)
+            c_rect = RoundedRectangle(pos=btn_cancel.pos, size=btn_cancel.size, radius=[dp(12)])
+        btn_cancel.bind(pos=lambda inst, val, r=c_rect: setattr(r, 'pos', val), size=lambda inst, val, r=c_rect: setattr(r, 'size', val))
+        btn_cancel.bind(on_release=lambda *a: self.dismiss())
+
+        btn_delete = Button(
+            text="Supprimer",
+            font_size="14sp",
+            bold=True,
+            color=(1, 1, 1, 1),
+            background_normal="",
+            background_down="",
+            background_color=(0, 0, 0, 0),
+            size_hint=(0.5, 1),
+        )
+        with btn_delete.canvas.before:
+            Color(239/255, 68/255, 68/255, 1)
+            d_rect = RoundedRectangle(pos=btn_delete.pos, size=btn_delete.size, radius=[dp(12)])
+        btn_delete.bind(pos=lambda inst, val, r=d_rect: setattr(r, 'pos', val), size=lambda inst, val, r=d_rect: setattr(r, 'size', val))
+        btn_delete.bind(on_release=self._on_delete_click)
+
+        btn_box.add_widget(btn_cancel)
+        btn_box.add_widget(btn_delete)
+        main_layout.add_widget(btn_box)
+
+        self.add_widget(main_layout)
+
+    def _update_rect(self, instance, *args):
+        self._rect.pos = instance.pos
+        self._rect.size = instance.size
+        self._border.rounded_rectangle = (instance.x + 0.5, instance.y + 0.5, instance.width - 1, instance.height - 1, dp(18))
+
+    def _on_delete_click(self, *args):
+        self.dismiss()
+        if self.on_confirm_callback:
+            self.on_confirm_callback()
+
+
 class ProgramDetailScreen(MDScreen):
     """Consultation / édition / suppression d'un programme."""
 
@@ -291,6 +433,12 @@ class ProgramDetailScreen(MDScreen):
     def on_pre_enter(self, *args):
         app = App.get_running_app()
         prog = getattr(app, "current_program", None)
+        if prog:
+            fresh_prog = self.program_service.get_program(prog.id)
+            if fresh_prog:
+                prog = fresh_prog
+                app.current_program = fresh_prog
+
         content = self.ids.get("content")
         edit_btn = self.ids.get("edit_btn")
         del_btn = self.ids.get("del_btn")
@@ -406,29 +554,19 @@ class ProgramDetailScreen(MDScreen):
         if not prog or not current_user:
             return
 
-        def _delete(*a):
+        def _do_delete():
             try:
                 self.program_service.delete_program(prog.id, current_user.id)
             except Exception as e:
                 self._show_error(str(e))
                 return
-            finally:
-                if self._dialog:
-                    self._dialog.dismiss()
             if hasattr(app, "go_back"):
                 app.go_back()
             elif hasattr(app, "goto_tab"):
                 app.goto_tab("programs")
 
-        self._dialog = MDDialog(
-            MDDialogHeadlineText(text="Supprimer le programme ?"),
-            MDDialogSupportingText(text=f"« {prog.title} » sera définitivement supprimé. Cette action est irréversible."),
-            MDDialogButtonContainer(
-                self._create_dialog_button("Annuler", self._dismiss_dialog),
-                self._create_dialog_button("Supprimer", _delete),
-            ),
-        )
-        self._dialog.open()
+        modal = ConfirmDeleteProgramModal(program_title=prog.title, on_confirm=_do_delete)
+        modal.open()
 
     def _dismiss_dialog(self):
         if self._dialog:

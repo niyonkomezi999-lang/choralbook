@@ -103,12 +103,17 @@ class AddCategoryModal(ModalView):
         kwargs.setdefault("size_hint", (0.88, None))
         kwargs.setdefault("auto_dismiss", True)
         kwargs.setdefault("background", "")
-        kwargs.setdefault("background_color", (0, 0, 0, 0.5))
+        kwargs.setdefault("background_color", (0, 0, 0, 0))
+        kwargs.setdefault("overlay_color", (0, 0, 0, 0.55))
         super().__init__(**kwargs)
         self.on_create_callback = on_create
         self.height = dp(210)
 
-        style = getattr(ThemeManager(), "theme_style", "Light")
+        app = App.get_running_app()
+        if app and hasattr(app, "theme_cls"):
+            style = app.theme_cls.theme_style
+        else:
+            style = getattr(ThemeManager(), "theme_style", "Light")
         is_dark = (style == "Dark")
 
         bg_color = (18/255, 20/255, 29/255, 1) if is_dark else (1, 1, 1, 1)
@@ -118,15 +123,15 @@ class AddCategoryModal(ModalView):
         input_fg = (244/255, 244/255, 245/255, 1) if is_dark else (15/255, 23/255, 42/255, 1)
         hint_fg = (138/255, 147/255, 168/255, 1) if is_dark else (100/255, 116/255, 139/255, 1)
 
-        with self.canvas.before:
-            Color(*bg_color)
-            self._rect = RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(18)])
-            Color(*border_color)
-            self._border = Line(rounded_rectangle=(self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(18)), width=1)
-
-        self.bind(pos=self._update_rect, size=self._update_rect)
-
         main_layout = BoxLayout(orientation="vertical", spacing=dp(14), padding=dp(20))
+
+        with main_layout.canvas.before:
+            Color(*bg_color)
+            self._rect = RoundedRectangle(pos=main_layout.pos, size=main_layout.size, radius=[dp(18)])
+            Color(*border_color)
+            self._border = Line(rounded_rectangle=(main_layout.x + 0.5, main_layout.y + 0.5, main_layout.width - 1, main_layout.height - 1, dp(18)), width=1)
+
+        main_layout.bind(pos=self._update_rect, size=self._update_rect)
 
         # En-tête (Titre + Icône)
         title_hex = "#F4F4F5" if is_dark else "#0F172A"
@@ -220,10 +225,10 @@ class AddCategoryModal(ModalView):
             self.on_create_callback(text)
         self.dismiss()
 
-    def _update_rect(self, instance, value):
-        self._rect.pos = self.pos
-        self._rect.size = self.size
-        self._border.rounded_rectangle = (self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(18))
+    def _update_rect(self, instance, *args):
+        self._rect.pos = instance.pos
+        self._rect.size = instance.size
+        self._border.rounded_rectangle = (instance.x + 0.5, instance.y + 0.5, instance.width - 1, instance.height - 1, dp(18))
 
 
 class LyricBlockEditCard(BoxLayout):

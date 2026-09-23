@@ -92,6 +92,11 @@ class ProgramEditScreen(MDScreen):
 
         prog = app.current_program
         if prog:
+            fresh_prog = self.program_service.get_program(prog.id)
+            if fresh_prog:
+                prog = fresh_prog
+                app.current_program = fresh_prog
+
             if toolbar_title:
                 toolbar_title.text = "Modifier le Programme"
             if title_field:
@@ -100,7 +105,18 @@ class ProgramEditScreen(MDScreen):
                 self.selected_date = prog.event_date
                 if date_lbl:
                     date_lbl.text = f"Date: {prog.event_date}"
-            self.selected = {s.id: func for s, pos, func in prog.songs}
+
+            self.selected = {}
+            if hasattr(prog, "songs") and prog.songs:
+                for item in prog.songs:
+                    if isinstance(item, (list, tuple)) and len(item) >= 3:
+                        s_obj, pos_val, func_val = item[0], item[1], item[2]
+                    elif isinstance(item, (list, tuple)) and len(item) == 2:
+                        s_obj, func_val = item[0], item[1]
+                    else:
+                        s_obj, func_val = item, "Entrée"
+                    self.selected[s_obj.id] = func_val
+
             status_label = next((lbl for lbl, val in STATUS_CHOICES if val == prog.status), "Privé")
             if status_spin:
                 status_spin.text = status_label
@@ -307,17 +323,27 @@ class ProgramEditScreen(MDScreen):
                 self.program_service.update_program(
                     prog.id, title, self.selected_date, songs_data, status,
                     actor_user_id=app.current_user.id)
+                app.current_program = self.program_service.get_program(prog.id)
             else:
-                self.program_service.create_program(
+                new_prog = self.program_service.create_program(
                     app.current_choir.id, title, self.selected_date, songs_data,
                     None, app.current_user.id, status)
+                app.current_program = new_prog
         except Exception as e:
             date_lbl.text = f"Erreur: {e}"
             return
-        app.goto_tab("programs")
+
+        if hasattr(app, "go_back") and hasattr(app, "navigation_stack") and app.navigation_stack:
+            app.go_back()
+        elif hasattr(app, "goto_tab"):
+            app.goto_tab("programs")
 
     def go_back(self, *args):
-        App.get_running_app().goto_tab("programs")
+        app = App.get_running_app()
+        if hasattr(app, "go_back") and hasattr(app, "navigation_stack") and app.navigation_stack:
+            app.go_back()
+        elif hasattr(app, "goto_tab"):
+            app.goto_tab("programs")
 
 
 # ── Chargement automatique du fichier KV (design séparé — Doc 10 §5) ─────────
