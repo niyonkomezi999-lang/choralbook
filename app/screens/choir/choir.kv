@@ -1,210 +1,376 @@
 #:kivy 2.3.1
+#:import C kivy.utils.get_color_from_hex
+#:import dp kivy.metrics.dp
+#:import ScrollEffect kivy.effects.scroll.ScrollEffect
+#:import C_CARD_BORDER_LIGHT app.widgets.song_card.C_CARD_BORDER_LIGHT
+#:import C_CARD_BORDER_DARK app.widgets.song_card.C_CARD_BORDER_DARK
+#:import C_TITLE_LIGHT app.widgets.song_card.C_TITLE_LIGHT
+#:import C_TITLE_DARK app.widgets.song_card.C_TITLE_DARK
+#:import C_TEXT_MUTED_LIGHT app.widgets.song_card.C_TEXT_MUTED_LIGHT
+#:import C_TEXT_MUTED_DARK app.widgets.song_card.C_TEXT_MUTED_DARK
 
 <ChoirScreen>
+    md_bg_color: (248/255, 250/255, 252/255, 1) if app.theme_cls.theme_style == "Light" else (9/255, 10/255, 15/255, 1)
+    canvas.before:
+        Color:
+            rgba: (248/255, 250/255, 252/255, 1) if app.theme_cls.theme_style == "Light" else (9/255, 10/255, 15/255, 1)
+        Rectangle:
+            pos: self.pos
+            size: self.size
+
     BoxLayout:
         orientation: "vertical"
 
-        # Toolbar
-        MDTopAppBar:
-            elevation: 4
-            MDTopAppBarTitle:
-                text: "Mes Chorales"
+        # ═══ 1. AppBar ChoralBook ═══
+        BoxLayout:
+            orientation: "horizontal"
+            size_hint_y: None
+            height: dp(60)
+            padding: [dp(16), dp(6), dp(16), dp(6)]
+            canvas.before:
+                Color:
+                    rgba: (1, 1, 1, 0.96) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 0.96)
+                Rectangle:
+                    pos: self.pos
+                    size: self.size
+                Color:
+                    rgba: C_CARD_BORDER_LIGHT if app.theme_cls.theme_style == "Light" else C_CARD_BORDER_DARK
+                Line:
+                    points: [self.x, self.y, self.right, self.y]
+                    width: 1.0
 
-        # Scrollable content
+            MDLabel:
+                text: "Chorales"
+                font_size: "20sp"
+                bold: True
+                halign: "left"
+                valign: "center"
+                theme_text_color: "Custom"
+                text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+
+            MDIconButton:
+                id: theme_btn
+                icon: "weather-sunny" if app.theme_cls.theme_style == "Light" else "weather-night"
+                pos_hint: {"center_y": .5}
+                on_release: app.toggle_theme()
+                theme_icon_color: "Custom"
+                icon_color: (0.1, 0.1, 0.1, 1) if app.theme_cls.theme_style == "Light" else (1, 1, 1, 1)
+
+        # ═══ 2. Contenu Scrollable ═══
         ScrollView:
             do_scroll_y: True
+            do_scroll_x: False
+            effect_y: ScrollEffect()
             bar_width: dp(4)
+
             BoxLayout:
                 orientation: "vertical"
                 spacing: dp(16)
-                padding: dp(16)
+                padding: [dp(16), dp(12), dp(16), dp(80)]
                 size_hint_y: None
                 height: self.minimum_height
 
-                # ── Mes Chorales (liste) ─────────────────────────────────────
+                # ── 2.1 Bannière "Chorale Active" ──────────────────────────────
+                BoxLayout:
+                    orientation: "horizontal"
+                    size_hint_y: None
+                    height: dp(76)
+                    padding: [dp(16), dp(10), dp(16), dp(10)]
+                    spacing: dp(12)
+                    canvas.before:
+                        Color:
+                            rgba: (1, 1, 1, 1) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 1)
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(18)]
+                        Color:
+                            rgba: C_CARD_BORDER_LIGHT if app.theme_cls.theme_style == "Light" else C_CARD_BORDER_DARK
+                        Line:
+                            rounded_rectangle: (self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(18))
+                            width: 1.0
+
+                    RelativeLayout:
+                        size_hint: None, None
+                        size: dp(44), dp(44)
+                        pos_hint: {"center_y": 0.5}
+                        canvas.before:
+                            Color:
+                                rgba: (124/255, 77/255, 255/255, 0.15)
+                            RoundedRectangle:
+                                pos: (0, 0)
+                                size: self.size
+                                radius: [dp(12)]
+                        MDIcon:
+                            icon: "account-group-outline"
+                            font_size: "24sp"
+                            theme_icon_color: "Custom"
+                            icon_color: (124/255, 77/255, 255/255, 1)
+                            pos_hint: {"center_x": 0.5, "center_y": 0.5}
+
+                    BoxLayout:
+                        orientation: "vertical"
+                        spacing: dp(2)
+                        pos_hint: {"center_y": 0.5}
+
+                        BoxLayout:
+                            orientation: "horizontal"
+                            spacing: dp(6)
+                            size_hint_y: None
+                            height: dp(16)
+                            Widget:
+                                size_hint: None, None
+                                size: dp(8), dp(8)
+                                pos_hint: {"center_y": 0.5}
+                                canvas.before:
+                                    Color:
+                                        rgba: (34/255, 197/255, 94/255, 1)
+                                    Ellipse:
+                                        pos: self.pos
+                                        size: self.size
+                            MDLabel:
+                                text: "CHORALE ACTIVE"
+                                font_size: "9sp"
+                                bold: True
+                                halign: "left"
+                                valign: "center"
+                                theme_text_color: "Custom"
+                                text_color: (124/255, 77/255, 255/255, 1)
+
+                        MDLabel:
+                            id: active_choir_name_lbl
+                            text: "Chargement…"
+                            font_size: "16sp"
+                            bold: True
+                            halign: "left"
+                            theme_text_color: "Custom"
+                            text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+                            shorten: True
+                            shorten_from: "right"
+                            size_hint_y: None
+                            height: dp(22)
+
+                        MDLabel:
+                            id: active_choir_role_lbl
+                            text: "Rôle..."
+                            font_size: "12sp"
+                            halign: "left"
+                            theme_text_color: "Custom"
+                            text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
+                            size_hint_y: None
+                            height: dp(16)
+
+                # ── 2.2 Section Mes Chorales ──────────────────────────────────
                 MDLabel:
                     text: "Mes Chorales"
-                    font_style: "Headline"
-                    role: "medium"
+                    font_size: "18sp"
                     bold: True
                     size_hint_y: None
-                    height: dp(32)
-                    theme_text_color: "Primary"
+                    height: dp(28)
+                    theme_text_color: "Custom"
+                    text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
 
                 GridLayout:
                     id: choirs_layout
                     cols: 1
-                    spacing: dp(8)
+                    spacing: dp(10)
                     size_hint_y: None
                     height: self.minimum_height
 
-                # ── Créer / Rejoindre une Chorale ─────────────────────────────
-                MDCard:
+                # ── 2.3 Section Créer & Rejoindre ──────────────────────────────
+                BoxLayout:
                     orientation: "vertical"
-                    spacing: dp(12)
+                    spacing: dp(14)
                     padding: dp(16)
                     size_hint_y: None
                     height: self.minimum_height
-                    radius: [dp(16), dp(16), dp(16), dp(16)]
-                    elevation: 3
-                    md_bg_color: self.theme_cls.surfaceContainerHighColor if self.theme_cls else (0.95, 0.95, 0.98, 1)
+                    canvas.before:
+                        Color:
+                            rgba: (1, 1, 1, 1) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 1)
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(18)]
+                        Color:
+                            rgba: C_CARD_BORDER_LIGHT if app.theme_cls.theme_style == "Light" else C_CARD_BORDER_DARK
+                        Line:
+                            rounded_rectangle: (self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(18))
+                            width: 1.0
 
                     MDLabel:
                         text: "Créer ou Rejoindre"
-                        font_style: "Headline"
-                        role: "small"
-                        bold: True
-                        size_hint_y: None
-                        height: dp(28)
-                        theme_text_color: "Primary"
-
-                    # Section Créer
-                    MDLabel:
-                        text: "Nouvelle chorale"
-                        font_style: "Title"
-                        role: "medium"
+                        font_size: "17sp"
                         bold: True
                         size_hint_y: None
                         height: dp(24)
-                        theme_text_color: "Secondary"
+                        theme_text_color: "Custom"
+                        text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+
+                    # ── Créer
+                    MDLabel:
+                        text: "Nouvelle chorale"
+                        font_size: "14sp"
+                        bold: True
+                        size_hint_y: None
+                        height: dp(20)
+                        theme_text_color: "Custom"
+                        text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
 
                     MDTextField:
                         id: choir_name_field
                         hint_text: "Nom de la nouvelle chorale"
-                        mode: "filled"
+                        mode: "outlined"
                         size_hint_y: None
-                        height: dp(56)
-                        font_size: "16sp"
+                        height: dp(52)
+                        font_size: "15sp"
 
                     MDButton:
+                        id: create_btn
                         style: "elevated"
                         on_release: root.create_choir()
                         size_hint_y: None
-                        height: dp(48)
+                        height: dp(46)
+                        theme_bg_color: "Custom"
+                        md_bg_color: C('#7C4DFF')
                         MDButtonText:
-                            text: "Créer une Chorale"
+                            text: "Créer la Chorale"
                             font_style: "Label"
                             role: "large"
                             font_size: "14sp"
+                            theme_text_color: "Custom"
+                            text_color: (1, 1, 1, 1)
 
-                    # Séparateur
+                    # Separateur
                     BoxLayout:
                         size_hint_y: None
                         height: dp(1)
-                        canvas:
+                        canvas.before:
                             Color:
-                                rgba: 0.6, 0.6, 0.6, 1
+                                rgba: C_CARD_BORDER_LIGHT if app.theme_cls.theme_style == "Light" else C_CARD_BORDER_DARK
                             Rectangle:
                                 pos: self.pos
                                 size: self.size
 
-                    # Section Rejoindre
+                    # ── Rejoindre
                     MDLabel:
                         text: "Rejoindre une chorale existante"
-                        font_style: "Title"
-                        role: "medium"
+                        font_size: "14sp"
                         bold: True
                         size_hint_y: None
-                        height: dp(24)
-                        theme_text_color: "Secondary"
+                        height: dp(20)
+                        theme_text_color: "Custom"
+                        text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
 
                     MDTextField:
                         id: join_code_field
                         hint_text: "Code d'invitation (UUID)"
-                        mode: "filled"
+                        mode: "outlined"
                         size_hint_y: None
-                        height: dp(56)
-                        font_size: "16sp"
+                        height: dp(52)
+                        font_size: "15sp"
 
                     BoxLayout:
                         orientation: "horizontal"
-                        spacing: dp(8)
+                        spacing: dp(10)
                         size_hint_y: None
-                        height: dp(48)
+                        height: dp(46)
 
                         MDButton:
+                            id: join_btn
                             style: "elevated"
                             on_release: root.join_choir()
-                            size_hint_x: 0.6
+                            size_hint_x: 0.55
+                            theme_bg_color: "Custom"
+                            md_bg_color: C('#7C4DFF')
                             MDButtonText:
                                 text: "Rejoindre"
                                 font_style: "Label"
                                 role: "large"
                                 font_size: "14sp"
+                                theme_text_color: "Custom"
+                                text_color: (1, 1, 1, 1)
 
                         MDButton:
-                            style: "filled"
+                            id: scan_btn
+                            style: "outlined"
                             on_release: root.open_scanner()
-                            size_hint_x: 0.4
+                            size_hint_x: 0.45
                             MDButtonText:
                                 text: "Scanner QR"
                                 font_style: "Label"
                                 role: "large"
                                 font_size: "14sp"
 
-                # ── Invitation (QR Code) ──────────────────────────────────────
-                MDCard:
+                # ── 2.4 Section Code QR d'invitation ──────────────────────────
+                BoxLayout:
                     id: invite_card
                     orientation: "vertical"
                     spacing: dp(12)
                     padding: dp(16)
                     size_hint_y: None
                     height: self.minimum_height
-                    radius: [dp(16), dp(16), dp(16), dp(16)]
-                    elevation: 3
-                    md_bg_color: self.theme_cls.surfaceContainerHighColor if self.theme_cls else (0.95, 0.95, 0.98, 1)
+                    canvas.before:
+                        Color:
+                            rgba: (1, 1, 1, 1) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 1)
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(18)]
+                        Color:
+                            rgba: C_CARD_BORDER_LIGHT if app.theme_cls.theme_style == "Light" else C_CARD_BORDER_DARK
+                        Line:
+                            rounded_rectangle: (self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(18))
+                            width: 1.0
 
                     MDLabel:
-                        text: "Invitation - Chorale Active"
-                        font_style: "Headline"
-                        role: "small"
+                        text: "Code d'invitation (Chorale Active)"
+                        font_size: "17sp"
                         bold: True
                         size_hint_y: None
-                        height: dp(28)
-                        theme_text_color: "Primary"
+                        height: dp(24)
+                        theme_text_color: "Custom"
+                        text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
 
                     AsyncImage:
                         id: invite_qr
                         size_hint_y: None
-                        height: dp(200)
+                        height: dp(180)
                         fit_mode: "contain"
                         source: ""
-                        radius: [dp(8), dp(8), dp(8), dp(8)]
-
-                    MDLabel:
-                        id: invite_payload
-                        text: ""
-                        font_style: "Body"
-                        role: "medium"
-                        theme_text_color: "Secondary"
-                        size_hint_y: None
-                        height: self.texture_size[1]
-                        text_size: self.width, None
-                        halign: "center"
 
                     MDButton:
+                        id: copy_btn
                         style: "elevated"
                         on_release: root.copy_invite()
                         size_hint_y: None
-                        height: dp(48)
+                        height: dp(44)
                         pos_hint: {"center_x": 0.5}
                         width: dp(200)
+                        theme_bg_color: "Custom"
+                        md_bg_color: C('#7C4DFF')
                         MDButtonText:
                             text: "Copier le code"
                             font_style: "Label"
                             role: "large"
                             font_size: "14sp"
+                            theme_text_color: "Custom"
+                            text_color: (1, 1, 1, 1)
 
-                # ── Gérer les membres ─────────────────────────────────────────
+                # ── 2.5 Section Gérer les Membres ──────────────────────────────
                 MDButton:
+                    id: members_btn
                     style: "elevated"
                     on_release: root.open_members()
                     size_hint_y: None
-                    height: dp(56)
+                    height: dp(52)
                     pos_hint: {"center_x": 0.5}
                     width: dp(280)
+                    theme_bg_color: "Custom"
+                    md_bg_color: C('#7C4DFF')
                     MDButtonText:
                         text: "Gérer les membres"
                         font_style: "Label"
                         role: "large"
-                        font_size: "14sp"
+                        font_size: "15sp"
+                        theme_text_color: "Custom"
+                        text_color: (1, 1, 1, 1)

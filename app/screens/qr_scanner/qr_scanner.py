@@ -95,8 +95,13 @@ class QRScannerScreen(MDScreen):
         except Exception:
             self.camera = None
             preview.add_widget(MDLabel(
-                text="Caméra indisponible sur cet appareil.\nUtilisez le collage ci-dessous.",
-                halign="center", theme_text_color="Secondary"))
+                text="Caméra indisponible sur cet appareil.\nUtilisez la saisie ou le collage ci-dessous.",
+                halign="center",
+                font_style="Body",
+                role="medium",
+                theme_text_color="Custom",
+                text_color=(0.5, 0.5, 0.6, 1)
+            ))
 
     def _poll_frame(self, dt):
         if not self.camera or not self.camera.texture:
