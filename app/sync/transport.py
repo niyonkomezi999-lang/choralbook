@@ -56,12 +56,14 @@ class TcpTransport(BaseTransport):
         return json.loads(bytes(buffer).decode("utf-8"))
 
     @staticmethod
-    def listen(port):
+    def listen(port, on_listening=None):
         server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         server.bind(("0.0.0.0", port))
         server.listen(1)
         server.settimeout(60.0)
+        if on_listening:
+            on_listening(server)
         client, _addr = server.accept()
         client.settimeout(30.0)
         return server, client

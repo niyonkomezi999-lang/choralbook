@@ -38,7 +38,9 @@ class SyncServer(threading.Thread):
     def run(self):
         try:
             self._update_progress(5, "En attente de connexion...")
-            self.server_socket, self.client_sock = self.transport.listen(self.port)
+            def _on_listen(sock):
+                self.server_socket = sock
+            self.server_socket, self.client_sock = self.transport.listen(self.port, on_listening=_on_listen)
             self._update_progress(15, "Connecté. Comparaison des données...")
 
             # 1. Receive client manifest
@@ -55,7 +57,7 @@ class SyncServer(threading.Thread):
             comparison = CatalogComparer.compare_catalogs(local_manifest, client_manifest)
             
             # 3. Send local manifest and comparison results
-            self.transport.send_msg(client_sock, {
+            self.transport.send_msg(self.client_sock, {
                 "local_manifest": local_manifest,
                 "comparison": comparison
             })
@@ -65,7 +67,7 @@ class SyncServer(threading.Thread):
             # Client will request songs that Server has newer (Server push_songs)
             self._update_progress(40, "Exchanging songs...")
             
-            exchange_data = self.transport.recv_msg(client_sock)
+            exchange_data = self.transport.recv_msg(self.client_sock)
             if not exchange_data:
                 raise RuntimeError("Failed to receive client data.")
                 
@@ -217,7 +219,7 @@ class SyncServer(threading.Thread):
                     response_programs.append(p_dict)
 
             # Send back to client
-            self.transport.send_msg(client_sock, {
+            self.transport.send_msg(self.client_sock, {
                 "songs": response_songs,
                 "categories": response_categories,
                 "programs": response_programs
@@ -234,9 +236,11 @@ class SyncServer(threading.Thread):
             if self.on_complete:
                 self.on_complete(added_songs, updated_songs, conflict_count)
 
-            client_sock.close()
+            if self.client_sock:
+                self.client_sock.close()
         except Exception as e:
-            self._update_error(str(e))
+            if self.running:
+                self._update_error(str(e))
         finally:
             self.stop()
 
@@ -437,7 +441,8 @@ class SyncClient(threading.Thread):
                 self.on_complete(added_songs, updated_songs, conflict_count)
 
         except Exception as e:
-            self._update_error(str(e))
+            if self.running:
+                self._update_error(str(e))
         finally:
             if self.sock:
                 try:
