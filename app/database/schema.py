@@ -122,9 +122,13 @@ CREATE_TABLES_SQL = [
         expiration_date DATE,
         status TEXT NOT NULL CHECK(status IN ('PRIVATE', 'SHARED', 'OFFICIAL', 'ARCHIVED')),
         created_by INTEGER,
+        updated_by INTEGER,
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        version INTEGER NOT NULL DEFAULT 1,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (choir_id) REFERENCES choirs(id) ON DELETE CASCADE,
-        FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+        FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+        FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
     );
     """,
     
@@ -177,7 +181,12 @@ CREATE_TABLES_SQL = [
         finished_at DATETIME,
         added_count INTEGER DEFAULT 0,
         updated_count INTEGER DEFAULT 0,
-        conflict_count INTEGER DEFAULT 0
+        conflict_count INTEGER DEFAULT 0,
+        category_count INTEGER DEFAULT 0,
+        program_count INTEGER DEFAULT 0,
+        duration_seconds REAL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'COMPLETED',
+        error_message TEXT
     );
     """,
     
@@ -189,7 +198,11 @@ CREATE_TABLES_SQL = [
         type TEXT NOT NULL, -- e.g. SONG, SONG_BLOCK, ROLE
         version_a TEXT NOT NULL, -- JSON formatted data
         version_b TEXT NOT NULL, -- JSON formatted data
-        status TEXT NOT NULL CHECK(status IN ('PENDING', 'SOLVED')) DEFAULT 'PENDING'
+        status TEXT NOT NULL CHECK(status IN ('PENDING', 'SOLVED')) DEFAULT 'PENDING',
+        author_a TEXT,
+        author_b TEXT,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        resolved_at DATETIME
     );
     """,
     

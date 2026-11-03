@@ -1,11 +1,13 @@
-import socket
 import threading
 import json
 import time
+import hmac
+from datetime import datetime
 from app.database.connection import DatabaseConnection
 from app.repositories.song_repository import SongRepository
 from app.repositories.program_repository import ProgramRepository
 from app.repositories.choir_repository import ChoirRepository
+from app.repositories.user_repository import UserRepository
 from app.sync.compare import CatalogComparer
 from app.sync.merge import merge_songs
 from app.sync.conflict import ConflictManager
@@ -14,13 +16,61 @@ from app.models.song import Song
 from app.models.song_block import SongBlock
 from app.models.program import Program
 
-# Framed JSON messaging is delegated to the transport layer (Doc 6 §4.2).
-# TCP over Wi-Fi LAN / Wi-Fi Direct is the primary transport; Bluetooth is the
-# secondary transport (see app/sync/transport.py).
+# TCP is currently used over a shared local Wi-Fi network. Wi-Fi Direct
+# discovery and Bluetooth pairing still require Android-specific integration.
+
+def _record_sync_history(
+    device_uuid, choir_uuid, added, updated, conflicts, categories, programs,
+    started_monotonic, status, error_message=None
+):
+    DatabaseConnection().execute_query("""
+        INSERT INTO sync_history (
+            device_uuid, choir_uuid, started_at, finished_at, added_count,
+            updated_count, conflict_count, category_count, program_count, duration_seconds,
+            status, error_message
+        )
+        VALUES (?, ?, datetime('now'), datetime('now'), ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        device_uuid or "Unknown",
+        choir_uuid,
+        added,
+        updated,
+        conflicts,
+        categories,
+        programs,
+        max(0, time.monotonic() - started_monotonic),
+        status,
+        error_message
+    ))
+
+def _build_synced_program(program_data, choir_id, user_id, song_repo):
+    mapped_songs = []
+    for item in program_data.get("songs", []):
+        song = song_repo.get_by_uuid(item["song_uuid"])
+        if song is None or song.choir_id != choir_id:
+            raise RuntimeError("Un chant référencé par le programme est absent de cette chorale.")
+        mapped_songs.append((song, item["position"], item["function"]))
+    return Program(
+        uuid=program_data["uuid"],
+        choir_id=choir_id,
+        title=program_data["title"],
+        event_date=program_data["event_date"],
+        expiration_date=program_data.get("expiration_date"),
+        status=program_data["status"],
+        description=program_data.get("description"),
+        created_by=user_id,
+        updated_by=user_id,
+        version=program_data.get("version", 1),
+        songs=mapped_songs
+    )
 
 
 class SyncServer(threading.Thread):
-    def __init__(self, choir_id, user_id, ip='0.0.0.0', port=50001, transport=None, on_progress=None, on_complete=None, on_error=None):
+    def __init__(
+        self, choir_id, user_id, ip='0.0.0.0', port=50001, transport=None,
+        on_progress=None, on_complete=None, on_error=None, session_token=None,
+        session_expires_at=None, device_uuid=None, on_peer_request=None
+    ):
         super().__init__()
         self.choir_id = choir_id
         self.user_id = user_id
@@ -30,12 +80,20 @@ class SyncServer(threading.Thread):
         self.on_progress = on_progress  # callback(percent, message)
         self.on_complete = on_complete  # callback(added_count, updated_count, conflict_count)
         self.on_error = on_error        # callback(error_message)
+        self.session_token = session_token
+        self.session_expires_at = session_expires_at
+        self.device_uuid = device_uuid
+        self.on_peer_request = on_peer_request
         self.server_socket = None
         self.client_sock = None
         self.running = True
         self.daemon = True
 
     def run(self):
+        started_monotonic = time.monotonic()
+        added_songs = updated_songs = conflict_count = category_count = program_count = 0
+        peer_device_uuid = None
+        choir_uuid = None
         try:
             self._update_progress(5, "En attente de connexion...")
             def _on_listen(sock):
@@ -43,17 +101,32 @@ class SyncServer(threading.Thread):
             self.server_socket, self.client_sock = self.transport.listen(self.port, on_listening=_on_listen)
             self._update_progress(15, "Connecté. Comparaison des données...")
 
-            # 1. Receive client manifest
-            client_manifest = self.transport.recv_msg(self.client_sock)
-            if not client_manifest:
-                raise RuntimeError("Failed to receive client manifest.")
-
-            # 2. Build local manifest and compare
             song_repo = SongRepository()
             prog_repo = ProgramRepository()
             choir_repo = ChoirRepository()
-            
+            choir = choir_repo.get_by_id(self.choir_id)
+            choir_uuid = choir.uuid
+            peer_user = self._authenticate_peer(choir, choir_repo)
+            peer_device_uuid = getattr(self, "_authenticated_device_uuid", None)
+            host_user = UserRepository().get_by_id(self.user_id)
+
+            # 1. Receive client manifest only after the session is accepted.
+            client_manifest = self.transport.recv_msg(self.client_sock)
+            if not client_manifest:
+                raise RuntimeError("Failed to receive client manifest.")
+            if (
+                client_manifest.get("choir_uuid") != choir.uuid
+                or client_manifest.get("user_uuid") != peer_user.uuid
+            ):
+                raise RuntimeError("L'identité annoncée ne correspond pas à la session validée.")
+
+            # 2. Build local manifest and compare
             local_manifest = CatalogComparer.build_catalog_manifest(self.choir_id, song_repo, prog_repo)
+            local_manifest.update({
+                "device_uuid": self.device_uuid,
+                "user_uuid": UserRepository().get_by_id(self.user_id).uuid,
+                "choir_uuid": choir.uuid
+            })
             comparison = CatalogComparer.compare_catalogs(local_manifest, client_manifest)
             
             # 3. Send local manifest and comparison results
@@ -70,18 +143,16 @@ class SyncServer(threading.Thread):
             exchange_data = self.transport.recv_msg(self.client_sock)
             if not exchange_data:
                 raise RuntimeError("Failed to receive client data.")
+            self._validate_exchange(exchange_data, comparison, "pull")
                 
             # Process received categories
             for cat_data in exchange_data.get("categories", []):
-                # Save category if it doesn't exist
-                if not song_repo.get_category_by_name(self.choir_id, cat_data["name"]):
-                    song_repo.create_category(cat_data["uuid"], self.choir_id, cat_data["name"], self.user_id)
+                _, changed = song_repo.apply_synced_category(
+                    cat_data["uuid"], self.choir_id, cat_data["name"], self.user_id
+                )
+                category_count += int(changed)
 
             # Process received songs (Client pushed these because Local didn't have them or Remote had newer)
-            added_songs = 0
-            updated_songs = 0
-            conflict_count = 0
-            
             conflict_mgr = ConflictManager()
             
             self._update_progress(60, "Merging received songs...")
@@ -108,11 +179,7 @@ class SyncServer(threading.Thread):
                     blocks=blocks
                 )
                 
-                # Resolve category by matching remote category name to local category id
-                if song_data.get("category_name"):
-                    cat_row = song_repo.get_category_by_name(self.choir_id, song_data["category_name"])
-                    if cat_row:
-                        song_obj.category_id = cat_row["id"]
+                song_obj.category_id = self._resolve_category_id(song_repo, song_data)
                 
                 # Check if song already exists locally
                 local_song = song_repo.get_by_uuid(song_obj.uuid)
@@ -130,7 +197,7 @@ class SyncServer(threading.Thread):
                     if song_repo.check_number_exists(self.choir_id, song_obj.number):
                         song_obj.number = song_repo.get_max_song_number(self.choir_id) + 1
                     
-                    song_repo.create_song(song_obj)
+                    song_repo.apply_synced_song(song_obj, self.user_id)
                     added_songs += 1
                 else:
                     # Existing song: merge!
@@ -138,44 +205,28 @@ class SyncServer(threading.Thread):
                     if merge_res.has_conflict:
                         conflict_count += len(merge_res.conflicts)
                         for conf in merge_res.conflicts:
-                            conflict_mgr.add_conflict(conf["object_uuid"], conf["type"], 
-                                                      json.loads(conf["version_a"]), json.loads(conf["version_b"]))
+                            conflict_mgr.add_conflict(
+                                conf["object_uuid"], conf["type"],
+                                json.loads(conf["version_a"]), json.loads(conf["version_b"]),
+                                author_a=host_user.uuid, author_b=peer_user.uuid
+                            )
                     
                     # Update local database with merged state
                     # (The merge_songs function modifies local_song in-place)
-                    song_repo.update_song(local_song, self.user_id)
-                    updated_songs += 1
+                    _, changed = song_repo.apply_synced_song(local_song, self.user_id)
+                    updated_songs += int(changed)
 
             # Process programs
             self._update_progress(80, "Updating programs...")
             for prog_data in exchange_data.get("programs", []):
-                existing_prog = prog_repo.get_by_uuid(prog_data["uuid"])
-                
-                # Resolve program songs mapping
-                mapped_songs = []
-                for ps_data in prog_data.get("songs", []):
-                    # Find song locally by uuid
-                    s_local = song_repo.get_by_uuid(ps_data["song_uuid"])
-                    if s_local:
-                        mapped_songs.append((s_local, ps_data["position"], ps_data["function"]))
-                        
-                prog_obj = Program(
-                    uuid=prog_data["uuid"],
-                    choir_id=self.choir_id,
-                    title=prog_data["title"],
-                    event_date=prog_data["event_date"],
-                    expiration_date=prog_data["expiration_date"],
-                    status=prog_data["status"],
-                    description=prog_data["description"],
-                    created_by=self.user_id,
-                    songs=mapped_songs
+                program = _build_synced_program(prog_data, self.choir_id, self.user_id, song_repo)
+                _, program_changed, program_conflict = prog_repo.apply_synced_program(
+                    program, self.user_id, conflict_mgr,
+                    local_author_uuid=host_user.uuid,
+                    remote_author_uuid=peer_user.uuid
                 )
-                
-                if not existing_prog:
-                    prog_repo.create(prog_obj)
-                else:
-                    prog_obj.id = existing_prog.id
-                    prog_repo.update(prog_obj)
+                program_count += int(program_changed)
+                conflict_count += int(program_conflict)
 
             # 5. Build response packet of server songs to send back to client
             # Server sends its songs that Client needed (Local push_songs)
@@ -185,13 +236,16 @@ class SyncServer(threading.Thread):
                 if s:
                     # Include category name to resolve category on the other side
                     cat_name = None
+                    cat_uuid = None
                     if s.category_id:
                         cat_row = song_repo.get_category_by_id(s.category_id)
                         if cat_row:
                             cat_name = cat_row["name"]
+                            cat_uuid = cat_row["uuid"]
                             
                     s_dict = s.to_dict()
                     s_dict["category_name"] = cat_name
+                    s_dict["category_uuid"] = cat_uuid
                     response_songs.append(s_dict)
                     
             # Server categories
@@ -226,11 +280,11 @@ class SyncServer(threading.Thread):
             })
             
             # Log sync history local
-            db = DatabaseConnection()
-            db.execute_query("""
-                INSERT INTO sync_history (device_uuid, choir_uuid, started_at, finished_at, added_count, updated_count, conflict_count)
-                VALUES (?, ?, datetime('now'), datetime('now'), ?, ?, ?)
-            """, (client_manifest.get("device_uuid", "Unknown"), choir_repo.get_by_id(self.choir_id).uuid, added_songs, updated_songs, conflict_count))
+            _record_sync_history(
+                peer_device_uuid, choir_uuid, added_songs, updated_songs,
+                conflict_count, category_count, program_count,
+                started_monotonic, "COMPLETED"
+            )
 
             self._update_progress(100, "Synchronisation complete!")
             if self.on_complete:
@@ -240,12 +294,105 @@ class SyncServer(threading.Thread):
                 self.client_sock.close()
         except Exception as e:
             if self.running:
+                if choir_uuid:
+                    _record_sync_history(
+                        peer_device_uuid, choir_uuid, added_songs, updated_songs,
+                        conflict_count, category_count, program_count, started_monotonic,
+                        "FAILED", str(e)
+                    )
                 self._update_error(str(e))
         finally:
             self.stop()
 
+    def _authenticate_peer(self, choir, choir_repo):
+        if not self.session_token or not self.session_expires_at or not self.device_uuid:
+            raise RuntimeError("La session de synchronisation n'est pas configurée.")
+        try:
+            expires_at = datetime.fromisoformat(self.session_expires_at)
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError("La date d'expiration de la session est invalide.") from exc
+        if datetime.now(expires_at.tzinfo) >= expires_at:
+            raise RuntimeError("La session de synchronisation a expiré.")
+
+        handshake = self.transport.recv_msg(self.client_sock)
+        if not isinstance(handshake, dict):
+            raise RuntimeError("La demande de connexion est invalide.")
+        if not hmac.compare_digest(str(handshake.get("session_token", "")), str(self.session_token)):
+            raise RuntimeError("Le code de session ne correspond pas.")
+        if handshake.get("choir_uuid") != choir.uuid:
+            raise RuntimeError("Les appareils ne sélectionnent pas la même chorale.")
+        if not handshake.get("device_uuid") or not handshake.get("user_uuid"):
+            raise RuntimeError("L'identité du téléphone ou du membre est manquante.")
+
+        peer_user = UserRepository().get_by_uuid(handshake["user_uuid"])
+        if peer_user is None or choir_repo.get_member_role(self.choir_id, peer_user.id) is None:
+            raise RuntimeError("Ce membre n'appartient pas à cette chorale.")
+        self._authenticated_device_uuid = handshake["device_uuid"]
+        if not self.on_peer_request:
+            raise RuntimeError("La confirmation de connexion n'est pas disponible.")
+
+        decision = threading.Event()
+        accepted = []
+
+        def respond(is_accepted):
+            if not decision.is_set():
+                accepted.append(bool(is_accepted))
+                decision.set()
+
+        self.on_peer_request(peer_user, respond)
+        if not decision.wait(timeout=25):
+            raise RuntimeError("La demande de synchronisation n'a pas été confirmée à temps.")
+        if not accepted[0]:
+            self.transport.send_msg(self.client_sock, {
+                "ok": False,
+                "error": "La demande de synchronisation a été refusée."
+            })
+            raise RuntimeError("Le membre a refusé la synchronisation.")
+
+        self.transport.send_msg(self.client_sock, {
+            "ok": True,
+            "choir_uuid": choir.uuid,
+            "device_uuid": self.device_uuid,
+            "user_uuid": UserRepository().get_by_id(self.user_id).uuid
+        })
+        return peer_user
+
+    def _resolve_category_id(self, song_repo, song_data):
+        category_uuid = song_data.get("category_uuid")
+        category = song_repo.get_category_by_uuid(category_uuid) if category_uuid else None
+        if category is None and song_data.get("category_name"):
+            category = song_repo.get_category_by_name(
+                self.choir_id, song_data["category_name"]
+            )
+        return category["id"] if category else None
+
+    @staticmethod
+    def _validate_exchange(exchange_data, comparison, direction):
+        if not isinstance(exchange_data, dict):
+            raise RuntimeError("Le paquet de synchronisation est invalide.")
+        expected = {
+            "songs": comparison[f"{direction}_songs"],
+            "categories": comparison[f"{direction}_categories"],
+            "programs": comparison[f"{direction}_programs"]
+        }
+        for collection, uuids in expected.items():
+            received = exchange_data.get(collection, [])
+            if not isinstance(received, list):
+                raise RuntimeError(f"La liste {collection} reçue est invalide.")
+            received_uuids = {
+                item.get("uuid") for item in received if isinstance(item, dict)
+            }
+            if (
+                len(received_uuids) != len(received)
+                or not received_uuids.issubset(set(uuids))
+                or received_uuids != set(uuids)
+            ):
+                raise RuntimeError(f"Le paquet contient des {collection} non demandés.")
+
     def stop(self):
         self.running = False
+        if self.client_sock:
+            self.transport.close(self.client_sock)
         if self.server_socket:
             try:
                 self.server_socket.close()
@@ -262,7 +409,11 @@ class SyncServer(threading.Thread):
 
 
 class SyncClient(threading.Thread):
-    def __init__(self, choir_id, user_id, local_device_uuid, ip, port=50001, transport=None, on_progress=None, on_complete=None, on_error=None):
+    def __init__(
+        self, choir_id, user_id, local_device_uuid, ip, port=50001, transport=None,
+        on_progress=None, on_complete=None, on_error=None, session_token=None,
+        expected_host_device_uuid=None
+    ):
         super().__init__()
         self.choir_id = choir_id
         self.user_id = user_id
@@ -273,10 +424,16 @@ class SyncClient(threading.Thread):
         self.on_progress = on_progress
         self.on_complete = on_complete
         self.on_error = on_error
+        self.session_token = session_token
+        self.expected_host_device_uuid = expected_host_device_uuid
         self.sock = None
         self.daemon = True
 
     def run(self):
+        started_monotonic = time.monotonic()
+        added_songs = updated_songs = conflict_count = category_count = program_count = 0
+        remote_device_uuid = None
+        local_choir_uuid = None
         try:
             self._update_progress(5, f"Connexion à {self.ip}:{self.port}...")
             self.sock = self.transport.connect(self.ip, self.port)
@@ -286,10 +443,44 @@ class SyncClient(threading.Thread):
             song_repo = SongRepository()
             prog_repo = ProgramRepository()
             choir_repo = ChoirRepository()
+            local_choir = choir_repo.get_by_id(self.choir_id)
+            local_user = UserRepository().get_by_id(self.user_id)
+            if (
+                not local_choir or not local_user or not self.session_token
+                or not self.expected_host_device_uuid
+            ):
+                raise RuntimeError("Scannez un QR Code de session valide avant de synchroniser.")
+            local_choir_uuid = local_choir.uuid
+
+            self.transport.send_msg(self.sock, {
+                "session_token": self.session_token,
+                "choir_uuid": local_choir.uuid,
+                "device_uuid": self.local_device_uuid,
+                "user_uuid": local_user.uuid
+            })
+            approval = self.transport.recv_msg(self.sock)
+            if not approval or not approval.get("ok"):
+                message = approval.get("error") if isinstance(approval, dict) else None
+                raise RuntimeError(message or "Le téléphone hôte a refusé la connexion.")
+            if (
+                approval.get("choir_uuid") != local_choir.uuid
+                or approval.get("device_uuid") != self.expected_host_device_uuid
+            ):
+                raise RuntimeError("Le QR Code ne correspond pas au téléphone hôte.")
+            approved_host_user_uuid = approval.get("user_uuid")
+            host_user = UserRepository().get_by_uuid(approved_host_user_uuid)
+            if (
+                host_user is None
+                or choir_repo.get_member_role(self.choir_id, host_user.id) is None
+            ):
+                raise RuntimeError("Le téléphone hôte n'est pas membre de cette chorale.")
+            remote_device_uuid = approval.get("device_uuid")
             
             # 1. Build and send local manifest
             local_manifest = CatalogComparer.build_catalog_manifest(self.choir_id, song_repo, prog_repo)
             local_manifest["device_uuid"] = self.local_device_uuid
+            local_manifest["user_uuid"] = local_user.uuid
+            local_manifest["choir_uuid"] = local_choir.uuid
             
             self.transport.send_msg(self.sock, local_manifest)
             
@@ -301,6 +492,13 @@ class SyncClient(threading.Thread):
                 
             remote_manifest = response["local_manifest"]
             comparison = response["comparison"]
+            if (
+                remote_manifest.get("choir_uuid") != local_choir.uuid
+                or remote_manifest.get("device_uuid") != self.expected_host_device_uuid
+                or remote_manifest.get("user_uuid") != approved_host_user_uuid
+            ):
+                raise RuntimeError("Le manifeste reçu ne correspond pas à la session QR.")
+            remote_device_uuid = remote_manifest.get("device_uuid")
             
             # 3. Send data that Server needs (Local push_songs, which is Server pull_songs)
             self._update_progress(60, "Uploading data...")
@@ -309,12 +507,15 @@ class SyncClient(threading.Thread):
                 s = song_repo.get_by_uuid(s_uuid)
                 if s:
                     cat_name = None
+                    cat_uuid = None
                     if s.category_id:
                         cat_row = song_repo.get_category_by_id(s.category_id)
                         if cat_row:
                             cat_name = cat_row["name"]
+                            cat_uuid = cat_row["uuid"]
                     s_dict = s.to_dict()
                     s_dict["category_name"] = cat_name
+                    s_dict["category_uuid"] = cat_uuid
                     push_songs.append(s_dict)
                     
             push_categories = []
@@ -341,22 +542,27 @@ class SyncClient(threading.Thread):
                 "categories": push_categories,
                 "programs": push_programs
             })
+            SyncServer._validate_exchange({
+                "songs": push_songs,
+                "categories": push_categories,
+                "programs": push_programs
+            }, comparison, "pull")
             
             # 4. Receive data that Local needs (Server push_songs, which is Client pull_songs)
             self._update_progress(85, "Downloading updates...")
             server_data = self.transport.recv_msg(self.sock)
             if not server_data:
                 raise RuntimeError("Failed to receive server data exchange.")
+            SyncServer._validate_exchange(server_data, comparison, "push")
 
             # Process received categories
             for cat_data in server_data.get("categories", []):
-                if not song_repo.get_category_by_name(self.choir_id, cat_data["name"]):
-                    song_repo.create_category(cat_data["uuid"], self.choir_id, cat_data["name"], self.user_id)
+                _, changed = song_repo.apply_synced_category(
+                    cat_data["uuid"], self.choir_id, cat_data["name"], self.user_id
+                )
+                category_count += int(changed)
 
             # Process received songs
-            added_songs = 0
-            updated_songs = 0
-            conflict_count = 0
             conflict_mgr = ConflictManager()
 
             for song_data in server_data.get("songs", []):
@@ -381,60 +587,46 @@ class SyncClient(threading.Thread):
                     blocks=blocks
                 )
                 
-                if song_data.get("category_name"):
-                    cat_row = song_repo.get_category_by_name(self.choir_id, song_data["category_name"])
-                    if cat_row:
-                        song_obj.category_id = cat_row["id"]
+                song_obj.category_id = self._resolve_category_id(song_repo, song_data)
 
                 local_song = song_repo.get_by_uuid(song_obj.uuid)
                 if not local_song:
                     if song_repo.check_number_exists(self.choir_id, song_obj.number):
                         song_obj.number = song_repo.get_max_song_number(self.choir_id) + 1
-                    song_repo.create_song(song_obj)
+                    song_repo.apply_synced_song(song_obj, self.user_id)
                     added_songs += 1
                 else:
                     merge_res = merge_songs(local_song, song_obj)
                     if merge_res.has_conflict:
                         conflict_count += len(merge_res.conflicts)
                         for conf in merge_res.conflicts:
-                            conflict_mgr.add_conflict(conf["object_uuid"], conf["type"], 
-                                                      json.loads(conf["version_a"]), json.loads(conf["version_b"]))
+                            conflict_mgr.add_conflict(
+                                conf["object_uuid"], conf["type"],
+                                json.loads(conf["version_a"]), json.loads(conf["version_b"]),
+                                author_a=local_user.uuid,
+                                author_b=remote_manifest.get("user_uuid")
+                            )
                     
-                    song_repo.update_song(local_song, self.user_id)
-                    updated_songs += 1
+                    _, changed = song_repo.apply_synced_song(local_song, self.user_id)
+                    updated_songs += int(changed)
 
             # Process received programs
             for prog_data in server_data.get("programs", []):
-                existing_prog = prog_repo.get_by_uuid(prog_data["uuid"])
-                mapped_songs = []
-                for ps_data in prog_data.get("songs", []):
-                    s_local = song_repo.get_by_uuid(ps_data["song_uuid"])
-                    if s_local:
-                        mapped_songs.append((s_local, ps_data["position"], ps_data["function"]))
-                        
-                prog_obj = Program(
-                    uuid=prog_data["uuid"],
-                    choir_id=self.choir_id,
-                    title=prog_data["title"],
-                    event_date=prog_data["event_date"],
-                    expiration_date=prog_data["expiration_date"],
-                    status=prog_data["status"],
-                    description=prog_data["description"],
-                    created_by=self.user_id,
-                    songs=mapped_songs
+                program = _build_synced_program(prog_data, self.choir_id, self.user_id, song_repo)
+                _, program_changed, program_conflict = prog_repo.apply_synced_program(
+                    program, self.user_id, conflict_mgr,
+                    local_author_uuid=local_user.uuid,
+                    remote_author_uuid=remote_manifest.get("user_uuid")
                 )
-                if not existing_prog:
-                    prog_repo.create(prog_obj)
-                else:
-                    prog_obj.id = existing_prog.id
-                    prog_repo.update(prog_obj)
+                program_count += int(program_changed)
+                conflict_count += int(program_conflict)
 
             # Log sync history client
-            db = DatabaseConnection()
-            db.execute_query("""
-                INSERT INTO sync_history (device_uuid, choir_uuid, started_at, finished_at, added_count, updated_count, conflict_count)
-                VALUES (?, ?, datetime('now'), datetime('now'), ?, ?, ?)
-            """, (remote_manifest.get("device_uuid", "Unknown_Server"), choir_repo.get_by_id(self.choir_id).uuid, added_songs, updated_songs, conflict_count))
+            _record_sync_history(
+                remote_device_uuid, local_choir_uuid, added_songs, updated_songs,
+                conflict_count, category_count, program_count,
+                started_monotonic, "COMPLETED"
+            )
 
             self._update_progress(100, "Synchronisation complete!")
             if self.on_complete:
@@ -442,6 +634,12 @@ class SyncClient(threading.Thread):
 
         except Exception as e:
             if self.running:
+                if local_choir_uuid:
+                    _record_sync_history(
+                        remote_device_uuid, local_choir_uuid, added_songs,
+                        updated_songs, conflict_count, category_count, program_count,
+                        started_monotonic, "FAILED", str(e)
+                    )
                 self._update_error(str(e))
         finally:
             if self.sock:
@@ -449,6 +647,13 @@ class SyncClient(threading.Thread):
                     self.sock.close()
                 except Exception:
                     pass
+
+    def _resolve_category_id(self, song_repo, song_data):
+        category_uuid = song_data.get("category_uuid")
+        category = song_repo.get_category_by_uuid(category_uuid) if category_uuid else None
+        if category is None and song_data.get("category_name"):
+            category = song_repo.get_category_by_name(self.choir_id, song_data["category_name"])
+        return category["id"] if category else None
 
     def _update_progress(self, percent, message):
         if self.on_progress:

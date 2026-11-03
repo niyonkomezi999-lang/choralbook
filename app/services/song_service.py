@@ -216,7 +216,7 @@ class SongService:
             raise SongNotFoundError(f"Song with UUID {song_uuid} not found.")
             
         self._verify_write_permission(existing_song.choir_id, actor_user_id)
-        self.song_repo.restore_song(song_uuid)
+        self.song_repo.restore_song(song_uuid, actor_user_id)
 
     def purge_recycle_bin(self, choir_id, actor_user_id, days_old=30):
         # Verify actor is ADMIN (since permanent purge is admin-only)

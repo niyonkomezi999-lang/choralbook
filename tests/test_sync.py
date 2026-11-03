@@ -146,6 +146,8 @@ class TestSyncEngine(unittest.TestCase):
         self.assertTrue(result.has_conflict)
         del_conflicts = [c for c in result.conflicts if c["type"] == "SONG_DELETION"]
         self.assertEqual(len(del_conflicts), 1)
+        self.assertEqual(json.loads(del_conflicts[0]["version_a"])["is_deleted"], 0)
+        self.assertEqual(json.loads(del_conflicts[0]["version_b"])["is_deleted"], 1)
 
     def test_compare_flags_same_version_divergent_content(self):
         local_manifest = {
@@ -167,6 +169,55 @@ class TestSyncEngine(unittest.TestCase):
         self.assertIn("s1", comparison["merge_songs"])
         self.assertIn("s1", comparison["pull_songs"])
         self.assertIn("s1", comparison["push_songs"])
+
+    def test_compare_detects_divergent_blocks_without_lyrics_in_manifest(self):
+        local_manifest = {
+            "songs": [{
+                "uuid": "song-blocks",
+                "version": 2,
+                "is_deleted": 0,
+                "blocks": [{"uuid": "block-1", "version": 2, "fingerprint": "local"}]
+            }],
+            "categories": [],
+            "programs": []
+        }
+        remote_manifest = {
+            "songs": [{
+                "uuid": "song-blocks",
+                "version": 2,
+                "is_deleted": 0,
+                "blocks": [{"uuid": "block-1", "version": 2, "fingerprint": "remote"}]
+            }],
+            "categories": [],
+            "programs": []
+        }
+        comparison = CatalogComparer.compare_catalogs(local_manifest, remote_manifest)
+        self.assertIn("song-blocks", comparison["merge_songs"])
+        self.assertIn("song-blocks", comparison["pull_songs"])
+        self.assertIn("song-blocks", comparison["push_songs"])
+
+    def test_compare_uses_program_versions_and_flags_equal_version_conflicts(self):
+        local = {
+            "songs": [],
+            "categories": [],
+            "programs": [{
+                "uuid": "program-1", "version": 4, "title": "Local",
+                "description": None, "event_date": "2026-10-01",
+                "expiration_date": "2026-10-02", "status": "PRIVATE", "songs": []
+            }]
+        }
+        remote = {
+            "songs": [],
+            "categories": [],
+            "programs": [{
+                "uuid": "program-1", "version": 4, "title": "Remote",
+                "description": None, "event_date": "2026-10-01",
+                "expiration_date": "2026-10-02", "status": "PRIVATE", "songs": []
+            }]
+        }
+        comparison = CatalogComparer.compare_catalogs(local, remote)
+        self.assertIn("program-1", comparison["pull_programs"])
+        self.assertIn("program-1", comparison["push_programs"])
 
 
 class TestConflictManager(unittest.TestCase):
@@ -198,6 +249,8 @@ class TestConflictManager(unittest.TestCase):
         self.assertEqual(pending[0]["version_a"]["content"], "A")
         self.assertEqual(pending[0]["version_b"]["content"], "B")
         self.assertEqual(pending[0]["status"], "PENDING")
+        mgr.add_conflict("song-x", "SONG_BLOCK", {"content": "B"}, {"content": "A"})
+        self.assertEqual(len(mgr.get_pending_conflicts()), 1)
 
 
 class TestSyncIntegration(unittest.TestCase):
@@ -248,6 +301,8 @@ class TestSyncIntegration(unittest.TestCase):
         )
         self.assertEqual(len(manifest["songs"]), 1)
         self.assertEqual(manifest["songs"][0]["title"], "Chant Manifest")
+        self.assertIn("blocks", manifest["songs"][0])
+        self.assertNotIn("content", manifest["songs"][0]["blocks"][0])
 
     def test_receive_remote_song_merges_and_persists(self):
         # Simulate an incoming remote song (same uuid, newer version with a
@@ -271,11 +326,117 @@ class TestSyncIntegration(unittest.TestCase):
 
         result = merge_songs(local, remote)
         self.assertFalse(result.has_conflict)
-        self.song_repo.update_song(local, self.user.id)
+        self.song_repo.apply_synced_song(local, self.user.id)
 
         # The change must be persisted in the database.
-        # merge_songs sets the version to max(local, remote)=2, and
-        # update_song bumps it once more (3) per the repository contract.
+        # A peer update keeps the source version instead of creating a fake
+        # local edit during synchronization.
         persisted = self.song_repo.get_by_uuid(created.uuid)
         self.assertEqual(persisted.blocks[0].content, "Modifié à distance")
-        self.assertEqual(persisted.version, 3)
+        self.assertEqual(persisted.version, 2)
+
+        _, changed = self.song_repo.apply_synced_song(local, self.user.id)
+        self.assertFalse(changed)
+        self.assertEqual(self.song_repo.get_by_uuid(created.uuid).version, 2)
+
+    def test_delete_restore_versions_are_syncable(self):
+        song = self.song_service.create_song(
+            choir_id=self.choir.id,
+            title="Chant supprimé",
+            blocks_data=[{"type": "couplet", "content": "Texte"}],
+            created_by=self.user.id
+        )
+        self.song_repo.logical_delete(song.id, self.user.id)
+        deleted = self.song_repo.get_by_uuid(song.uuid)
+        self.assertEqual(deleted.version, 2)
+        self.assertEqual(deleted.is_deleted, 1)
+        self.assertEqual(len(self.song_repo.get_recycle_bin(self.choir.id)), 1)
+
+        self.song_repo.restore_song(song.uuid, self.user.id)
+        restored = self.song_repo.get_by_uuid(song.uuid)
+        self.assertEqual(restored.version, 3)
+        self.assertEqual(restored.is_deleted, 0)
+        self.assertEqual(self.song_repo.get_recycle_bin(self.choir.id), [])
+
+    def test_sync_insert_preserves_deleted_state(self):
+        deleted = Song(
+            uuid="remote-deleted",
+            choir_id=self.choir.id,
+            number=50,
+            title="Supprimé à distance",
+            version=4,
+            is_deleted=1,
+            blocks=[
+                SongBlock(
+                    uuid="remote-deleted-block",
+                    song_id=None,
+                    order_number=1,
+                    type="couplet",
+                    content="Texte",
+                    version=2
+                )
+            ]
+        )
+        persisted, changed = self.song_repo.apply_synced_song(deleted, self.user.id)
+        self.assertTrue(changed)
+        self.assertEqual(persisted.version, 4)
+        self.assertEqual(self.song_repo.get_by_uuid(deleted.uuid).is_deleted, 1)
+        self.assertEqual(len(self.song_repo.get_recycle_bin(self.choir.id)), 1)
+
+    def test_same_category_name_with_different_uuids_does_not_churn_sync(self):
+        local = {
+            "songs": [{
+                "uuid": "song-1", "version": 1, "title": "Chant",
+                "category_uuid": "local-category", "category_name": "Noël",
+                "is_deleted": 0, "blocks": []
+            }],
+            "categories": [{"uuid": "local-category", "name": "Noël"}],
+            "programs": []
+        }
+        remote = {
+            "songs": [{
+                "uuid": "song-1", "version": 1, "title": "Chant",
+                "category_uuid": "remote-category", "category_name": "Noël",
+                "is_deleted": 0, "blocks": []
+            }],
+            "categories": [{"uuid": "remote-category", "name": "Noël"}],
+            "programs": []
+        }
+
+        comparison = CatalogComparer.compare_catalogs(local, remote)
+
+        self.assertNotIn("song-1", comparison["merge_songs"])
+        self.assertEqual(comparison["pull_categories"], [])
+        self.assertEqual(comparison["push_categories"], [])
+
+    def test_apply_synced_category_reuses_existing_same_name(self):
+        local_id = self.song_repo.create_category(
+            "local-category", self.choir.id, "Noël", self.user.id
+        )
+
+        category_id, changed = self.song_repo.apply_synced_category(
+            "remote-category", self.choir.id, "Noël", self.user.id
+        )
+
+        self.assertEqual(category_id, local_id)
+        self.assertFalse(changed)
+        self.assertEqual(
+            self.song_repo.get_category_by_id(local_id)["uuid"], "local-category"
+        )
+
+    def test_category_rename_is_transferred_by_uuid(self):
+        local = {
+            "songs": [],
+            "categories": [{"uuid": "category-1", "name": "Noël ancien"}],
+            "programs": []
+        }
+        remote = {
+            "songs": [],
+            "categories": [{"uuid": "category-1", "name": "Noël"}],
+            "programs": []
+        }
+
+        comparison = CatalogComparer.compare_catalogs(local, remote)
+
+        self.assertEqual(comparison["pull_categories"], ["category-1"])
+        self.assertEqual(comparison["push_categories"], ["category-1"])

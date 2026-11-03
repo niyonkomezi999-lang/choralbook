@@ -1,4 +1,5 @@
 import os
+import sqlite3
 import unittest
 from app.core.app_config import AppConfig
 from app.database.connection import DatabaseConnection
@@ -48,3 +49,27 @@ class TestDatabase(unittest.TestCase):
         # Verify PRAGMA foreign_keys is enabled
         row = self.db.fetch_one("PRAGMA foreign_keys;")
         self.assertEqual(row[0], 1, "Foreign key constraint checking is not enabled.")
+
+    def test_existing_database_sync_columns_are_migrated(self):
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        cursor = connection.cursor()
+        cursor.execute("CREATE TABLE programs (created_at DATETIME)")
+        cursor.execute("CREATE TABLE sync_history (id INTEGER PRIMARY KEY)")
+        cursor.execute("CREATE TABLE conflicts (id INTEGER PRIMARY KEY)")
+
+        DatabaseConnection._migrate_sync_metadata(cursor)
+
+        expected = {
+            "programs": {"version", "updated_at", "updated_by"},
+            "sync_history": {
+                "category_count", "program_count", "duration_seconds",
+                "status", "error_message"
+            },
+            "conflicts": {"author_a", "author_b", "created_at", "resolved_at"}
+        }
+        for table, columns in expected.items():
+            cursor.execute(f"PRAGMA table_info({table})")
+            actual = {row["name"] for row in cursor.fetchall()}
+            self.assertTrue(columns.issubset(actual), table)
+        connection.close()

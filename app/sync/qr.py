@@ -42,20 +42,34 @@ class QRManager:
         return payload
 
     @classmethod
-    def generate_sync_payload(cls, choir_uuid, device_uuid, port=50001, ttl_seconds=DEFAULT_SYNC_TTL_SECONDS):
+    def generate_sync_payload(
+        cls, choir_uuid, device_uuid, port=50001,
+        ttl_seconds=DEFAULT_SYNC_TTL_SECONDS, transport="tcp", ip=None,
+        device_name=None, fallbacks=None
+    ):
         """
         Generates the JSON payload to be embedded in the QR Code used to start
         a P2P synchronisation session (Doc 6 §4.1 / F070 / F071). The payload
         carries a temporary session token and an expiry timestamp.
         """
+        if ttl_seconds is None or ttl_seconds <= 0:
+            raise ValueError("Une session de synchronisation doit expirer après un délai positif.")
         payload = {
             "type": "SYNC_SESSION",
             "choir_uuid": choir_uuid,
             "device_uuid": device_uuid,
-            "session": str(uuid.uuid4())[:8],  # short temporary session token
-            "ip": cls.get_local_ip(),
+            "session": str(uuid.uuid4()),
+            "transport": transport,
             "port": port
         }
+        if ip is not None:
+            payload["ip"] = ip
+        elif transport == "tcp":
+            payload["ip"] = cls.get_local_ip()
+        if device_name:
+            payload["device_name"] = device_name
+        if fallbacks:
+            payload["fallbacks"] = list(fallbacks)
         return json.dumps(cls._with_expiry(payload, ttl_seconds))
 
     @classmethod
@@ -82,13 +96,15 @@ class QRManager:
             return False
         exp = payload_dict.get("expires_at")
         if not exp:
+            if isinstance(payload_dict, dict) and payload_dict.get("type") == "SYNC_SESSION":
+                return True
             return False
         try:
             exp_dt = datetime.fromisoformat(exp)
-        except Exception:
-            return False
-        now = now or datetime.now()
-        return now > exp_dt
+        except (TypeError, ValueError):
+            return True
+        now = now or datetime.now(exp_dt.tzinfo)
+        return now >= exp_dt
 
     @staticmethod
     def parse_sync_payload(payload_str):

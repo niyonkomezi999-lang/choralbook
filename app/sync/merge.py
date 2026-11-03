@@ -27,15 +27,20 @@ def merge_songs(song_a, song_b):
             song_a.is_deleted = song_b.is_deleted
             song_a.version = song_b.version
         else:
-            # Version is equal but status differs -> treat as conflict or keep active?
-            # To be safe, if one deleted and other didn't, let's keep active but log conflict
-            # Let's keep it active (is_deleted = 0) and flag a conflict
+            local_deletion = {
+                "is_deleted": song_a.is_deleted,
+                "version": song_a.version
+            }
+            remote_deletion = {
+                "is_deleted": song_b.is_deleted,
+                "version": song_b.version
+            }
             song_a.is_deleted = 0
             conflicts.append({
                 "object_uuid": song_a.uuid,
                 "type": "SONG_DELETION",
-                "version_a": json.dumps({"is_deleted": song_a.is_deleted, "version": song_a.version}),
-                "version_b": json.dumps({"is_deleted": song_b.is_deleted, "version": song_b.version}),
+                "version_a": json.dumps(local_deletion),
+                "version_b": json.dumps(remote_deletion),
                 "status": "PENDING"
             })
 

@@ -290,7 +290,7 @@
                                 pos_hint: {"center_y": 0.5}
 
                         MDLabel:
-                            text: "Démarrez le serveur pour générer un QR Code. Les membres à proximité pourront le scanner pour recevoir les nouveautés."
+                            text: "Démarrez une session Wi-Fi Direct. Les membres proches scannent le QR Code puis sélectionnent votre téléphone."
                             font_size: "13sp"
                             theme_text_color: "Custom"
                             text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
@@ -445,7 +445,7 @@
                                 pos_hint: {"center_y": 0.5}
 
                         MDLabel:
-                            text: "Scannez le QR Code affiché sur l'écran de l'hôte ou collez le code de session."
+                            text: "Scannez le QR Code de l'hôte. Wi-Fi Direct est prioritaire ; le Bluetooth de secours nécessite un appairage Android préalable."
                             font_size: "13sp"
                             theme_text_color: "Custom"
                             text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
@@ -542,7 +542,7 @@
                             spacing: dp(4)
 
                             MDLabel:
-                                text: "Adresse IP de l'hôte :"
+                                text: "Adresse IP (sessions TCP uniquement) :"
                                 font_size: "11sp"
                                 bold: True
                                 theme_text_color: "Custom"
@@ -552,8 +552,8 @@
 
                             TextInput:
                                 id: peer_ip_field
-                                text: "127.0.0.1"
-                                hint_text: "ex: 192.168.1.50"
+                                text: ""
+                                hint_text: "ex. 192.168.1.50"
                                 multiline: False
                                 size_hint_y: None
                                 height: dp(46)

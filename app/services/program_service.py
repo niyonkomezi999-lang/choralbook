@@ -109,7 +109,7 @@ class ProgramService:
         existing.status = status
         existing.songs = mapped_songs
         
-        return self.program_repo.update(existing)
+        return self.program_repo.update(existing, actor_user_id)
 
     def delete_program(self, program_id, actor_user_id):
         existing = self.program_repo.get_by_id(program_id)

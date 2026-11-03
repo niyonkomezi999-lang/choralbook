@@ -20,6 +20,38 @@ class SongRepository:
         query = "SELECT * FROM categories WHERE id = ?"
         return self.db.fetch_one(query, (cat_id,))
 
+    def get_category_by_uuid(self, category_uuid):
+        query = "SELECT * FROM categories WHERE uuid = ?"
+        return self.db.fetch_one(query, (category_uuid,))
+
+    def apply_synced_category(self, category_uuid, choir_id, name, created_by=None):
+        existing = self.get_category_by_uuid(category_uuid)
+        if existing and existing["choir_id"] != choir_id:
+            raise ValueError("La catégorie reçue n'appartient pas à cette chorale.")
+        same_name = self.get_category_by_name(choir_id, name)
+        if existing and same_name and existing["id"] != same_name["id"]:
+            def merge_category(cursor):
+                cursor.execute(
+                    "UPDATE songs SET category_id = ? WHERE category_id = ?",
+                    (same_name["id"], existing["id"])
+                )
+                cursor.execute("DELETE FROM categories WHERE id = ?", (existing["id"],))
+
+            self.db.execute_transaction([merge_category])
+            return same_name["id"], True
+        if existing:
+            if existing["name"] != name:
+                self.db.execute_query(
+                    "UPDATE categories SET name = ? WHERE id = ?",
+                    (name, existing["id"])
+                )
+                return existing["id"], True
+            return existing["id"], False
+        if same_name:
+            return same_name["id"], False
+        category_id = self.create_category(category_uuid, choir_id, name, created_by)
+        return category_id, True
+
     def get_category_by_name(self, choir_id, name):
         query = "SELECT * FROM categories WHERE choir_id = ? AND name = ?"
         return self.db.fetch_one(query, (choir_id, name))
@@ -161,15 +193,119 @@ class SongRepository:
 
         return self.db.execute_transaction([transaction])[0]
 
+    def apply_synced_song(self, song, modifier_user_id):
+        """Persist a merged peer copy without inventing a new content version."""
+        existing = self.get_by_uuid(song.uuid)
+        if existing is None:
+            def insert(cursor):
+                cursor.execute("""
+                    INSERT INTO songs (
+                        uuid, choir_id, number, title, category_id, created_by,
+                        updated_by, version, is_deleted, created_at, updated_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+                """, (
+                    song.uuid, song.choir_id, song.number, song.title,
+                    song.category_id, song.created_by, modifier_user_id,
+                    song.version, int(bool(song.is_deleted))
+                ))
+                song.id = cursor.lastrowid
+                self._replace_synced_blocks(cursor, song, modifier_user_id)
+                song.updated_by = modifier_user_id
+                self._save_to_history(cursor, song)
+                self._sync_recycle_bin(cursor, song, modifier_user_id)
+                return song
+
+            return self.db.execute_transaction([insert])[0], True
+
+        old_blocks = {
+            block.uuid: (block.order_number, block.type, block.content, block.version)
+            for block in existing.blocks
+        }
+        new_blocks = {
+            block.uuid: (block.order_number, block.type, block.content, block.version)
+            for block in song.blocks
+        }
+        changed = (
+            existing.title != song.title
+            or existing.category_id != song.category_id
+            or existing.is_deleted != int(bool(song.is_deleted))
+            or existing.version != song.version
+            or old_blocks != new_blocks
+        )
+        if not changed:
+            song.id = existing.id
+            return existing, False
+
+        def update(cursor):
+            cursor.execute("""
+                UPDATE songs
+                SET title = ?, category_id = ?, updated_by = ?, version = ?,
+                    is_deleted = ?, updated_at = datetime('now')
+                WHERE id = ?
+            """, (
+                song.title, song.category_id, modifier_user_id, song.version,
+                int(bool(song.is_deleted)), existing.id
+            ))
+            song.id = existing.id
+            song.created_by = existing.created_by
+            song.updated_by = modifier_user_id
+            self._replace_synced_blocks(cursor, song, modifier_user_id)
+            self._save_to_history(cursor, song)
+            self._sync_recycle_bin(cursor, song, modifier_user_id)
+            return song
+
+        return self.db.execute_transaction([update])[0], True
+
+    @staticmethod
+    def _replace_synced_blocks(cursor, song, modifier_user_id):
+        cursor.execute("DELETE FROM song_blocks WHERE song_id = ?", (song.id,))
+        for block in song.blocks:
+            cursor.execute("""
+                INSERT INTO song_blocks (
+                    uuid, song_id, order_number, type, content, version, updated_by, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
+            """, (
+                block.uuid, song.id, block.order_number, block.type,
+                block.content, block.version, modifier_user_id
+            ))
+            block.id = cursor.lastrowid
+            block.song_id = song.id
+            block.updated_by = modifier_user_id
+
+    @staticmethod
+    def _sync_recycle_bin(cursor, song, modifier_user_id):
+        if song.is_deleted:
+            cursor.execute("""
+                INSERT INTO recycle_bin (object_type, object_uuid, deleted_by, deleted_at)
+                SELECT 'SONG', ?, ?, datetime('now')
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM recycle_bin WHERE object_type = 'SONG' AND object_uuid = ?
+                )
+            """, (song.uuid, modifier_user_id, song.uuid))
+        else:
+            cursor.execute(
+                "DELETE FROM recycle_bin WHERE object_type = 'SONG' AND object_uuid = ?",
+                (song.uuid,)
+            )
+
     def logical_delete(self, song_id, deleted_by_user_id):
         song = self.get_by_id(song_id)
-        if not song:
+        if not song or song.is_deleted:
             return
             
         def transaction(cursor):
-            # 1. Set is_deleted = 1
-            query_song = "UPDATE songs SET is_deleted = 1, updated_at = datetime('now') WHERE id = ?"
-            cursor.execute(query_song, (song_id,))
+            cursor.execute("""
+                UPDATE songs
+                SET is_deleted = 1, version = version + 1, updated_by = ?,
+                    updated_at = datetime('now')
+                WHERE id = ?
+            """, (deleted_by_user_id, song_id))
+            song.is_deleted = 1
+            song.version += 1
+            song.updated_by = deleted_by_user_id
+            self._save_to_history(cursor, song)
             
             # 2. Add to recycle bin
             query_recycle = """
@@ -187,14 +323,23 @@ class SongRepository:
             
         self.db.execute_transaction([transaction])
 
-    def restore_song(self, song_uuid):
+    def restore_song(self, song_uuid, restored_by_user_id=None):
         song = self.get_by_uuid(song_uuid)
-        if not song:
+        if not song or not song.is_deleted:
             return
             
         def transaction(cursor):
-            cursor.execute("UPDATE songs SET is_deleted = 0, updated_at = datetime('now') WHERE uuid = ?", (song_uuid,))
+            cursor.execute("""
+                UPDATE songs
+                SET is_deleted = 0, version = version + 1, updated_by = ?,
+                    updated_at = datetime('now')
+                WHERE uuid = ?
+            """, (restored_by_user_id, song_uuid))
             cursor.execute("DELETE FROM recycle_bin WHERE object_type = 'SONG' AND object_uuid = ?", (song_uuid,))
+            song.is_deleted = 0
+            song.version += 1
+            song.updated_by = restored_by_user_id
+            self._save_to_history(cursor, song)
             
         self.db.execute_transaction([transaction])
 
@@ -308,6 +453,7 @@ class SongRepository:
             "number": song.number,
             "title": song.title,
             "category_id": song.category_id,
+            "is_deleted": song.is_deleted,
             "blocks": [{
                 "uuid": b.uuid,
                 "order_number": b.order_number,

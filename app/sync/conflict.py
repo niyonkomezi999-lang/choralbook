@@ -5,19 +5,32 @@ class ConflictManager:
     def __init__(self):
         self.db = DatabaseConnection()
 
-    def add_conflict(self, object_uuid, obj_type, version_a_dict, version_b_dict):
+    def add_conflict(
+        self, object_uuid, obj_type, version_a_dict, version_b_dict,
+        author_a=None, author_b=None
+    ):
         """
         Saves a pending conflict to the database
         """
-        query = """
-        INSERT INTO conflicts (object_uuid, type, version_a, version_b, status)
-        VALUES (?, ?, ?, ?, 'PENDING')
-        """
-        self.db.execute_query(query, (
-            object_uuid, 
-            obj_type, 
-            json.dumps(version_a_dict), 
-            json.dumps(version_b_dict)
+        version_a = json.dumps(version_a_dict, sort_keys=True)
+        version_b = json.dumps(version_b_dict, sort_keys=True)
+        self.db.execute_query("""
+            INSERT INTO conflicts (
+                object_uuid, type, version_a, version_b, status,
+                author_a, author_b, created_at
+            )
+            SELECT ?, ?, ?, ?, 'PENDING', ?, ?, datetime('now')
+            WHERE NOT EXISTS (
+                SELECT 1 FROM conflicts
+                WHERE object_uuid = ? AND type = ? AND status = 'PENDING'
+                AND (
+                    (version_a = ? AND version_b = ?)
+                    OR (version_a = ? AND version_b = ?)
+                )
+            )
+        """, (
+            object_uuid, obj_type, version_a, version_b, author_a, author_b,
+            object_uuid, obj_type, version_a, version_b, version_b, version_a
         ))
 
     def get_pending_conflicts(self):
@@ -31,7 +44,10 @@ class ConflictManager:
                 "type": row["type"],
                 "version_a": json.loads(row["version_a"]),
                 "version_b": json.loads(row["version_b"]),
-                "status": row["status"]
+                "status": row["status"],
+                "author_a": row["author_a"],
+                "author_b": row["author_b"],
+                "created_at": row["created_at"]
             })
         return result
 
@@ -55,7 +71,10 @@ class ConflictManager:
             ))
 
             # 2. Mark conflict as solved
-            cursor.execute("UPDATE conflicts SET status = 'SOLVED' WHERE id = ?", (conflict_id,))
+            cursor.execute(
+                "UPDATE conflicts SET status = 'SOLVED', resolved_at = datetime('now') WHERE id = ?",
+                (conflict_id,)
+            )
             
             # 3. Retrieve the associated song and increment its version
             # First find song_id
@@ -83,7 +102,10 @@ class ConflictManager:
             cursor.execute(
                 "UPDATE songs SET title = ?, category_id = ?, version = version + 1, updated_at = datetime('now') WHERE uuid = ?",
                 (chosen_meta.get("title"), chosen_meta.get("category_id"), song_uuid))
-            cursor.execute("UPDATE conflicts SET status = 'SOLVED' WHERE id = ?", (conflict_id,))
+            cursor.execute(
+                "UPDATE conflicts SET status = 'SOLVED', resolved_at = datetime('now') WHERE id = ?",
+                (conflict_id,)
+            )
             cursor.execute("SELECT id FROM songs WHERE uuid = ?", (song_uuid,))
             sr = cursor.fetchone()
             if sr:
@@ -114,11 +136,64 @@ class ConflictManager:
                 cursor.execute(
                     "INSERT OR IGNORE INTO recycle_bin (object_type, object_uuid, deleted_by, deleted_at) VALUES ('SONG', ?, ?, datetime('now'))",
                     (song_uuid, actor_user_id))
-            cursor.execute("UPDATE conflicts SET status = 'SOLVED' WHERE id = ?", (conflict_id,))
+            cursor.execute(
+                "UPDATE conflicts SET status = 'SOLVED', resolved_at = datetime('now') WHERE id = ?",
+                (conflict_id,)
+            )
             cursor.execute("SELECT id FROM songs WHERE uuid = ?", (song_uuid,))
             sr = cursor.fetchone()
             if sr:
                 self._append_song_history(cursor, sr["id"], actor_user_id)
+
+        self.db.execute_transaction([transaction])
+
+    def resolve_program_conflict(self, conflict_id, chosen_program, actor_user_id):
+        def transaction(cursor):
+            cursor.execute("SELECT * FROM conflicts WHERE id = ?", (conflict_id,))
+            conflict = cursor.fetchone()
+            if not conflict or conflict["status"] == "SOLVED":
+                return
+            cursor.execute(
+                "SELECT id, choir_id FROM programs WHERE uuid = ?",
+                (conflict["object_uuid"],)
+            )
+            program = cursor.fetchone()
+            if not program:
+                raise ValueError("Le programme associé au conflit n'existe plus.")
+
+            mapped_songs = []
+            for item in chosen_program.get("songs", []):
+                cursor.execute(
+                    "SELECT id FROM songs WHERE uuid = ? AND choir_id = ?",
+                    (item["song_uuid"], program["choir_id"])
+                )
+                song = cursor.fetchone()
+                if not song:
+                    raise ValueError("Un chant du programme conflictuel est introuvable.")
+                mapped_songs.append((
+                    program["id"], song["id"], item["position"], item["function"]
+                ))
+
+            cursor.execute("""
+                UPDATE programs
+                SET title = ?, description = ?, event_date = ?, expiration_date = ?,
+                    status = ?, updated_by = ?, version = version + 1,
+                    updated_at = datetime('now')
+                WHERE id = ?
+            """, (
+                chosen_program["title"], chosen_program.get("description"),
+                chosen_program["event_date"], chosen_program.get("expiration_date"),
+                chosen_program["status"], actor_user_id, program["id"]
+            ))
+            cursor.execute("DELETE FROM program_songs WHERE program_id = ?", (program["id"],))
+            cursor.executemany("""
+                INSERT INTO program_songs (program_id, song_id, position, function)
+                VALUES (?, ?, ?, ?)
+            """, mapped_songs)
+            cursor.execute("""
+                UPDATE conflicts SET status = 'SOLVED', resolved_at = datetime('now')
+                WHERE id = ?
+            """, (conflict_id,))
 
         self.db.execute_transaction([transaction])
 
@@ -138,6 +213,7 @@ class ConflictManager:
             "number": song_row["number"],
             "title": song_row["title"],
             "category_id": song_row["category_id"],
+            "is_deleted": song_row["is_deleted"],
             "blocks": [{
                 "uuid": br["uuid"],
                 "order_number": br["order_number"],

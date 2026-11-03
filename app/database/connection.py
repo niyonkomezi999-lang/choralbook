@@ -57,12 +57,51 @@ class DatabaseConnection:
                 cursor.execute("UPDATE song_blocks SET type = 'couplet' WHERE type IN ('VERSE', 'INTRO', 'BRIDGE', 'OUTRO');")
                 cursor.execute("UPDATE song_blocks SET type = 'refrain' WHERE type IN ('CHORUS', 'REFRAIN');")
 
+            self._migrate_sync_metadata(cursor)
+
             for index_query in CREATE_INDEXES_SQL:
                 cursor.execute(index_query)
             self._connection.commit()
         except Exception as e:
             self._connection.rollback()
             raise RuntimeError(f"Database initialisation failed: {e}")
+
+    @staticmethod
+    def _migrate_sync_metadata(cursor):
+        migrations = {
+            "sync_history": {
+                "category_count": "INTEGER DEFAULT 0",
+                "program_count": "INTEGER DEFAULT 0",
+                "duration_seconds": "REAL DEFAULT 0",
+                "status": "TEXT NOT NULL DEFAULT 'COMPLETED'",
+                "error_message": "TEXT"
+            },
+            "programs": {
+                "version": "INTEGER NOT NULL DEFAULT 1",
+                "updated_at": "DATETIME",
+                "updated_by": "INTEGER REFERENCES users(id) ON DELETE SET NULL"
+            },
+            "conflicts": {
+                "author_a": "TEXT",
+                "author_b": "TEXT",
+                "created_at": "DATETIME",
+                "resolved_at": "DATETIME"
+            }
+        }
+        for table, columns in migrations.items():
+            cursor.execute(f"PRAGMA table_info({table})")
+            existing_columns = {row["name"] for row in cursor.fetchall()}
+            for name, definition in columns.items():
+                if name not in existing_columns:
+                    cursor.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
+            if table == "conflicts":
+                cursor.execute(
+                    "UPDATE conflicts SET created_at = CURRENT_TIMESTAMP WHERE created_at IS NULL"
+                )
+            elif table == "programs":
+                cursor.execute(
+                    "UPDATE programs SET updated_at = created_at WHERE updated_at IS NULL"
+                )
 
     def execute_query(self, query, params=()):
         conn = self.get_connection()

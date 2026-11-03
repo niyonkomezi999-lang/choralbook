@@ -7,9 +7,18 @@ ChoralBook est une application Android conçue pour aider les chorales à rempla
 - **Rôles & Permissions** : Gestion locale d'accès (ADMIN, CHEF_MASTER, MEMBER).
 - **Gestion des Chants** : Numérotation automatique unique, catégorisation, et différenciation visuelle automatique des refrains (en vert et en italique).
 - **Programmes de Célébration** : Organisation ordonnée des chants par fonction liturgique (Entrée, Kyrie, Gloria, etc.) avec archivage automatique après la date de l'événement.
-- **Synchronisation P2P Hors-Ligne** : Échange différentiel rapide de base de données à base de données via sockets TCP en réseau local (Wi-Fi/Bluetooth).
+- **Synchronisation P2P Hors-Ligne** : Wi-Fi Direct prioritaire, avec TCP dans le groupe P2P ; Bluetooth RFCOMM est le transport de secours. Une session QR temporaire et l'approbation du membre hôte protègent l'échange.
 - **Fusion intelligente de paroles** : Comparaison et fusion de paroles bloc par bloc avec gestionnaire et résolveur de conflits.
 - **Sauvegarde & Restauration** : Sauvegardes de sécurité locales de la base SQLite.
+
+### État et prérequis de la synchronisation mobile
+
+- Sur Android, l'hôte crée un groupe Wi-Fi Direct et affiche un QR de session temporaire. Le membre qui rejoint scanne/colle ce QR, choisit le téléphone hôte détecté, puis l'hôte doit confirmer la demande.
+- Si Wi-Fi Direct échoue et que Bluetooth est autorisé/activé, l'hôte écoute aussi en RFCOMM ; le membre peut basculer vers Bluetooth et choisir l'hôte dans la liste des appareils déjà appairés dans les réglages Android.
+- Sur ordinateur et pour compatibilité avec les anciennes sessions, TCP reste disponible sur un réseau Wi-Fi partagé. Aucun transport ne requiert Internet.
+- Les données sont comparées par UUID et version. Les paroles ne sont pas incluses dans le manifeste : seules leurs empreintes sont échangées avant le transfert différentiel.
+- Les suppressions/restaurations de chants et les modifications de programmes ont leur propre version. Les conflits sont conservés dans le journal et peuvent être résolus depuis l'écran de synchronisation.
+- Les transports Android doivent encore être validés sur deux téléphones physiques. La génération QR est incluse ; le décodage caméra dépend de la disponibilité du décodeur natif, avec une saisie/copie de secours.
 
 ## Structure du Projet
 ```text

@@ -9,6 +9,9 @@ from app.services.user_service import UserService
 from app.services.choir_service import ChoirService
 from app.services.song_service import SongService
 from app.services.program_service import ProgramService
+from app.repositories.program_repository import ProgramRepository
+from app.models.program import Program
+from app.sync.conflict import ConflictManager
 from app.core.exceptions import PermissionDeniedError
 from app.core.constants import ROLE_MEMBER, STATUS_PRIVATE, STATUS_SHARED, STATUS_ARCHIVED
 
@@ -24,6 +27,7 @@ class TestProgramService(unittest.TestCase):
         self.choir_service = ChoirService()
         self.song_service = SongService()
         self.program_service = ProgramService()
+        self.program_repo = ProgramRepository()
 
         self.user = self.user_service.get_or_create_local_user(name="Program User")
         self.choir = self.choir_service.create_choir(name="Program Choir", owner_id=self.user.id)
@@ -110,6 +114,41 @@ class TestProgramService(unittest.TestCase):
         self.program_service.get_upcoming_programs(self.choir.id)
         archived = self.program_service.get_program(expired.id)
         self.assertEqual(archived.status, STATUS_ARCHIVED)
+
+    def test_program_version_conflict_is_recorded_and_resolvable(self):
+        created = self.program_service.create_program(
+            self.choir.id, "Messe", "2026-12-25", self._song_data(), None, self.user.id
+        )
+        local = self.program_repo.get_by_id(created.id)
+        remote = Program(
+            uuid=local.uuid,
+            choir_id=local.choir_id,
+            title="Messe distante",
+            event_date=local.event_date,
+            expiration_date=local.expiration_date,
+            status=local.status,
+            description=local.description,
+            version=local.version,
+            songs=list(local.songs)
+        )
+        conflicts = ConflictManager()
+        _, changed, has_conflict = self.program_repo.apply_synced_program(
+            remote, self.user.id, conflicts, "local-user", "remote-user"
+        )
+        self.assertTrue(changed)
+        self.assertTrue(has_conflict)
+        pending = conflicts.get_pending_conflicts()
+        self.assertEqual(len(pending), 1)
+        self.assertEqual(pending[0]["type"], "PROGRAM")
+        self.assertEqual(self.program_repo.get_by_id(created.id).version, 2)
+
+        conflicts.resolve_program_conflict(
+            pending[0]["id"], pending[0]["version_b"], self.user.id
+        )
+        resolved = self.program_repo.get_by_id(created.id)
+        self.assertEqual(resolved.title, "Messe distante")
+        self.assertEqual(resolved.version, 3)
+        self.assertEqual(conflicts.get_pending_conflicts(), [])
 
 
 if __name__ == "__main__":

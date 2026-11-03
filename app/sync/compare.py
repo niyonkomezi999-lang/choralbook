@@ -1,3 +1,6 @@
+import hashlib
+
+
 class CatalogComparer:
     @staticmethod
     def build_catalog_manifest(choir_id, song_repo, program_repo):
@@ -10,27 +13,38 @@ class CatalogComparer:
         recycle_bin = song_repo.get_recycle_bin(choir_id)
         
         songs_manifest = []
-        for s in songs_list:
-            songs_manifest.append({
-                "uuid": s.uuid,
-                "version": s.version,
-                "title": s.title,
-                "category_id": s.category_id,
-                "is_deleted": 0,
-                "updated_at": s.updated_at
-            })
-        for rb_item in recycle_bin:
-            s = rb_item["song"]
-            songs_manifest.append({
-                "uuid": s.uuid,
-                "version": s.version,
-                "title": s.title,
-                "category_id": s.category_id,
-                "is_deleted": 1,
-                "updated_at": s.updated_at
-            })
-
         categories_list = song_repo.get_categories_by_choir(choir_id)
+        category_uuids = {category["id"]: category["uuid"] for category in categories_list}
+
+        def song_entry(song, is_deleted):
+            block_fingerprints = []
+            for block in song.blocks:
+                content = f"{block.type}\0{block.content}".encode("utf-8")
+                block_fingerprints.append({
+                    "uuid": block.uuid,
+                    "version": block.version,
+                    "order_number": block.order_number,
+                    "fingerprint": hashlib.sha256(content).hexdigest()
+                })
+            return {
+                "uuid": song.uuid,
+                "version": song.version,
+                "title": song.title,
+                "category_uuid": category_uuids.get(song.category_id),
+                "category_name": next(
+                    (category["name"] for category in categories_list
+                     if category["id"] == song.category_id),
+                    None
+                ),
+                "is_deleted": int(bool(is_deleted)),
+                "blocks": block_fingerprints
+            }
+
+        for s in songs_list:
+            songs_manifest.append(song_entry(s, False))
+        for rb_item in recycle_bin:
+            songs_manifest.append(song_entry(rb_item["song"], True))
+
         categories_manifest = [{
             "uuid": c["uuid"],
             "name": c["name"]
@@ -40,9 +54,17 @@ class CatalogComparer:
         programs_manifest = [{
             "uuid": p.uuid,
             "title": p.title,
+            "description": p.description,
             "event_date": p.event_date,
+            "expiration_date": p.expiration_date,
             "status": p.status,
-            "created_at": p.created_at
+            "version": p.version,
+            "created_at": p.created_at,
+            "songs": [{
+                "song_uuid": song.uuid,
+                "position": position,
+                "function": function
+            } for song, position, function in p.songs]
         } for p in programs_list]
 
         return {
@@ -95,10 +117,14 @@ class CatalogComparer:
                     # category or block content) is a real conflict that must be
                     # exchanged and block-merged on both sides so it is detected
                     # and recorded (RM093 / RM100 / Doc 11 §10.4).
-                    if (local_s.get("is_deleted") != remote_s.get("is_deleted")
-                            or local_s.get("title") != remote_s.get("title")
-                            or local_s.get("category_id") != remote_s.get("category_id")
-                            or local_s.get("updated_at") != remote_s.get("updated_at")):
+                    comparable_fields = (
+                        "is_deleted", "title", "category_name", "category_id", "blocks"
+                    )
+                    if any(
+                        field in local_s and field in remote_s
+                        and local_s[field] != remote_s[field]
+                        for field in comparable_fields
+                    ):
                         result["merge_songs"].append(uuid)
             elif local_s:
                 # Exists locally only
@@ -113,8 +139,21 @@ class CatalogComparer:
 
         for uuid in set(local_cats.keys()).union(remote_cats.keys()):
             if uuid not in local_cats:
-                result["pull_categories"].append(uuid)
+                remote_category = remote_cats[uuid]
+                if not any(
+                    category["name"] == remote_category["name"]
+                    for category in local_cats.values()
+                ):
+                    result["pull_categories"].append(uuid)
             elif uuid not in remote_cats:
+                local_category = local_cats[uuid]
+                if not any(
+                    category["name"] == local_category["name"]
+                    for category in remote_cats.values()
+                ):
+                    result["push_categories"].append(uuid)
+            elif local_cats[uuid]["name"] != remote_cats[uuid]["name"]:
+                result["pull_categories"].append(uuid)
                 result["push_categories"].append(uuid)
 
         # --- COMPARE PROGRAMS ---
@@ -126,17 +165,21 @@ class CatalogComparer:
             remote_p = remote_progs.get(uuid)
 
             if local_p and remote_p:
-                # Same program exists on both sides. If title or status diverge,
-                # keep the more recently created copy (never silently clobber the
-                # newer edit). created_at is "YYYY-MM-DD HH:MM:SS" so lexical
-                # comparison is correct.
-                if local_p["status"] != remote_p["status"] or local_p["title"] != remote_p["title"]:
-                    local_created = local_p.get("created_at") or ""
-                    remote_created = remote_p.get("created_at") or ""
-                    if remote_created > local_created:
-                        result["pull_programs"].append(uuid)
-                    else:
-                        result["push_programs"].append(uuid)
+                local_version = local_p.get("version", 1)
+                remote_version = remote_p.get("version", 1)
+                if local_version < remote_version:
+                    result["pull_programs"].append(uuid)
+                elif local_version > remote_version:
+                    result["push_programs"].append(uuid)
+                elif any(
+                    local_p.get(field) != remote_p.get(field)
+                    for field in (
+                        "title", "description", "event_date", "expiration_date",
+                        "status", "songs"
+                    )
+                ):
+                    result["pull_programs"].append(uuid)
+                    result["push_programs"].append(uuid)
             elif local_p:
                 result["push_programs"].append(uuid)
             elif remote_p:

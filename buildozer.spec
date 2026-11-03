@@ -20,9 +20,9 @@ version = 1.0.0
 
 # (list) Application requirements
 # comma separated e.g. requirements = sqlite3,kivy
-# NOTE: pyzbar is omitted here because its native `zbar` library is not bundled
-# by Buildozer by default; the QR scanner screen falls back to paste on device.
-requirements = python3,kivy,kivymd,sqlite3,pillow,numpy,plyer
+# QR generation is pure Python; QR scanning still offers paste fallback because
+# the native zbar decoder is not bundled by the current Android toolchain.
+requirements = python3,kivy,kivymd,sqlite3,pillow,numpy,plyer,qrcode
 
 # (str) Supported orientations (one of landscape, sensorLandscape, portrait or all)
 orientation = portrait
@@ -31,8 +31,8 @@ orientation = portrait
 fullscreen = 0
 
 # (list) Permissions
-# CAMERA for QR scanning; BLUETOOTH* for the secondary sync transport.
-android.permissions = INTERNET, ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION, CHANGE_WIFI_MULTICAST_STATE, CAMERA, BLUETOOTH, BLUETOOTH_ADMIN, BLUETOOTH_CONNECT, BLUETOOTH_SCAN
+# Wi-Fi Direct is primary; classic Bluetooth RFCOMM is the fallback.
+android.permissions = INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE, CHANGE_WIFI_STATE, ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION, NEARBY_WIFI_DEVICES, CHANGE_WIFI_MULTICAST_STATE, CAMERA, BLUETOOTH, BLUETOOTH_ADMIN, BLUETOOTH_CONNECT, BLUETOOTH_SCAN, BLUETOOTH_ADVERTISE
 
 # (int) Target Android API, should be as high as possible.
 android.api = 33
