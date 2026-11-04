@@ -22,7 +22,10 @@ class SongRepository:
 
     def get_category_by_uuid(self, category_uuid):
         query = "SELECT * FROM categories WHERE uuid = ?"
-        return self.db.fetch_one(query, (category_uuid,))
+        row = self.db.fetch_one(query, (category_uuid,))
+        if row:
+            return dict(row)
+        raise CategoryNotFoundError(f"Catégorie avec UUID {category_uuid} introuvable.")
 
     def apply_synced_category(self, category_uuid, choir_id, name, created_by=None):
         existing = self.get_category_by_uuid(category_uuid)
@@ -54,7 +57,10 @@ class SongRepository:
 
     def get_category_by_name(self, choir_id, name):
         query = "SELECT * FROM categories WHERE choir_id = ? AND name = ?"
-        return self.db.fetch_one(query, (choir_id, name))
+        row = self.db.fetch_one(query, (choir_id, name))
+        if row:
+            return dict(row)
+        raise CategoryNotFoundError(f"Catégorie '{name}' introuvable pour cette chorale.")
 
     def get_categories_by_choir(self, choir_id):
         query = "SELECT * FROM categories WHERE choir_id = ? ORDER BY name"

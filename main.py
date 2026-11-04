@@ -66,6 +66,12 @@ class ChoralBookApp(MDApp):
         self.choir_service = ChoirService()
         self.song_service = SongService()
 
+    def on_stop(self):
+        """Called when the application exits - ensures DB connection is closed."""
+        from app.database.connection import DatabaseConnection
+        DatabaseConnection().close()
+        return super().on_stop()
+
     @property
     def current_choir(self):
         return self.choir_manager.current_choir
@@ -198,4 +204,5 @@ class ChoralBookApp(MDApp):
 
 
 if __name__ == "__main__":
-    ChoralBookApp().run()
+    app = ChoralBookApp()
+    app.run()

@@ -1,11 +1,14 @@
 import sqlite3
 import os
+import threading
 from app.core.app_config import AppConfig
 from app.database.schema import CREATE_TABLES_SQL, CREATE_INDEXES_SQL
+
 
 class DatabaseConnection:
     _instance = None
     _connection = None
+    _lock = threading.Lock()
 
     def __new__(cls):
         if cls._instance is None:
@@ -17,15 +20,24 @@ class DatabaseConnection:
             db_path = AppConfig.get_db_path()
             # Ensure containing directory exists
             os.makedirs(os.path.dirname(db_path), exist_ok=True)
-            
-            self._connection = sqlite3.connect(db_path)
+
+            # Fixed: check_same_thread=False + busy_timeout + WAL mode for multi-thread safety
+            self._connection = sqlite3.connect(
+                db_path,
+                check_same_thread=False,
+                timeout=30  # busy_timeout in seconds
+            )
             self._connection.row_factory = sqlite3.Row
-            # Enable Foreign Keys
+
+            # Enable Foreign Keys immediately after connection (before any operations)
             self._connection.execute("PRAGMA foreign_keys = ON;")
-            
+
+            # Set WAL mode for better concurrent access
+            self._connection.execute("PRAGMA journal_mode=WAL;")
+
             # Initialise schema
             self._init_db()
-            
+
         return self._connection
 
     def _init_db(self):
@@ -134,10 +146,11 @@ class DatabaseConnection:
         return cursor.fetchone()
 
     def close(self):
+        """Properly close the database connection."""
         if self._connection is not None:
             self._connection.close()
             self._connection = None
-            
+
     def execute_transaction(self, callbacks):
         """
         Executes a sequence of callback functions inside a single transaction.

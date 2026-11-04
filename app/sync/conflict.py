@@ -14,6 +14,10 @@ class ConflictManager:
         """
         version_a = json.dumps(version_a_dict, sort_keys=True)
         version_b = json.dumps(version_b_dict, sort_keys=True)
+        from app.core.exceptions import SyncConflictError
+        # Raise SyncConflictError if both versions are identical (no real conflict)
+        if version_a == version_b:
+            raise SyncConflictError(f"Aucun conflit détecté : les versions sont identiques pour {object_uuid}.")
         self.db.execute_query("""
             INSERT INTO conflicts (
                 object_uuid, type, version_a, version_b, status,

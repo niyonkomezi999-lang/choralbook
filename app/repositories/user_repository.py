@@ -5,6 +5,12 @@ class UserRepository:
     def __init__(self):
         self.db = DatabaseConnection()
 
+    @staticmethod
+    def _map_user_from_row(row):
+        """Helper to map a SQLite Row to a User object."""
+        return User(id=row['id'], uuid=row['uuid'], name=row['name'],
+                    photo=row['photo'], created_at=row['created_at'], updated_at=row['updated_at'])
+
     def create(self, user):
         query = """
         INSERT INTO users (uuid, name, photo, created_at, updated_at)
@@ -18,16 +24,14 @@ class UserRepository:
         query = "SELECT * FROM users WHERE id = ?"
         row = self.db.fetch_one(query, (user_id,))
         if row:
-            return User(id=row['id'], uuid=row['uuid'], name=row['name'], 
-                        photo=row['photo'], created_at=row['created_at'], updated_at=row['updated_at'])
+            return self._map_user_from_row(row)
         return None
 
     def get_by_uuid(self, uuid):
         query = "SELECT * FROM users WHERE uuid = ?"
         row = self.db.fetch_one(query, (uuid,))
         if row:
-            return User(id=row['id'], uuid=row['uuid'], name=row['name'], 
-                        photo=row['photo'], created_at=row['created_at'], updated_at=row['updated_at'])
+            return self._map_user_from_row(row)
         return None
 
     def update(self, user):
@@ -46,5 +50,4 @@ class UserRepository:
     def get_all(self):
         query = "SELECT * FROM users ORDER BY name"
         rows = self.db.fetch_all(query)
-        return [User(id=row['id'], uuid=row['uuid'], name=row['name'], 
-                     photo=row['photo'], created_at=row['created_at'], updated_at=row['updated_at']) for row in rows]
+        return [self._map_user_from_row(row) for row in rows]

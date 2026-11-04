@@ -337,7 +337,7 @@ class ChoirScreen(MDScreen):
     def select_choir(self, choir):
         app = App.get_running_app()
         app.current_choir = choir
-        AppConfig.set_active_choir_uuid(choir.uuid)
+        # AppConfig.set_active_choir_uuid() est appelé à l'intérieur de CurrentChoirManager.set_choir()
         self.refresh_list()
         self.refresh_invite()
         self.refresh_active_banner()
@@ -355,7 +355,7 @@ class ChoirScreen(MDScreen):
         try:
             new_choir = self.choir_service.create_choir(name, owner_id=app.current_user.id)
             app.current_choir = new_choir
-            AppConfig.set_active_choir_uuid(new_choir.uuid)
+            # AppConfig.set_active_choir_uuid() est appelé à l'intérieur de CurrentChoirManager.set_choir()
             name_field.text = ""
             self.refresh_list()
             self.refresh_invite()

@@ -6,6 +6,13 @@ class ChoirRepository:
     def __init__(self):
         self.db = DatabaseConnection()
 
+    @staticmethod
+    def _map_choir_from_row(row):
+        """Helper to map a SQLite Row to a Choir object."""
+        return Choir(id=row['id'], uuid=row['uuid'], name=row['name'],
+                     description=row['description'], logo=row['logo'], owner_id=row['owner_id'],
+                     created_at=row['created_at'], updated_at=row['updated_at'])
+
     def create(self, choir):
         def transaction(cursor):
             query = """
@@ -30,18 +37,14 @@ class ChoirRepository:
         query = "SELECT * FROM choirs WHERE id = ?"
         row = self.db.fetch_one(query, (choir_id,))
         if row:
-            return Choir(id=row['id'], uuid=row['uuid'], name=row['name'], 
-                         description=row['description'], logo=row['logo'], owner_id=row['owner_id'],
-                         created_at=row['created_at'], updated_at=row['updated_at'])
+            return self._map_choir_from_row(row)
         return None
 
     def get_by_uuid(self, uuid):
         query = "SELECT * FROM choirs WHERE uuid = ?"
         row = self.db.fetch_one(query, (uuid,))
         if row:
-            return Choir(id=row['id'], uuid=row['uuid'], name=row['name'], 
-                         description=row['description'], logo=row['logo'], owner_id=row['owner_id'],
-                         created_at=row['created_at'], updated_at=row['updated_at'])
+            return self._map_choir_from_row(row)
         return None
 
     def update(self, choir):
@@ -106,10 +109,8 @@ class ChoirRepository:
         ORDER BY c.name
         """
         rows = self.db.fetch_all(query, (user_id,))
-        return [Choir(id=row['id'], uuid=row['uuid'], name=row['name'], 
-                      description=row['description'], logo=row['logo'], owner_id=row['owner_id'],
-                      created_at=row['created_at'], updated_at=row['updated_at']) for row in rows]
-                      
+        return [self._map_choir_from_row(row) for row in rows]
+                    
     def get_admins_count(self, choir_id):
         query = "SELECT COUNT(*) as count FROM choir_members WHERE choir_id = ? AND role = 'ADMIN'"
         row = self.db.fetch_one(query, (choir_id,))

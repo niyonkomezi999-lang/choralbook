@@ -293,7 +293,7 @@ class HomeScreen(MDScreen):
             app = App.get_running_app()
             new_choir = self.choir_service.create_choir(name=name, owner_id=app.current_user.id)
             app.current_choir = new_choir
-            AppConfig.set_active_choir_uuid(new_choir.uuid)
+            # AppConfig.set_active_choir_uuid() is called inside CurrentChoirManager.set_choir()
             self._set_choir_ui_state(True)
             self.update_choir_selector()
             self.refresh_categories()
@@ -350,7 +350,7 @@ class HomeScreen(MDScreen):
     def switch_choir(self, choir):
         app = App.get_running_app()
         app.current_choir = choir
-        AppConfig.set_active_choir_uuid(choir.uuid)
+        # AppConfig.set_active_choir_uuid() est appelé à l'intérieur de CurrentChoirManager.set_choir()
         self._set_choir_ui_state(True)
         self.update_choir_selector()
         self.refresh_categories()
@@ -379,7 +379,7 @@ class HomeScreen(MDScreen):
         app = App.get_running_app()
         new_choir = self.choir_service.create_choir(name="Ma Chorale", owner_id=app.current_user.id)
         app.current_choir = new_choir
-        AppConfig.set_active_choir_uuid(new_choir.uuid)
+        # AppConfig.set_active_choir_uuid() est appelé à l'intérieur de CurrentChoirManager.set_choir()
         self._set_choir_ui_state(True)
         self.update_choir_selector()
         self.refresh_categories()

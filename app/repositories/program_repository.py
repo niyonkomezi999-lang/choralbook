@@ -18,13 +18,14 @@ class ProgramRepository:
             )
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, datetime('now'))
             """
-            cursor.execute(query_prog, (program.uuid, program.choir_id, program.title, program.description, 
+            cursor.execute(query_prog, (program.uuid, program.choir_id, program.title, program.description,
                                         program.event_date, program.expiration_date, program.status, program.created_by,
                                         program.updated_by or program.created_by, program.version))
             program.id = cursor.lastrowid
+            # After create, reset updated_at to None so created_at is the reference point
             program.updated_at = None
 
-            # Save program songs
+            # Save program songs mapping
             query_song = """
             INSERT INTO program_songs (program_id, song_id, position, function)
             VALUES (?, ?, ?, ?)
@@ -81,16 +82,15 @@ class ProgramRepository:
                 updated_by = ?, version = version + 1, updated_at = datetime('now')
             WHERE id = ?
             """
-            cursor.execute(query_prog, (program.title, program.description, program.event_date, 
+            cursor.execute(query_prog, (program.title, program.description, program.event_date,
                                         program.expiration_date, program.status,
                                         modifier_user_id or program.updated_by or program.created_by, program.id))
             program.version += 1
             program.updated_by = modifier_user_id or program.updated_by or program.created_by
 
-            # Delete old program songs mapping
+            # Delete old program songs mapping and insert new ones
             cursor.execute("DELETE FROM program_songs WHERE program_id = ?", (program.id,))
 
-            # Save new program songs mapping
             query_song = """
             INSERT INTO program_songs (program_id, song_id, position, function)
             VALUES (?, ?, ?, ?)
@@ -184,6 +184,7 @@ class ProgramRepository:
                     program.version, program.id
                 ))
             program.updated_by = modifier_user_id
+            # Rewrite program_songs mapping: DELETE old + INSERT new
             cursor.execute("DELETE FROM program_songs WHERE program_id = ?", (program.id,))
             cursor.executemany("""
                 INSERT INTO program_songs (program_id, song_id, position, function)
@@ -192,6 +193,7 @@ class ProgramRepository:
                 (program.id, song.id, position, function)
                 for song, position, function in program.songs
             ])
+
         self.db.execute_transaction([transaction])
 
     @staticmethod
@@ -232,7 +234,7 @@ class ProgramRepository:
         ORDER BY ps.position ASC
         """
         song_rows = self.db.fetch_all(songs_query, (row['id'],))
-        
+
         songs = []
         for sr in song_rows:
             # Reconstruct Song Block Objects
@@ -241,12 +243,12 @@ class ProgramRepository:
             blocks = [SongBlock(id=br['id'], uuid=br['uuid'], song_id=br['song_id'], order_number=br['order_number'],
                                 type=br['type'], content=br['content'], version=br['version'],
                                 updated_by=br['updated_by'], updated_at=br['updated_at']) for br in block_rows]
-            
+
             song = Song(id=sr['id'], uuid=sr['uuid'], choir_id=sr['choir_id'], number=sr['number'],
                         title=sr['title'], category_id=sr['category_id'], created_by=sr['created_by'],
                         updated_by=sr['updated_by'], version=sr['version'], is_deleted=sr['is_deleted'],
                         created_at=sr['created_at'], updated_at=sr['updated_at'], blocks=blocks)
-            
+
             songs.append((song, sr['position'], sr['function']))
 
         return Program(id=row['id'], uuid=row['uuid'], choir_id=row['choir_id'], title=row['title'],

@@ -12,11 +12,15 @@ from kivy.utils import platform
 from kivymd.uix.screen import MDScreen
 from kivymd.uix.button import MDButton, MDButtonText, MDIconButton
 from kivymd.uix.label import MDLabel, MDIcon
-from kivymd.uix.dialog import MDDialog, MDDialogButtonContainer, MDDialogHeadlineText, MDDialogSupportingText
+from kivymd.uix.dialog import (
+    MDDialog, MDDialogButtonContainer, MDDialogContentContainer,
+    MDDialogHeadlineText, MDDialogSupportingText
+)
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
+from kivy.uix.scrollview import ScrollView
 from kivy.graphics import Color, RoundedRectangle, Line
-from kivy.properties import StringProperty
+from kivy.properties import BooleanProperty, StringProperty
 from kivy.core.clipboard import Clipboard
 from kivy.app import App
 from kivy.metrics import dp
@@ -93,9 +97,7 @@ _BTN_TEXT        = (1, 1, 1, 1)
 class SyncActionButton(Button):
     """
     Bouton d'action principal (Démarrer / Arrêter le Serveur).
-    Utilise la même technique que SyncTabButton et SongCard :
-    kivy.uix.button.Button + canvas.before pour le fond arrondi.
-    Évite les problèmes de collide_point de MDButton dans ScrollView.
+    Conserve le traitement tactile natif de Kivy pour distinguer appui et défilement.
     """
 
     def __init__(self, **kwargs):
@@ -108,31 +110,80 @@ class SyncActionButton(Button):
         self.bold = True
         self.size_hint = (1, None)
         self.height = dp(46)
+        self._mode_color = _BTN_ACTIVE_BG
 
         with self.canvas.before:
             self._bg_color = Color(*_BTN_ACTIVE_BG)
             self._rect = RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(12)])
-        self.bind(pos=self._update_rect, size=self._update_rect)
+        self.bind(pos=self._update_rect, size=self._update_rect, state=self._update_button_state)
 
     def _update_rect(self, *args):
         self._rect.pos = self.pos
         self._rect.size = self.size
 
+    def _update_button_state(self, *args):
+        intensity = 0.9 if self.state == "down" else 1
+        color = tuple(channel * intensity for channel in self._mode_color[:3])
+        self._bg_color.rgba = color + (self._mode_color[3],)
+
     def set_mode(self, running: bool):
         """Bascule visuellement entre 'Démarrer' et 'Arrêter'."""
         if running:
-            self._bg_color.rgba = _BTN_STOP_BG
+            self._mode_color = _BTN_STOP_BG
             self.text = "Arrêter le Serveur"
         else:
-            self._bg_color.rgba = _BTN_ACTIVE_BG
+            self._mode_color = _BTN_ACTIVE_BG
             self.text = "Démarrer le Serveur"
+        self._update_button_state()
 
+    def set_starting(self):
+        self._mode_color = _BTN_ACTIVE_BG
+        self.text = "Préparation..."
+        self._update_button_state()
 
 Factory.register("SyncActionButton", cls=SyncActionButton)
 
 
+class SyncOutlineButton(Button):
+    """
+    Bouton au style 'outlined' violet avec bordure arrondie,
+    utilisant Button natif Kivy pour fonctionner parfaitement dans un ScrollView.
+    """
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.background_normal = ""
+        self.background_down = ""
+        self.background_color = (0, 0, 0, 0)
+        self.color = (124/255, 77/255, 255/255, 1)
+        self.font_size = "13sp"
+        self.bold = True
+        self.size_hint = (1, None)
+        self.height = dp(40)
+
+        with self.canvas.before:
+            self._border_color = Color(124/255, 77/255, 255/255, 1)
+            self._line = Line(
+                rounded_rectangle=(self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(12)),
+                width=1.0
+            )
+        self.bind(pos=self._update_rect, size=self._update_rect)
+
+    def _update_rect(self, *args):
+        self._line.rounded_rectangle = (
+            self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(12)
+        )
+
+
+Factory.register("SyncOutlineButton", cls=SyncOutlineButton)
+
+
 class SyncScreen(MDScreen):
     current_tab = StringProperty("host")
+    host_starting = BooleanProperty(False)
+    client_connecting = BooleanProperty(False)
+    client_selecting_peer = BooleanProperty(False)
+    session_ready = BooleanProperty(False)
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -148,10 +199,26 @@ class SyncScreen(MDScreen):
         # Écouter les changements de thème
         ThemeManager().bind(theme_style=self._on_theme)
 
+    def confirm_host_button_click(self):
+        start_btn = self.ids.get("start_server_btn")
+        status_lbl = self.ids.get("status_lbl")
+        progress_lbl = self.ids.get("progress_lbl")
+        if start_btn:
+            start_btn.text = "Clic détecté"
+        if status_lbl:
+            status_lbl.text = "Clic détecté : bouton cliquable."
+        if progress_lbl:
+            progress_lbl.text = "Test uniquement : aucun serveur démarré."
+
+    def _start_hosting_after_feedback(self, _dt):
+        self.host_starting = False
+        self.start_hosting()
+
     def on_pre_enter(self, *args):
         self._update_header_info()
         self._update_tab_buttons()
         self.refresh_conflicts()
+        Clock.schedule_once(self._scroll_content_to_top, 0)
 
         # Restaurer l'affichage du QR si déjà généré
         qr_img = self.ids.get("qr_img")
@@ -176,11 +243,35 @@ class SyncScreen(MDScreen):
     def _update_header_info(self):
         app = App.get_running_app()
         ip_lbl = self.ids.get("ip_lbl")
+        host_instruction_lbl = self.ids.get("host_instruction_lbl")
+        client_instruction_lbl = self.ids.get("client_instruction_lbl")
         if ip_lbl:
             if platform == "android":
                 ip_lbl.text = "Wi-Fi Direct prioritaire · Bluetooth de secours"
             else:
                 ip_lbl.text = f"Mon IP locale: {QRManager.get_local_ip()}"
+        if host_instruction_lbl:
+            if platform == "android":
+                host_instruction_lbl.text = (
+                    "Démarrez une session Wi-Fi Direct. Les membres proches "
+                    "scannent le QR Code puis sélectionnent votre téléphone."
+                )
+            else:
+                host_instruction_lbl.text = (
+                    "Démarrez une session sur le réseau Wi-Fi local. Les membres "
+                    "scannent le QR Code pour se connecter à cette adresse IP."
+                )
+        if client_instruction_lbl:
+            if platform == "android":
+                client_instruction_lbl.text = (
+                    "Scannez le QR Code de l'hôte. Wi-Fi Direct est prioritaire ; "
+                    "le Bluetooth de secours nécessite un appairage Android préalable."
+                )
+            else:
+                client_instruction_lbl.text = (
+                    "Scannez le QR Code de l'hôte ou collez son code de session. "
+                    "Les deux appareils doivent être sur le même réseau Wi-Fi local."
+                )
 
         choir_lbl = self.ids.get("choir_name_lbl")
         if choir_lbl:
@@ -192,10 +283,17 @@ class SyncScreen(MDScreen):
     def show_host_tab(self):
         self.current_tab = "host"
         self._update_tab_buttons()
+        Clock.schedule_once(self._scroll_content_to_top, 0)
 
     def show_client_tab(self):
         self.current_tab = "client"
         self._update_tab_buttons()
+        Clock.schedule_once(self._scroll_content_to_top, 0)
+
+    def _scroll_content_to_top(self, _dt):
+        content_scroll = self.ids.get("content_scroll")
+        if content_scroll:
+            content_scroll.scroll_y = 1
 
     def _update_tab_buttons(self):
         btn_host = self.ids.get("btn_host")
@@ -260,6 +358,7 @@ class SyncScreen(MDScreen):
         request_permissions(missing, on_result)
 
     def _set_host_starting(self, message):
+        self.host_starting = True
         status_lbl = self.ids.get("status_lbl")
         progress_lbl = self.ids.get("progress_lbl")
         start_btn = self.ids.get("start_server_btn")
@@ -267,8 +366,8 @@ class SyncScreen(MDScreen):
             status_lbl.text = "Statut: Préparation de la connexion..."
         if progress_lbl:
             progress_lbl.text = message
-        if start_btn and hasattr(start_btn, "set_mode"):
-            start_btn.set_mode(True)
+        if start_btn and hasattr(start_btn, "set_starting"):
+            start_btn.set_starting()
 
     def _start_worker(self, target):
         threading.Thread(target=target, daemon=True).start()
@@ -277,27 +376,39 @@ class SyncScreen(MDScreen):
         self, app, transport, transport_name, ip=None,
         device_name=None, fallbacks=None
     ):
-        payload = self._make_payload(
-            app, transport_name, ip, device_name, fallbacks
-        )
-        session = QRManager.parse_sync_payload(payload)
-        if not session or not session.get("session") or not session.get("expires_at"):
-            self._set_error("Impossible de créer une session de synchronisation valide.")
-            return
-        if transport_name == "tcp" and session.get("ip") == "127.0.0.1":
-            self._set_error("Aucune adresse Wi-Fi locale détectée sur ce téléphone.")
-            return
-
+        self.session_ready = False
+        self._qr_path = None
         payload_lbl = self.ids.get("payload_lbl")
         qr_img = self.ids.get("qr_img")
         qr_placeholder = self.ids.get("qr_placeholder")
+        if payload_lbl:
+            payload_lbl.text = "Le code de session s'affichera ici après démarrage du serveur."
+        if qr_img:
+            qr_img.opacity = 0
+        if qr_placeholder:
+            qr_placeholder.opacity = 1
+
+        try:
+            payload = self._make_payload(
+                app, transport_name, ip, device_name, fallbacks
+            )
+            session = QRManager.parse_sync_payload(payload)
+            if not session or not session.get("session") or not session.get("expires_at"):
+                self._set_error("Impossible de créer une session de synchronisation valide.")
+                return
+            if platform == "android" and transport_name == "tcp" and session.get("ip") == "127.0.0.1":
+                self._set_error("Aucune adresse Wi-Fi locale détectée sur ce téléphone.")
+                return
+            qr_path = QRManager.render_qr_tempfile(payload)
+        except Exception as exc:
+            self._set_error(f"Impossible de préparer la session de synchronisation : {exc}")
+            return
+
         status_lbl = self.ids.get("status_lbl")
         progress_lbl = self.ids.get("progress_lbl")
         start_btn = self.ids.get("start_server_btn")
         if payload_lbl:
             payload_lbl.text = payload
-
-        qr_path = QRManager.render_qr_tempfile(payload)
         if qr_path:
             self._qr_path = qr_path
             if qr_img:
@@ -312,6 +423,7 @@ class SyncScreen(MDScreen):
             if qr_placeholder:
                 qr_placeholder.opacity = 1
 
+        self.session_ready = True
         mode_messages = {
             "wifi_direct": (
                 "Wi-Fi Direct actif. Scannez le QR puis sélectionnez ce téléphone "
@@ -330,21 +442,28 @@ class SyncScreen(MDScreen):
         if start_btn and hasattr(start_btn, "set_mode"):
             start_btn.set_mode(True)
 
-        self.server_thread = SyncServer(
-            choir_id=app.current_choir.id,
-            user_id=app.current_user.id,
-            transport=transport,
-            session_token=session["session"],
-            session_expires_at=session["expires_at"],
-            device_uuid=app.local_device_uuid,
-            on_peer_request=self._request_peer_approval,
-            on_progress=self._sync_progress,
-            on_complete=self._sync_complete,
-            on_error=self._sync_error
-        )
-        self.server_thread.start()
+        try:
+            self.server_thread = SyncServer(
+                choir_id=app.current_choir.id,
+                user_id=app.current_user.id,
+                transport=transport,
+                session_token=session["session"],
+                session_expires_at=session["expires_at"],
+                device_uuid=app.local_device_uuid,
+                on_peer_request=self._request_peer_approval,
+                on_progress=self._sync_progress,
+                on_complete=self._sync_complete,
+                on_error=self._sync_error
+            )
+            self.server_thread.start()
+        except Exception as exc:
+            self._set_error(f"Impossible de démarrer la session : {exc}")
+            return
+        self.host_starting = False
 
     def _start_bluetooth_host(self, app, wifi_error=None):
+        self._set_host_starting("Wi-Fi Direct indisponible. Préparation du Bluetooth...")
+
         def permissions_ready(granted):
             if not granted:
                 detail = f" Wi-Fi Direct : {wifi_error}" if wifi_error else ""
@@ -381,23 +500,28 @@ class SyncScreen(MDScreen):
         self._request_permissions(_BLUETOOTH_PERMISSIONS, permissions_ready)
 
     def toggle_server(self, instance=None):
+        if self.host_starting:
+            return
         if self.server_thread and self.server_thread.is_alive():
             self.stop_server()
-        else:
-            self.start_hosting()
+            return
+
+        self._set_host_starting("Préparation de la session de synchronisation...")
+        Clock.schedule_once(self._start_hosting_after_feedback, 0)
 
     def stop_server(self, instance=None):
         if self.server_thread:
-            try:
-                self.server_thread.stop()
-            except Exception:
-                pass
+            self.server_thread.stop()
             self.server_thread = None
         self._close_radio_connection()
+        self.host_starting = False
+        self.session_ready = False
+        self._qr_path = None
 
         status_lbl = self.ids.get("status_lbl")
         progress_lbl = self.ids.get("progress_lbl")
         start_btn = self.ids.get("start_server_btn")
+        payload_lbl = self.ids.get("payload_lbl")
         qr_img = self.ids.get("qr_img")
         qr_placeholder = self.ids.get("qr_placeholder")
 
@@ -407,6 +531,8 @@ class SyncScreen(MDScreen):
             status_lbl.text = "Statut: Serveur arrêté"
         if progress_lbl:
             progress_lbl.text = "Prêt à synchroniser"
+        if payload_lbl:
+            payload_lbl.text = "Le code de session s'affichera ici après démarrage du serveur."
         if qr_img:
             qr_img.opacity = 0
         if qr_placeholder:
@@ -418,10 +544,13 @@ class SyncScreen(MDScreen):
             self._set_error("Aucune chorale active. Veuillez en sélectionner une.")
             return
 
+        if self.host_starting:
+            return
         if self.server_thread and self.server_thread.is_alive():
             self.stop_server()
             return
 
+        self._set_host_starting("Préparation de la session de synchronisation...")
         if platform != "android":
             self._activate_host_session(app, TcpTransport(), "tcp")
             return
@@ -483,6 +612,8 @@ class SyncScreen(MDScreen):
         self._request_permissions(_WIFI_DIRECT_PERMISSIONS, wifi_permissions_ready)
 
     def start_connecting(self, instance=None):
+        if self.client_connecting:
+            return
         app = App.get_running_app()
         if not app or not app.current_choir:
             self._set_error("Aucune chorale active. Veuillez en sélectionner une.")
@@ -515,8 +646,10 @@ class SyncScreen(MDScreen):
                 self._set_error("Le QR Code contient un port invalide.")
                 return
 
+        self.client_connecting = True
         transport_mode = data.get("transport", "tcp")
         if transport_mode == "wifi_direct":
+            self.client_selecting_peer = True
             self._set_connection_progress("Recherche du téléphone hôte via Wi-Fi Direct...")
             self._request_permissions(
                 _WIFI_DIRECT_PERMISSIONS,
@@ -530,6 +663,7 @@ class SyncScreen(MDScreen):
             return
 
         if transport_mode == "bluetooth":
+            self.client_selecting_peer = True
             self._request_permissions(
                 _BLUETOOTH_PERMISSIONS,
                 lambda granted: (
@@ -552,10 +686,13 @@ class SyncScreen(MDScreen):
             manager = None
             try:
                 manager = WifiDirectManager()
+                self._radio_manager = manager
                 peers = manager.discover_peers()
             except Exception as exc:
                 if manager:
                     manager.close()
+                    if self._radio_manager is manager:
+                        self._radio_manager = None
                 Clock.schedule_once(
                     lambda _dt, error=str(exc): self._offer_bluetooth_fallback(
                         app, data, port, error
@@ -566,6 +703,8 @@ class SyncScreen(MDScreen):
 
             if not peers:
                 manager.close()
+                if self._radio_manager is manager:
+                    self._radio_manager = None
                 Clock.schedule_once(
                     lambda _dt: self._offer_bluetooth_fallback(
                         app, data, port, "aucun téléphone Wi-Fi Direct détecté"
@@ -575,6 +714,9 @@ class SyncScreen(MDScreen):
                 return
 
             def selected(peer):
+                if not self.client_connecting:
+                    self._close_radio_connection()
+                    return
                 self._radio_manager = manager
                 self._set_connection_progress(
                     f"Connexion Wi-Fi Direct à {peer['name']}..."
@@ -602,19 +744,27 @@ class SyncScreen(MDScreen):
 
                 self._start_worker(connect)
 
-            Clock.schedule_once(
-                lambda _dt: self._show_device_chooser(
-                    "Choisir l'hôte Wi-Fi Direct", peers, selected
-                ),
-                0
-            )
+            def show_chooser(_dt):
+                if self.client_connecting:
+                    self._show_device_chooser(
+                        "Choisir l'hôte Wi-Fi Direct", peers, selected
+                    )
+                else:
+                    self._close_radio_connection()
+
+            Clock.schedule_once(show_chooser, 0)
 
         self._start_worker(discover)
 
     def _offer_bluetooth_fallback(self, app, data, port, reason):
+        if not self.client_connecting:
+            return
         if "bluetooth" not in data.get("fallbacks", []):
             self._set_error(f"Connexion Wi-Fi Direct impossible : {reason}.")
             return
+        self._set_connection_progress(
+            f"Wi-Fi Direct indisponible ({reason}). Bascule vers Bluetooth..."
+        )
         self._request_permissions(
             _BLUETOOTH_PERMISSIONS,
             lambda granted: (
@@ -626,6 +776,11 @@ class SyncScreen(MDScreen):
         )
 
     def _start_bluetooth_connection(self, app, data, port):
+        if not self.client_connecting:
+            return
+        self.client_selecting_peer = True
+        self._set_connection_progress("Recherche des téléphones déjà appairés...")
+
         def find_devices():
             try:
                 devices = BluetoothTransport.get_paired_devices()
@@ -650,6 +805,8 @@ class SyncScreen(MDScreen):
                 return
 
             def selected(device):
+                if not self.client_connecting:
+                    return
                 self._set_connection_progress(
                     f"Connexion Bluetooth à {device['name']}..."
                 )
@@ -657,43 +814,95 @@ class SyncScreen(MDScreen):
                     app, data, port, device["address"], BluetoothTransport()
                 )
 
-            Clock.schedule_once(
-                lambda _dt: self._show_device_chooser(
-                    "Choisir le téléphone Bluetooth", devices, selected
-                ),
-                0
-            )
+            def show_chooser(_dt):
+                if self.client_connecting:
+                    self._show_device_chooser(
+                        "Choisir le téléphone Bluetooth", devices, selected
+                    )
+
+            Clock.schedule_once(show_chooser, 0)
 
         self._start_worker(find_devices)
 
     def _show_device_chooser(self, title, devices, on_selected):
+        if not self.client_connecting:
+            return
         if not devices:
             self._set_error("Aucun téléphone compatible n'a été détecté.")
             return
-        buttons = []
+
+        device_list = BoxLayout(
+            orientation="vertical",
+            size_hint_y=None,
+            spacing=dp(4)
+        )
+        device_list.bind(minimum_height=device_list.setter("height"))
+        selected = {"value": False}
+
         for device in devices[:6]:
-            label = f"{device['name']}  ·  {device['address'][-5:]}"
+            label = f"{device['name']} · {device['address'][-5:]}"
 
             def choose(_button, selected_device=device):
-                if self._connection_dialog:
-                    self._connection_dialog.dismiss()
-                    self._connection_dialog = None
+                selected["value"] = True
+                dialog = self._connection_dialog
+                self._connection_dialog = None
+                if dialog:
+                    dialog.dismiss()
                 on_selected(selected_device)
 
-            button = MDButton(style="text", on_release=choose)
+            button = MDButton(
+                style="outlined",
+                size_hint=(1, None),
+                height=dp(44),
+                on_release=choose
+            )
             button.add_widget(MDButtonText(text=label))
-            buttons.append(button)
+            device_list.add_widget(button)
+
+        scroll_view = ScrollView(
+            size_hint=(1, None),
+            height=dp(220),
+            do_scroll_x=False
+        )
+        scroll_view.add_widget(device_list)
+
+        cancel_button = MDButton(style="text")
+        cancel_button.add_widget(MDButtonText(text="Annuler"))
+        cancel_button.bind(on_release=lambda *_: self._cancel_connection_attempt())
+
+        def dismissed(*_args):
+            if not selected["value"] and self.client_connecting:
+                self._cancel_connection_attempt()
 
         self._connection_dialog = MDDialog(
             MDDialogHeadlineText(text=title),
             MDDialogSupportingText(
-                text="Sélectionnez le téléphone qui affiche le QR Code."
+                text="Sélectionnez le téléphone qui affiche le QR Code. "
+                     "Pour le Bluetooth, choisissez un appareil déjà appairé."
             ),
-            MDDialogButtonContainer(*buttons),
+            MDDialogContentContainer(scroll_view, orientation="vertical"),
+            MDDialogButtonContainer(cancel_button),
+            on_dismiss=dismissed,
         )
         self._connection_dialog.open()
 
+    def _cancel_connection_attempt(self, instance=None):
+        dialog = self._connection_dialog
+        self._connection_dialog = None
+        self.client_connecting = False
+        self.client_selecting_peer = False
+        if dialog:
+            dialog.dismiss()
+        self._close_radio_connection()
+        status_lbl = self.ids.get("status_lbl")
+        progress_lbl = self.ids.get("progress_lbl")
+        if status_lbl:
+            status_lbl.text = "Statut: Connexion annulée"
+        if progress_lbl:
+            progress_lbl.text = "Vous pouvez réessayer à tout moment."
+
     def _start_sync_client(self, app, data, port, address, transport):
+        self.client_selecting_peer = False
         status_lbl = self.ids.get("status_lbl")
         progress_lbl = self.ids.get("progress_lbl")
         if status_lbl:
@@ -701,20 +910,23 @@ class SyncScreen(MDScreen):
         if progress_lbl:
             progress_lbl.text = f"Connexion au téléphone hôte ({transport.__class__.__name__})..."
 
-        self.client_thread = SyncClient(
-            choir_id=app.current_choir.id,
-            user_id=app.current_user.id,
-            local_device_uuid=app.local_device_uuid,
-            ip=address,
-            port=port,
-            transport=transport,
-            session_token=data["session"],
-            expected_host_device_uuid=data["device_uuid"],
-            on_progress=self._sync_progress,
-            on_complete=self._sync_complete,
-            on_error=self._sync_error
-        )
-        self.client_thread.start()
+        try:
+            self.client_thread = SyncClient(
+                choir_id=app.current_choir.id,
+                user_id=app.current_user.id,
+                local_device_uuid=app.local_device_uuid,
+                ip=address,
+                port=port,
+                transport=transport,
+                session_token=data["session"],
+                expected_host_device_uuid=data["device_uuid"],
+                on_progress=self._sync_progress,
+                on_complete=self._sync_complete,
+                on_error=self._sync_error
+            )
+            self.client_thread.start()
+        except Exception as exc:
+            self._set_error(f"Impossible de démarrer la synchronisation : {exc}")
 
     def _set_connection_progress(self, message):
         status_lbl = self.ids.get("status_lbl")
@@ -760,25 +972,24 @@ class SyncScreen(MDScreen):
 
     def copy_payload(self, instance=None):
         payload_lbl = self.ids.get("payload_lbl")
-        if payload_lbl and payload_lbl.text and "..." not in payload_lbl.text:
-            Clipboard.copy(payload_lbl.text)
-            status_lbl = self.ids.get("status_lbl")
-            if status_lbl:
-                old_text = status_lbl.text
-                status_lbl.text = "Code copié dans le presse-papier !"
-                Clock.schedule_once(lambda dt: setattr(status_lbl, "text", old_text), 2.5)
+        if not self.session_ready or not payload_lbl or not payload_lbl.text:
+            progress_lbl = self.ids.get("progress_lbl")
+            if progress_lbl:
+                progress_lbl.text = "Démarrez le serveur pour générer un code de session."
+            return
+
+        Clipboard.copy(payload_lbl.text)
+        status_lbl = self.ids.get("status_lbl")
+        if status_lbl:
+            old_text = status_lbl.text
+            status_lbl.text = "Code copié dans le presse-papier !"
+            Clock.schedule_once(lambda dt: setattr(status_lbl, "text", old_text), 2.5)
 
     def paste_payload(self, instance=None):
         text = Clipboard.paste()
         payload_field = self.ids.get("payload_field")
         if payload_field and text:
-            payload_field.text = text.strip()
-            # Si le texte contient une IP JSON, la reporter automatiquement
-            data = QRManager.parse_sync_payload(text)
-            if data and data.get("ip"):
-                peer_ip_field = self.ids.get("peer_ip_field")
-                if peer_ip_field:
-                    peer_ip_field.text = data["ip"]
+            self._on_scanned(text.strip())
 
     def open_scanner(self, instance=None):
         app = App.get_running_app()
@@ -792,10 +1003,40 @@ class SyncScreen(MDScreen):
         if payload_field:
             payload_field.text = payload
         data = QRManager.parse_sync_payload(payload)
+        if not data or data.get("type") != "SYNC_SESSION":
+            self._set_error("Ce QR Code ne contient pas une session de synchronisation.")
+            return
+        if QRManager.is_expired(data):
+            self._set_error("Ce code de session a expiré. Demandez un nouveau QR Code.")
+            return
+        app = App.get_running_app()
+        if app and app.current_choir and data.get("choir_uuid") != app.current_choir.uuid:
+            self._set_error("Ce code appartient à une autre chorale.")
+            return
         if data and data.get("ip"):
             peer_ip_field = self.ids.get("peer_ip_field")
             if peer_ip_field:
                 peer_ip_field.text = data["ip"]
+        transport = data.get("transport", "tcp")
+        status_lbl = self.ids.get("status_lbl")
+        progress_lbl = self.ids.get("progress_lbl")
+        if status_lbl:
+            status_lbl.text = "Statut: QR Code prêt"
+        if progress_lbl:
+            if transport == "wifi_direct":
+                progress_lbl.text = (
+                    "Session Wi-Fi Direct détectée. Appuyez sur « Se Connecter » "
+                    "pour choisir le téléphone hôte."
+                )
+            elif transport == "bluetooth":
+                progress_lbl.text = (
+                    "Session Bluetooth détectée. Appuyez sur « Se Connecter » "
+                    "pour choisir le téléphone appairé."
+                )
+            else:
+                progress_lbl.text = (
+                    "Session TCP détectée. Appuyez sur « Se Connecter » pour rejoindre."
+                )
 
     def _sync_progress(self, percent, message):
         Clock.schedule_once(lambda dt: self._set_progress(percent, message))
@@ -811,6 +1052,9 @@ class SyncScreen(MDScreen):
     def _set_complete(self, added, updated, conflicts):
         self.server_thread = None
         self.client_thread = None
+        self.host_starting = False
+        self.client_connecting = False
+        self.client_selecting_peer = False
         self._close_radio_connection()
         status_lbl = self.ids.get("status_lbl")
         progress_lbl = self.ids.get("progress_lbl")
@@ -829,6 +1073,10 @@ class SyncScreen(MDScreen):
     def _set_error(self, err_msg):
         self.server_thread = None
         self.client_thread = None
+        self.host_starting = False
+        self.client_connecting = False
+        self.client_selecting_peer = False
+        self.session_ready = False
         self._close_radio_connection()
         status_lbl = self.ids.get("status_lbl")
         progress_lbl = self.ids.get("progress_lbl")
