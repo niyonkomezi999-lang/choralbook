@@ -88,6 +88,34 @@ class SyncTabButton(Button):
 Factory.register("SyncTabButton", cls=SyncTabButton)
 
 
+class SyncTabContent(BoxLayout):
+    """
+    Conteneur d'onglet pour la synchronisation (Serveur ou Client).
+    Bloque strictement la propagation des événements tactiles lorsque l'onglet est inactif,
+    masqué ou de hauteur nulle, évitant que des widgets masqués ou réduits à 0px (comme le
+    bouton Scanner de l'onglet Client) n'interceptent les clics des boutons de l'hôte.
+    """
+    is_active = BooleanProperty(False)
+
+    def on_touch_down(self, touch):
+        if not self.is_active or self.opacity == 0 or self.height <= 0:
+            return False
+        return super().on_touch_down(touch)
+
+    def on_touch_move(self, touch):
+        if not self.is_active or self.opacity == 0 or self.height <= 0:
+            return False
+        return super().on_touch_move(touch)
+
+    def on_touch_up(self, touch):
+        if not self.is_active or self.opacity == 0 or self.height <= 0:
+            return False
+        return super().on_touch_up(touch)
+
+
+Factory.register("SyncTabContent", cls=SyncTabContent)
+
+
 # ── Couleurs du bouton action ─────────────────────────────────────────────────
 _BTN_ACTIVE_BG   = (124/255, 77/255, 255/255, 1)   # #7C4DFF Violet ChoralBook
 _BTN_STOP_BG     = (239/255, 68/255, 68/255, 1)    # #EF4444 Rouge stop
@@ -130,10 +158,10 @@ class SyncActionButton(Button):
         """Bascule visuellement entre 'Démarrer' et 'Arrêter'."""
         if running:
             self._mode_color = _BTN_STOP_BG
-            self.text = "Arrêter le Serveur"
+            self.text = "Arrêter"
         else:
             self._mode_color = _BTN_ACTIVE_BG
-            self.text = "Démarrer le Serveur"
+            self.text = "Démarrer"
         self._update_button_state()
 
     def set_starting(self):
@@ -198,21 +226,6 @@ class SyncScreen(MDScreen):
 
         # Écouter les changements de thème
         ThemeManager().bind(theme_style=self._on_theme)
-
-    def confirm_host_button_click(self):
-        start_btn = self.ids.get("start_server_btn")
-        status_lbl = self.ids.get("status_lbl")
-        progress_lbl = self.ids.get("progress_lbl")
-        if start_btn:
-            start_btn.text = "Clic détecté"
-        if status_lbl:
-            status_lbl.text = "Clic détecté : bouton cliquable."
-        if progress_lbl:
-            progress_lbl.text = "Test uniquement : aucun serveur démarré."
-
-    def _start_hosting_after_feedback(self, _dt):
-        self.host_starting = False
-        self.start_hosting()
 
     def on_pre_enter(self, *args):
         self._update_header_info()
@@ -506,8 +519,7 @@ class SyncScreen(MDScreen):
             self.stop_server()
             return
 
-        self._set_host_starting("Préparation de la session de synchronisation...")
-        Clock.schedule_once(self._start_hosting_after_feedback, 0)
+        self.start_hosting()
 
     def stop_server(self, instance=None):
         if self.server_thread:
@@ -544,8 +556,6 @@ class SyncScreen(MDScreen):
             self._set_error("Aucune chorale active. Veuillez en sélectionner une.")
             return
 
-        if self.host_starting:
-            return
         if self.server_thread and self.server_thread.is_alive():
             self.stop_server()
             return
@@ -984,6 +994,12 @@ class SyncScreen(MDScreen):
             old_text = status_lbl.text
             status_lbl.text = "Code copié dans le presse-papier !"
             Clock.schedule_once(lambda dt: setattr(status_lbl, "text", old_text), 2.5)
+
+        copy_btn = self.ids.get("copy_payload_btn")
+        if copy_btn:
+            old_btn_text = copy_btn.text
+            copy_btn.text = "✓ QR copié !"
+            Clock.schedule_once(lambda dt: setattr(copy_btn, "text", old_btn_text), 2.0)
 
     def paste_payload(self, instance=None):
         text = Clipboard.paste()

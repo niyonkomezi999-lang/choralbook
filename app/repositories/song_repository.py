@@ -25,7 +25,7 @@ class SongRepository:
         row = self.db.fetch_one(query, (category_uuid,))
         if row:
             return dict(row)
-        raise CategoryNotFoundError(f"Catégorie avec UUID {category_uuid} introuvable.")
+        return None
 
     def apply_synced_category(self, category_uuid, choir_id, name, created_by=None):
         existing = self.get_category_by_uuid(category_uuid)

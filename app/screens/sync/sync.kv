@@ -31,30 +31,29 @@
     BoxLayout:
         orientation: "vertical"
 
-        # en-tête glassmorphique
+        # ── Barre supérieure ─────────────────────────────────────────
         BoxLayout:
             size_hint_y: None
             height: dp(56)
-            padding: [dp(12), dp(4), dp(12), dp(4)]
-            spacing: dp(6)
-
+            padding: [dp(16), dp(6), dp(12), dp(6)]
             canvas.before:
                 Color:
-                    rgba: (1, 1, 1, 0.92) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 0.92)
-                RoundedRectangle:
+                    rgba: (1, 1, 1, 0.96) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 0.96)
+                Rectangle:
                     pos: self.pos
                     size: self.size
-                    radius: [dp(12)]
-
+                Color:
+                    rgba: C_CARD_BORDER_LIGHT if app.theme_cls.theme_style == "Light" else C_CARD_BORDER_DARK
+                Line:
+                    points: [self.x, self.y, self.right, self.y]
+                    width: 1.0
             MDLabel:
                 text: "Synchronisation"
-                font_size: "18sp"
+                font_size: "20sp"
                 bold: True
                 halign: "left"
                 theme_text_color: "Custom"
                 text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
-                size_hint_x: 0.7
-
             MDIconButton:
                 id: theme_btn
                 icon: "weather-sunny" if app.theme_cls.theme_style == "Light" else "weather-night"
@@ -62,362 +61,473 @@
                 on_release: app.toggle_theme()
                 theme_icon_color: "Custom"
                 icon_color: (0.1, 0.1, 0.1, 1) if app.theme_cls.theme_style == "Light" else (1, 1, 1, 1)
-                size: dp(30), dp(30)
 
-        # barres d'action hôte/client
+        # ── Onglets Serveur / Client ─────────────────────────────────
         BoxLayout:
-            id: host_action_bar
             size_hint_y: None
-            height: dp(48) if root.current_tab == "host" else dp(0)
-            opacity: 1 if root.current_tab == "host" else 0
-            disabled: root.current_tab != "host"
-            padding: [dp(8), dp(2), dp(8), dp(2)]
-            spacing: dp(4)
-
+            height: dp(50)
+            padding: [dp(16), dp(6), dp(16), dp(6)]
+            spacing: dp(8)
             canvas.before:
                 Color:
-                    rgba: (1, 1, 1, 0.92) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 0.92)
-                RoundedRectangle:
+                    rgba: (1, 1, 1, 0.96) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 0.96)
+                Rectangle:
                     pos: self.pos
                     size: self.size
-                    radius: [dp(8)]
-
-            MDLabel:
-                id: status_dot_lbl
-                text: "Actif" if root.session_ready else "Non connecté"
-                font_size: "10sp"
+            SyncTabButton:
+                id: btn_host
+                text: "Serveur"
+                size_hint_x: 0.5
+                font_size: "14sp"
                 bold: True
-                theme_text_color: "Custom"
-                text_color: (34/255, 197/255, 94/255, 1) if root.session_ready else (100/255, 116/139/139, 1)
-                halign: "left"
-                valign: "center"
+                on_release: root.show_host_tab()
+            SyncTabButton:
+                id: btn_client
+                text: "Client"
+                size_hint_x: 0.5
+                font_size: "14sp"
+                bold: True
+                on_release: root.show_client_tab()
 
-            MDIconButton:
-                id: start_server_btn
-                text: "Démarrer" if not root.host_starting else "Préparation..."
-                disabled: root.host_starting
-                opacity: 0.6 if root.host_starting else 1
-                on_release: root.confirm_host_button_click()
-
-        BoxLayout:
-            id: client_action_bar
-            size_hint_y: None
-            height: dp(48) if root.current_tab == "client" else dp(0)
-            opacity: 1 if root.current_tab == "client" else 0
-            disabled: root.current_tab != "client"
-            padding: [dp(8), dp(2), dp(8), dp(2)]
-            spacing: dp(4)
-
-            canvas.before:
-                Color:
-                    rgba: (1, 1, 1, 0.92) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 0.92)
-                RoundedRectangle:
-                    pos: self.pos
-                    size: self.size
-                    radius: [dp(8)]
-
-            MDIconButton:
-                id: sync_scanner_btn
-                icon: "-qrcode"
-                font_size: "18sp"
-                pos_hint: {"center_y": .5}
-                on_release: root.open_scanner()
-                theme_icon_color: "Custom"
-                icon_color: (124/255, 77/255, 255/255, 1)
-
-        # contenu principal
+        # ── Contenu défilable ─────────────────────────────────────────
         ScrollView:
             id: content_scroll
             do_scroll_y: True
             do_scroll_x: False
             effect_y: ScrollEffect()
             bar_width: dp(4)
-            scroll_type: ["content"]
+            scroll_type: ["bars", "content"]
 
             BoxLayout:
                 orientation: "vertical"
-                spacing: dp(8)
-                padding: [dp(12), dp(10), dp(12), dp(22)]
+                spacing: dp(14)
+                padding: [dp(16), dp(12), dp(16), dp(28)]
                 size_hint_y: None
                 height: self.minimum_height
 
-                # état de connexion
+                # ─────────────────────────────────────────────────────
+                # 1. CARTE "• CHORALE ACTIVE"
+                # Présente en tête de Serveur et Client (comme dessiné)
+                # ─────────────────────────────────────────────────────
                 BoxLayout:
                     orientation: "vertical"
                     size_hint_y: None
-                    height: dp(64)
-                    spacing: dp(4)
-                    padding: [dp(10), dp(6), dp(10), dp(6)]
-
+                    height: self.minimum_height
+                    padding: [dp(16), dp(12), dp(16), dp(12)]
+                    spacing: dp(6)
                     canvas.before:
                         Color:
-                            rgba: (1, 1, 1, 0.85) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 0.85)
+                            rgba: (15/255, 23/255, 42/255, 0.05) if app.theme_cls.theme_style == "Light" else (0, 0, 0, 0.22)
                         RoundedRectangle:
-                            pos: self.x, self.y - dp(1)
+                            pos: self.x, self.y - dp(2)
                             size: self.size
-                            radius: [dp(8)]
+                            radius: [dp(14)]
                         Color:
-                            rgba: C_CARD_BORDER_LIGHT if app.theme_cls.theme_style == "Light" else C_CARD_BORDER_DARK
+                            rgba: (1, 1, 1, 1) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 1)
                         RoundedRectangle:
                             pos: self.pos
                             size: self.size
-                            radius: [dp(6)]
+                            radius: [dp(14)]
+                        Color:
+                            rgba: C_CARD_BORDER_LIGHT if app.theme_cls.theme_style == "Light" else C_CARD_BORDER_DARK
+                        Line:
+                            rounded_rectangle: (self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(14))
+                            width: 1.0
 
-                    MDLabel:
-                        text: "État"
-                        font_size: "9sp"
-                        bold: True
-                        theme_text_color: "Custom"
-                        text_color: (124/255, 77/255, 255/255, 1)
+                    # Puce & Titre CHORALE ACTIVE
+                    BoxLayout:
                         size_hint_y: None
-                        height: dp(14)
+                        height: dp(18)
+                        spacing: dp(8)
+                        Widget:
+                            size_hint: None, None
+                            size: dp(9), dp(9)
+                            pos_hint: {"center_y": 0.5}
+                            canvas.before:
+                                Color:
+                                    rgba: (34/255, 197/255, 94/255, 1)
+                                Ellipse:
+                                    pos: self.pos
+                                    size: self.size
+                        MDLabel:
+                            text: "CHORALE ACTIVE"
+                            font_size: "10sp"
+                            bold: True
+                            theme_text_color: "Custom"
+                            text_color: (124/255, 77/255, 255/255, 1)
 
+                    # Nom de la chorale active
                     MDLabel:
-                        id: status_lbl
-                        text: "Inactif"
-                        font_size: "14sp"
+                        id: choir_name_lbl
+                        text: "Chargement…"
+                        font_size: "17sp"
                         bold: True
                         theme_text_color: "Custom"
                         text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+                        shorten: True
                         size_hint_y: None
-                        height: dp(20)
+                        height: dp(22)
 
+                    # Mon IP locale & Statut discret
+                    BoxLayout:
+                        orientation: "horizontal"
+                        size_hint_y: None
+                        height: dp(18)
+                        spacing: dp(8)
+                        MDLabel:
+                            id: ip_lbl
+                            text: "Mon IP: --"
+                            font_size: "12sp"
+                            theme_text_color: "Custom"
+                            text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
+                            shorten: True
+                        MDLabel:
+                            id: status_lbl
+                            text: "Statut: Inactif"
+                            font_size: "12sp"
+                            bold: True
+                            halign: "right"
+                            theme_text_color: "Custom"
+                            text_color: (124/255, 77/255, 255/255, 1)
+
+                    # Message de progression ou d'état
                     MDLabel:
                         id: progress_lbl
-                        text: "Prêt"
-                        font_size: "12sp"
-                        theme_text_color: "Custom"
-                        text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
-                        size_hint_y: None
-                        height: dp(16)
-                        text_size: self.width, None
-                        valign: "top"
-
-                    MDLabel:
-                        id: ip_lbl
-                        text: "IP: --"
+                        text: "Prêt à synchroniser"
                         font_size: "11sp"
                         theme_text_color: "Custom"
                         text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
                         size_hint_y: None
-                        height: dp(14)
+                        height: max(dp(16), self.texture_size[1])
+                        text_size: self.width, None
 
-                # hôte
-                BoxLayout:
+                # ─────────────────────────────────────────────────────
+                # 2. VUE SERVEUR (HÔTE) — Dessin 1
+                # ─────────────────────────────────────────────────────
+                SyncTabContent:
                     id: host_container
+                    is_active: root.current_tab == "host"
                     orientation: "vertical"
-                    spacing: dp(8)
+                    spacing: dp(14)
                     size_hint_y: None
                     height: self.minimum_height if root.current_tab == "host" else dp(0)
                     opacity: 1 if root.current_tab == "host" else 0
                     disabled: root.current_tab != "host"
-                    padding: [dp(8), dp(6), dp(8), dp(6)]
 
-                    canvas.before:
-                        Color:
-                            rgba: (15/255, 23/255, 42/255, 0.03) if app.theme_cls.theme_style == "Light" else (0, 0, 0, 0.15)
-                        RoundedRectangle:
-                            pos: self.x, self.y - dp(1)
-                            size: self.size
-                            radius: [dp(8)]
-                        Color:
-                            rgba: C_CARD_BORDER_LIGHT if app.theme_cls.theme_style == "Light" else C_CARD_BORDER_DARK
-                        RoundedRectangle:
-                            pos: self.pos
-                            size: self.size
-                            radius: [dp(6)]
+                    # Bouton Démarrer (Bascule sur Arrêter quand actif)
+                    SyncActionButton:
+                        id: start_server_btn
+                        text: "Démarrer"
+                        disabled: root.host_starting or root.current_tab != "host"
+                        opacity: 0.6 if root.host_starting else 1
+                        on_release: root.toggle_server()
 
-                    MDLabel:
-                        text: "Hôte"
-                        font_size: "11sp"
-                        bold: True
-                        theme_text_color: "Custom"
-                        text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
-                        size_hint_y: None
-                        height: dp(18)
-
-                    # instruction hôte simplifiée
-                    MDLabel:
-                        text: "Session active"
-                        font_size: "12sp"
-                        theme_text_color: "Custom"
-                        text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
-                        size_hint_y: None
-                        height: dp(18)
-
-                    # QR code simplified - just show placeholder
+                    # Cadre QR Code
                     BoxLayout:
+                        id: qr_card_container
+                        orientation: "vertical"
                         size_hint_y: None
-                        height: dp(60)
-                        spacing: dp(4)
-                        padding: dp(4)
-
+                        height: dp(240)
+                        padding: dp(14)
                         canvas.before:
                             Color:
-                                rgba: (1, 1, 1, 1) if app.theme_cls.theme_style == "Light" else (26/255, 29/255, 43/255, 1)
+                                rgba: (15/255, 23/255, 42/255, 0.05) if app.theme_cls.theme_style == "Light" else (0, 0, 0, 0.22)
+                            RoundedRectangle:
+                                pos: self.x, self.y - dp(2)
+                                size: self.size
+                                radius: [dp(16)]
+                            Color:
+                                rgba: (1, 1, 1, 1)
                             RoundedRectangle:
                                 pos: self.pos
                                 size: self.size
-                                radius: [dp(6)]
+                                radius: [dp(16)]
+                            Color:
+                                rgba: (203/255, 213/255, 225/255, 1) if app.theme_cls.theme_style == "Light" else (71/255, 85/255, 105/255, 1)
+                            Line:
+                                rounded_rectangle: (self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(16))
+                                width: 1.2
 
-                        BoxLayout:
-                            size_hint: (1, 0.7)
-                            spacing: dp(2)
+                        FloatLayout:
+                            # Placeholder quand inactif
+                            BoxLayout:
+                                id: qr_placeholder
+                                orientation: "vertical"
+                                spacing: dp(6)
+                                pos_hint: {"center_x": 0.5, "center_y": 0.5}
+                                size_hint: (0.9, 0.8)
+                                MDIcon:
+                                    icon: "qrcode"
+                                    font_size: "56sp"
+                                    theme_icon_color: "Custom"
+                                    icon_color: (148/255, 163/255, 184/255, 0.8)
+                                    size_hint: None, None
+                                    size: dp(60), dp(60)
+                                    pos_hint: {"center_x": 0.5}
+                                MDLabel:
+                                    text: "QR Code"
+                                    font_size: "15sp"
+                                    bold: True
+                                    halign: "center"
+                                    theme_text_color: "Custom"
+                                    text_color: (100/255, 116/255, 139/255, 1)
+                                MDLabel:
+                                    text: "Appuyez sur Démarrer pour générer le QR Code"
+                                    font_size: "11sp"
+                                    halign: "center"
+                                    theme_text_color: "Custom"
+                                    text_color: (148/255, 163/255, 184/255, 1)
 
-                            MDIcon:
-                                icon: "qrcode"
-                                font_size: "32sp"
-                                theme_icon_color: "Custom"
-                                icon_color: (148/255, 163/255, 184/255, 0.5)
+                            # Image du QR Code une fois généré
+                            Image:
+                                id: qr_img
+                                size_hint: (0.96, 0.96)
+                                pos_hint: {"center_x": 0.5, "center_y": 0.5}
+                                fit_mode: "contain"
+                                nocache: True
+                                opacity: 0
+                                source: ""
 
-                            MDLabel:
-                                text: "Code session"
-                                font_size: "11sp"
-                                theme_text_color: "Custom"
-                                text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
-
-                    # Boutons hôte
-                    BoxLayout:
+                    # Bouton Copier QR ("une fois le QR code apparait")
+                    SyncOutlineButton:
+                        id: copy_payload_btn
+                        text: "Copier QR"
                         size_hint_y: None
-                        height: dp(32)
-                        spacing: dp(6)
+                        height: dp(42) if root.session_ready else dp(0)
+                        opacity: 1 if root.session_ready else 0
+                        disabled: (not root.session_ready) or root.current_tab != "host"
+                        on_release: root.copy_payload()
 
-                        SyncActionButton:
-                            text: "Démarrer" if not root.host_starting else "Préparation..."
-                            disabled: root.host_starting
-                            opacity: 0.6 if root.host_starting else 1
-                            on_release: root.confirm_host_button_click()
+                    # Widgets cachés pour compatibilité logique métier
+                    MDLabel:
+                        id: payload_lbl
+                        text: ""
+                        size_hint_y: None
+                        height: dp(0)
+                        opacity: 0
+                    MDLabel:
+                        id: host_instruction_lbl
+                        text: ""
+                        size_hint_y: None
+                        height: dp(0)
+                        opacity: 0
 
-                        Button:
-                            text: "Code"
-                            size_hint_x: 0.5
-                            background_normal: ""
-                            background_down: ""
-                            background_color: (0, 0, 0, 0)
-                            color: (124/255, 77/255, 255/255, 1)
-                            font_size: "11sp"
-                            bold: True
-                            on_release: root.copy_payload()
-
-                # client
-                BoxLayout:
+                # ─────────────────────────────────────────────────────
+                # 3. VUE CLIENT — Dessin 2
+                # ─────────────────────────────────────────────────────
+                SyncTabContent:
                     id: client_container
+                    is_active: root.current_tab == "client"
                     orientation: "vertical"
-                    spacing: dp(6)
+                    spacing: dp(14)
                     size_hint_y: None
                     height: self.minimum_height if root.current_tab == "client" else dp(0)
                     opacity: 1 if root.current_tab == "client" else 0
                     disabled: root.current_tab != "client"
-                    padding: [dp(8), dp(6), dp(8), dp(6)]
 
-                    canvas.before:
-                        Color:
-                            rgba: (15/255, 23/255, 42/255, 0.03) if app.theme_cls.theme_style == "Light" else (0, 0, 0, 0.15)
-                        RoundedRectangle:
-                            pos: self.x, self.y - dp(1)
-                            size: self.size
-                            radius: [dp(8)]
-                        Color:
-                            rgba: C_CARD_BORDER_LIGHT if app.theme_cls.theme_style == "Light" else C_CARD_BORDER_DARK
-                        RoundedRectangle:
-                            pos: self.pos
-                            size: self.size
-                            radius: [dp(6)]
+                    # Bouton Scanner
+                    SyncActionButton:
+                        text: "Scanner"
+                        disabled: root.current_tab != "client"
+                        on_release: root.open_scanner()
 
-                    MDLabel:
-                        text: "Rejoindre"
-                        font_size: "11sp"
-                        bold: True
-                        theme_text_color: "Custom"
-                        text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
-                        size_hint_y: None
-                        height: dp(18)
-
-                    # Zone simple
+                    # Boîte Saisie manuelle
                     BoxLayout:
                         orientation: "vertical"
-                        spacing: dp(4)
                         size_hint_y: None
-                        height: dp(56)
-                        padding: dp(4)
+                        height: self.minimum_height
+                        padding: [dp(16), dp(14), dp(16), dp(16)]
+                        spacing: dp(12)
+                        canvas.before:
+                            Color:
+                                rgba: (15/255, 23/255, 42/255, 0.05) if app.theme_cls.theme_style == "Light" else (0, 0, 0, 0.22)
+                            RoundedRectangle:
+                                pos: self.x, self.y - dp(2)
+                                size: self.size
+                                radius: [dp(16)]
+                            Color:
+                                rgba: (1, 1, 1, 1) if app.theme_cls.theme_style == "Light" else (18/255, 20/255, 29/255, 1)
+                            RoundedRectangle:
+                                pos: self.pos
+                                size: self.size
+                                radius: [dp(16)]
+                            Color:
+                                rgba: C_CARD_BORDER_LIGHT if app.theme_cls.theme_style == "Light" else C_CARD_BORDER_DARK
+                            Line:
+                                rounded_rectangle: (self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(16))
+                                width: 1.0
 
-                        MDLabel:
-                            text: "Code QR:"
-                            font_size: "11sp"
-                            bold: True
-                            theme_text_color: "Custom"
-                            text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
-                            size_hint_y: None
-                            height: dp(14)
-
+                        # Titre Saisie manuelle
                         BoxLayout:
-                            orientation: "horizontal"
-                            spacing: dp(4)
-                            size_hint: (1, 0.6)
-
+                            size_hint_y: None
+                            height: dp(22)
+                            spacing: dp(8)
                             MDIcon:
-                                icon: "qrcode"
-                                font_size: "28sp"
+                                icon: "keyboard-outline"
+                                font_size: "18sp"
                                 theme_icon_color: "Custom"
-                                icon_color: (148/255, 163/255, 184/255, 0.5)
+                                icon_color: (124/255, 77/255, 255/255, 1)
+                                size_hint: None, None
+                                size: dp(20), dp(20)
+                            MDLabel:
+                                text: "Saisie manuelle"
+                                font_size: "14sp"
+                                bold: True
+                                theme_text_color: "Custom"
+                                text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
 
+                        # Champ 1 : Coller ...
+                        BoxLayout:
+                            orientation: "vertical"
+                            size_hint_y: None
+                            height: self.minimum_height
+                            spacing: dp(4)
+                            MDLabel:
+                                text: "Coller le code :"
+                                font_size: "11sp"
+                                bold: True
+                                theme_text_color: "Custom"
+                                text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
+                                size_hint_y: None
+                                height: dp(14)
+                            BoxLayout:
+                                size_hint_y: None
+                                height: dp(44)
+                                spacing: dp(6)
+                                TextInput:
+                                    id: payload_field
+                                    hint_text: "Coller ..."
+                                    multiline: False
+                                    font_size: "13sp"
+                                    padding: [dp(12), dp(11), dp(12), dp(11)]
+                                    background_normal: ""
+                                    background_active: ""
+                                    background_color: (241/255, 245/255, 249/255, 1) if app.theme_cls.theme_style == "Light" else (13/255, 14/255, 21/255, 1)
+                                    foreground_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+                                    hint_text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
+                                    cursor_color: C('#7C4DFF')
+                                Button:
+                                    text: "Coller"
+                                    bold: True
+                                    font_size: "12sp"
+                                    size_hint: (None, None)
+                                    size: dp(65), dp(44)
+                                    background_normal: ""
+                                    background_down: ""
+                                    background_color: (0, 0, 0, 0)
+                                    color: (124/255, 77/255, 255/255, 1)
+                                    canvas.before:
+                                        Color:
+                                            rgba: (124/255, 77/255, 255/255, 0.12)
+                                        RoundedRectangle:
+                                            pos: self.pos
+                                            size: self.size
+                                            radius: [dp(10)]
+                                        Color:
+                                            rgba: (124/255, 77/255, 255/255, 0.3)
+                                        Line:
+                                            rounded_rectangle: (self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(10))
+                                            width: 1.0
+                                    on_release: root.paste_payload()
+
+                        # Champ 2 : Adresse IP ...
+                        BoxLayout:
+                            orientation: "vertical"
+                            size_hint_y: None
+                            height: self.minimum_height
+                            spacing: dp(4)
+                            MDLabel:
+                                text: "Adresse IP :"
+                                font_size: "11sp"
+                                bold: True
+                                theme_text_color: "Custom"
+                                text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
+                                size_hint_y: None
+                                height: dp(14)
                             TextInput:
-                                id: payload_field
-                                hint_text: "Coller code..."
+                                id: peer_ip_field
+                                hint_text: "Adresse IP ..."
+                                multiline: False
+                                size_hint_y: None
+                                height: dp(44)
                                 font_size: "13sp"
-                                size_hint_x: 0.6
+                                padding: [dp(12), dp(11), dp(12), dp(11)]
                                 background_normal: ""
                                 background_active: ""
                                 background_color: (241/255, 245/255, 249/255, 1) if app.theme_cls.theme_style == "Light" else (13/255, 14/255, 21/255, 1)
                                 foreground_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+                                hint_text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
                                 cursor_color: C('#7C4DFF')
 
-                    # Boutons client
-                    BoxLayout:
-                        orientation: "horizontal"
-                        spacing: dp(6)
-                        size_hint_y: None
-                        height: dp(36)
+                    # Bouton Synchroniser
+                    SyncActionButton:
+                        text: "Connexion en cours..." if root.client_connecting else "Synchroniser"
+                        disabled: root.client_connecting or root.current_tab != "client"
+                        opacity: 0.6 if root.client_connecting else 1
+                        on_release: root.start_connecting()
 
-                        Button:
-                            text: "Se connecter"
-                            size_hint_x: 0.5
-                            background_normal: ""
-                            background_down: ""
-                            background_color: (0, 0, 0, 0)
-                            color: (124/255, 77/255, 255/255, 1)
-                            font_size: "12sp"
-                            bold: True
-
-                        Button:
-                            text: "Annuler"
-                            size_hint_x: 0.5
-                            background_normal: ""
-                            background_down: ""
-                            background_color: (0, 0, 0, 0)
-                            color: (204/255, 64/255, 64/255, 1)
-                            font_size: "12sp"
-                            bold: True
-
-                # Zone conflits simplifiée
-                BoxLayout:
-                    orientation: "vertical"
-                    spacing: dp(4)
-                    size_hint_y: None
-                    height: dp(36)
-                    padding: dp(4)
-
-                    MDIcon:
-                        icon: "shield-alert"
-                        font_size: "16sp"
-                        theme_icon_color: "Custom"
-                        icon_color: (124/255, 77/255, 255/255, 1)
-                        size_hint_x: 0.2
+                    Button:
+                        text: "Annuler la recherche"
+                        background_normal: ""
+                        background_down: ""
+                        background_color: (0, 0, 0, 0)
+                        color: C('#7C4DFF')
+                        font_size: "13sp"
+                        bold: True
+                        size_hint: (1, None)
+                        height: dp(38) if root.client_selecting_peer else dp(0)
+                        opacity: 1 if root.client_selecting_peer else 0
+                        disabled: not root.client_selecting_peer
+                        on_release: root._cancel_connection_attempt()
 
                     MDLabel:
-                        text: "Conflits: 0"
-                        font_size: "12sp"
-                        bold: True
-                        theme_text_color: "Custom"
-                        text_color: (124/255, 77/255, 255/255, 1)
-                        size_hint_x: 0.8
+                        id: client_instruction_lbl
+                        text: ""
+                        size_hint_y: None
+                        height: dp(0)
+                        opacity: 0
+
+                # ─────────────────────────────────────────────────────
+                # 4. SECTION CONFLITS : (en bas des deux écrans)
+                # ─────────────────────────────────────────────────────
+                BoxLayout:
+                    orientation: "vertical"
+                    size_hint_y: None
+                    height: self.minimum_height
+                    spacing: dp(8)
+                    padding: [0, dp(4), 0, dp(4)]
+
+                    BoxLayout:
+                        size_hint_y: None
+                        height: dp(26)
+                        spacing: dp(8)
+                        MDIcon:
+                            icon: "shield-alert-outline"
+                            font_size: "18sp"
+                            theme_icon_color: "Custom"
+                            icon_color: (124/255, 77/255, 255/255, 1)
+                            size_hint: None, None
+                            size: dp(22), dp(22)
+                        MDLabel:
+                            text: "Conflits :"
+                            font_size: "14sp"
+                            bold: True
+                            theme_text_color: "Custom"
+                            text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
+                        Widget:
+                            size_hint_x: 1
+                        MDLabel:
+                            id: conflicts_badge
+                            text: "0 conflit"
+                            font_size: "12sp"
+                            bold: True
+                            adaptive_size: True
+                            theme_text_color: "Custom"
+                            text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
+
+                    BoxLayout:
+                        id: conflicts_layout
+                        orientation: "vertical"
+                        spacing: dp(10)
+                        size_hint_y: None
+                        height: self.minimum_height
