@@ -7,6 +7,7 @@ Kivy 2.3.1 / KivyMD 2.0.1.dev0
 
 import os
 import threading
+from datetime import datetime
 from kivy.lang import Builder
 from kivy.utils import platform
 from kivymd.uix.screen import MDScreen
@@ -195,12 +196,22 @@ class SyncOutlineButton(Button):
                 rounded_rectangle=(self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(12)),
                 width=1.0
             )
-        self.bind(pos=self._update_rect, size=self._update_rect)
+        self.bind(
+            pos=self._update_rect,
+            size=self._update_rect,
+            disabled=self._update_disabled_style,
+        )
+        self._update_disabled_style()
 
     def _update_rect(self, *args):
         self._line.rounded_rectangle = (
             self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(12)
         )
+
+    def _update_disabled_style(self, *args):
+        color = (148/255, 163/255, 184/255, 1) if self.disabled else (124/255, 77/255, 255/255, 1)
+        self.color = color
+        self._border_color.rgba = color
 
 
 Factory.register("SyncOutlineButton", cls=SyncOutlineButton)
@@ -220,6 +231,7 @@ class SyncScreen(MDScreen):
         self.server_thread = None
         self.client_thread = None
         self._qr_path = None
+        self._qr_expiry_event = None
         self._peer_dialog = None
         self._connection_dialog = None
         self._radio_manager = None
@@ -232,6 +244,15 @@ class SyncScreen(MDScreen):
         self._update_tab_buttons()
         self.refresh_conflicts()
         Clock.schedule_once(self._scroll_content_to_top, 0)
+
+        if self.session_ready:
+            payload_lbl = self.ids.get("payload_lbl")
+            session = QRManager.parse_sync_payload(payload_lbl.text) if payload_lbl else None
+            if not session or QRManager.is_expired(session):
+                self._clear_qr_expiry()
+                self.session_ready = False
+            elif self._qr_expiry_event is None:
+                self._schedule_qr_expiry(session)
 
         # Restaurer l'affichage du QR si déjà généré
         qr_img = self.ids.get("qr_img")
@@ -389,6 +410,7 @@ class SyncScreen(MDScreen):
         self, app, transport, transport_name, ip=None,
         device_name=None, fallbacks=None
     ):
+        self._clear_qr_expiry()
         self.session_ready = False
         self._qr_path = None
         payload_lbl = self.ids.get("payload_lbl")
@@ -437,6 +459,7 @@ class SyncScreen(MDScreen):
                 qr_placeholder.opacity = 1
 
         self.session_ready = True
+        self._schedule_qr_expiry(session)
         mode_messages = {
             "wifi_direct": (
                 "Wi-Fi Direct actif. Scannez le QR puis sélectionnez ce téléphone "
@@ -512,6 +535,33 @@ class SyncScreen(MDScreen):
 
         self._request_permissions(_BLUETOOTH_PERMISSIONS, permissions_ready)
 
+    def _clear_qr_expiry(self):
+        if self._qr_expiry_event:
+            self._qr_expiry_event.cancel()
+            self._qr_expiry_event = None
+
+    def _schedule_qr_expiry(self, session):
+        self._clear_qr_expiry()
+        try:
+            expires_at = datetime.fromisoformat(session["expires_at"])
+        except (KeyError, TypeError, ValueError):
+            self.session_ready = False
+            return
+        delay = max(
+            0,
+            (expires_at - datetime.now(expires_at.tzinfo)).total_seconds(),
+        )
+        self._qr_expiry_event = Clock.schedule_once(self._expire_qr, delay)
+
+    def _expire_qr(self, _dt):
+        self._qr_expiry_event = None
+        payload_lbl = self.ids.get("payload_lbl")
+        session = QRManager.parse_sync_payload(payload_lbl.text) if payload_lbl else None
+        if session and not QRManager.is_expired(session):
+            self._schedule_qr_expiry(session)
+            return
+        self.session_ready = False
+
     def toggle_server(self, instance=None):
         if self.host_starting:
             return
@@ -522,6 +572,7 @@ class SyncScreen(MDScreen):
         self.start_hosting()
 
     def stop_server(self, instance=None):
+        self._clear_qr_expiry()
         if self.server_thread:
             self.server_thread.stop()
             self.server_thread = None
@@ -982,10 +1033,22 @@ class SyncScreen(MDScreen):
 
     def copy_payload(self, instance=None):
         payload_lbl = self.ids.get("payload_lbl")
-        if not self.session_ready or not payload_lbl or not payload_lbl.text:
+        session = QRManager.parse_sync_payload(payload_lbl.text) if payload_lbl else None
+        expired = bool(session and QRManager.is_expired(session))
+        if (
+            not self.session_ready
+            or not session
+            or expired
+        ):
+            self._clear_qr_expiry()
+            self.session_ready = False
             progress_lbl = self.ids.get("progress_lbl")
             if progress_lbl:
-                progress_lbl.text = "Démarrez le serveur pour générer un code de session."
+                progress_lbl.text = (
+                    "Le QR Code a expiré. Redémarrez le serveur pour en générer un nouveau."
+                    if expired
+                    else "Démarrez le serveur pour générer un code de session."
+                )
             return
 
         Clipboard.copy(payload_lbl.text)
@@ -1087,6 +1150,7 @@ class SyncScreen(MDScreen):
         Clock.schedule_once(lambda dt: self._set_error(err_msg))
 
     def _set_error(self, err_msg):
+        self._clear_qr_expiry()
         self.server_thread = None
         self.client_thread = None
         self.host_starting = False

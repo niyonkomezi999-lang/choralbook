@@ -288,13 +288,13 @@
                                 opacity: 0
                                 source: ""
 
-                    # Bouton Copier QR ("une fois le QR code apparait")
+                    # Bouton toujours visible, activé uniquement tant que le QR est valide
                     SyncOutlineButton:
                         id: copy_payload_btn
                         text: "Copier QR"
                         size_hint_y: None
-                        height: dp(42) if root.session_ready else dp(0)
-                        opacity: 1 if root.session_ready else 0
+                        height: dp(42)
+                        opacity: 1
                         disabled: (not root.session_ready) or root.current_tab != "host"
                         on_release: root.copy_payload()
 

@@ -1,12 +1,17 @@
 #:kivy 2.3.1
+#:import C kivy.utils.get_color_from_hex
+#:import dp kivy.metrics.dp
+#:import ScrollEffect kivy.effects.scroll.ScrollEffect
 
 <RecycleScreen>
+    md_bg_color: C("#F8FAFC") if app.theme_cls.theme_style == "Light" else C("#090A0F")
+
     BoxLayout:
         orientation: "vertical"
 
-        # Toolbar
         MDTopAppBar:
-            elevation: 4
+            elevation: 0
+            md_bg_color: C("#FFFFFF") if app.theme_cls.theme_style == "Light" else C("#12141D")
             MDTopAppBarTitle:
                 text: "Corbeille"
             MDTopAppBarLeadingButtonContainer:
@@ -14,34 +19,60 @@
                     icon: "arrow-left"
                     on_release: root.go_back()
 
-        # Scrollable content area
         ScrollView:
+            do_scroll_x: False
             do_scroll_y: True
+            effect_y: ScrollEffect()
+            bar_width: dp(4)
+
             BoxLayout:
                 id: list_layout
                 orientation: "vertical"
-                spacing: dp(8)
-                padding: dp(12)
+                spacing: dp(10)
+                padding: [dp(16), dp(16), dp(16), dp(24)]
+                size_hint_x: 1
                 size_hint_y: None
                 height: self.minimum_height
 
-        # Admin actions (RM072)
         BoxLayout:
             orientation: "horizontal"
-            spacing: dp(10)
+            spacing: dp(12)
             size_hint_y: None
-            height: dp(44)
-            padding: [dp(12), 0, dp(12), 0]
+            height: dp(64)
+            padding: [dp(16), dp(8), dp(16), dp(12)]
+            canvas.before:
+                Color:
+                    rgba: C("#FFFFFF") if app.theme_cls.theme_style == "Light" else C("#12141D")
+                Rectangle:
+                    pos: self.pos
+                    size: self.size
+                Color:
+                    rgba: C("#E2E8F0") if app.theme_cls.theme_style == "Light" else C("#252A3A")
+                Line:
+                    points: [self.x, self.top, self.right, self.top]
+                    width: 1
 
             MDButton:
                 id: purge_old_btn
+                style: "tonal"
+                theme_width: "Custom"
+                size_hint_x: 1
+                height: dp(44)
                 on_release: root.do_purge_old()
+                on_kv_post: root.center_button_text(self)
                 MDButtonText:
                     text: "Purger > 30 j"
+                    font_size: "12sp"
 
             MDButton:
                 id: empty_btn
-                md_bg_color: 0.8, 0.2, 0.2, 1
+                style: "filled"
+                theme_width: "Custom"
+                size_hint_x: 1
+                height: dp(44)
+                md_bg_color: C("#DC2626") if app.theme_cls.theme_style == "Light" else C("#991B1B")
                 on_release: root.do_empty()
+                on_kv_post: root.center_button_text(self)
                 MDButtonText:
                     text: "Tout vider"
+                    font_size: "12sp"

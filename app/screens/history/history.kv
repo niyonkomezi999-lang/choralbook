@@ -1,12 +1,17 @@
 #:kivy 2.3.1
+#:import C kivy.utils.get_color_from_hex
+#:import dp kivy.metrics.dp
+#:import ScrollEffect kivy.effects.scroll.ScrollEffect
 
 <HistoryScreen>
+    md_bg_color: C("#F8FAFC") if app.theme_cls.theme_style == "Light" else C("#090A0F")
+
     BoxLayout:
         orientation: "vertical"
 
-        # Toolbar
         MDTopAppBar:
-            elevation: 4
+            elevation: 0
+            md_bg_color: C("#FFFFFF") if app.theme_cls.theme_style == "Light" else C("#12141D")
             MDTopAppBarTitle:
                 text: "Historique"
             MDTopAppBarLeadingButtonContainer:
@@ -14,13 +19,17 @@
                     icon: "arrow-left"
                     on_release: root.go_back()
 
-        # Scrollable content area
         ScrollView:
+            do_scroll_x: False
             do_scroll_y: True
+            effect_y: ScrollEffect()
+            bar_width: dp(4)
+
             BoxLayout:
                 id: content
                 orientation: "vertical"
-                spacing: dp(12)
-                padding: dp(12)
+                spacing: dp(10)
+                padding: [dp(16), dp(16), dp(16), dp(24)]
+                size_hint_x: 1
                 size_hint_y: None
                 height: self.minimum_height

@@ -1,141 +1,331 @@
 #:kivy 2.3.1
+#:import C kivy.utils.get_color_from_hex
+#:import dp kivy.metrics.dp
 
 <SettingsScreen>
+    md_bg_color: C("#F8FAFC") if app.theme_cls.theme_style == "Light" else C("#090A0F")
+
     BoxLayout:
         orientation: "vertical"
 
-        # Toolbar
         MDTopAppBar:
-            elevation: 4
+            elevation: 0
+            md_bg_color: C("#FFFFFF") if app.theme_cls.theme_style == "Light" else C("#12141D")
             MDTopAppBarTitle:
-                text: "Paramètres & Statistiques"
+                text: "Paramètres"
 
-        # Scrollable content
         ScrollView:
+            do_scroll_x: False
             do_scroll_y: True
+            bar_width: dp(4)
+
             BoxLayout:
                 orientation: "vertical"
-                spacing: dp(16)
-                padding: dp(12)
+                spacing: dp(14)
+                padding: [dp(16), dp(14), dp(16), dp(24)]
                 size_hint_y: None
                 height: self.minimum_height
 
-                # 1. Dark Mode Panel
+                BoxLayout:
+                    orientation: "vertical"
+                    size_hint_y: None
+                    height: self.minimum_height
+                    spacing: dp(3)
+
+                    MDLabel:
+                        text: "Votre espace ChoralBook"
+                        font_size: "18sp"
+                        bold: True
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
+                        theme_text_color: "Custom"
+                        text_color: C("#0F172A") if app.theme_cls.theme_style == "Light" else C("#F4F4F5")
+
+                    MDLabel:
+                        text: "Préférences, données et activité de votre chorale"
+                        font_size: "12sp"
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
+                        theme_text_color: "Custom"
+                        text_color: C("#64748B") if app.theme_cls.theme_style == "Light" else C("#8A93A8")
+
                 MDCard:
                     orientation: "horizontal"
-                    padding: dp(12)
-                    spacing: dp(10)
                     size_hint_y: None
-                    height: dp(60)
-                    radius: [dp(12), dp(12), dp(12), dp(12)]
+                    height: dp(84)
+                    padding: [dp(16), dp(12)]
+                    spacing: dp(10)
+                    radius: [dp(18)]
+                    elevation: 0
+                    md_bg_color: C("#FFFFFF") if app.theme_cls.theme_style == "Light" else C("#12141D")
 
-                    MDLabel:
-                        text: "Mode Sombre"
-                        font_style: "Title"
-                        role: "medium"
-                        bold: True
+                    MDIcon:
+                        icon: "palette-outline"
+                        size_hint: None, None
+                        size: dp(24), dp(24)
+                        pos_hint: {"center_y": 0.5}
+                        theme_icon_color: "Custom"
+                        icon_color: C("#7C4DFF")
+
+                    BoxLayout:
+                        orientation: "vertical"
+                        spacing: dp(2)
+                        pos_hint: {"center_y": 0.5}
+
+                        MDLabel:
+                            text: "Apparence"
+                            font_size: "15sp"
+                            bold: True
+                            size_hint_y: None
+                            height: dp(20)
+                            theme_text_color: "Custom"
+                            text_color: C("#0F172A") if app.theme_cls.theme_style == "Light" else C("#F4F4F5")
+
+                        MDLabel:
+                            text: "Mode clair" if app.theme_cls.theme_style == "Light" else "Mode sombre"
+                            font_size: "12sp"
+                            size_hint_y: None
+                            height: dp(18)
+                            theme_text_color: "Custom"
+                            text_color: C("#64748B") if app.theme_cls.theme_style == "Light" else C("#8A93A8")
 
                     MDIconButton:
-                        icon: "brightness-6"
+                        icon: "weather-sunny" if app.theme_cls.theme_style == "Light" else "weather-night"
+                        size_hint: None, None
+                        size: dp(44), dp(44)
+                        pos_hint: {"center_y": 0.5}
+                        theme_icon_color: "Custom"
+                        icon_color: C("#7C4DFF")
                         on_release: root.toggle_dark_mode()
 
-                # 2. Backup & Restore Panel
                 MDCard:
                     orientation: "vertical"
-                    padding: dp(12)
-                    spacing: dp(10)
                     size_hint_y: None
-                    height: dp(150)
-                    radius: [dp(12), dp(12), dp(12), dp(12)]
+                    height: dp(154)
+                    padding: [dp(16), dp(14), dp(16), dp(14)]
+                    spacing: dp(6)
+                    radius: [dp(18)]
+                    elevation: 0
+                    md_bg_color: C("#FFFFFF") if app.theme_cls.theme_style == "Light" else C("#12141D")
 
                     MDLabel:
-                        text: "Sauvegarde & Restauration"
-                        font_style: "Title"
-                        role: "medium"
+                        text: "Activité de la chorale"
+                        font_size: "15sp"
                         bold: True
+                        size_hint_y: None
+                        height: dp(24)
+                        theme_text_color: "Custom"
+                        text_color: C("#0F172A") if app.theme_cls.theme_style == "Light" else C("#F4F4F5")
+
+                    BoxLayout:
+                        orientation: "horizontal"
+                        size_hint_y: None
+                        height: dp(28)
+                        spacing: dp(8)
+
+                        MDIcon:
+                            icon: "music-note"
+                            size_hint: None, 1
+                            width: dp(24)
+                            pos_hint: {"center_y": 0.5}
+                            theme_icon_color: "Custom"
+                            icon_color: C("#7C4DFF")
+
+                        MDLabel:
+                            text: "Chants actifs"
+                            font_size: "13sp"
+                            theme_text_color: "Custom"
+                            text_color: C("#64748B") if app.theme_cls.theme_style == "Light" else C("#8A93A8")
+
+                        MDLabel:
+                            id: stats_songs
+                            text: "--"
+                            font_size: "14sp"
+                            bold: True
+                            halign: "right"
+                            size_hint_x: None
+                            width: dp(42)
+                            theme_text_color: "Custom"
+                            text_color: C("#0F172A") if app.theme_cls.theme_style == "Light" else C("#F4F4F5")
+
+                    BoxLayout:
+                        orientation: "horizontal"
+                        size_hint_y: None
+                        height: dp(28)
+                        spacing: dp(8)
+
+                        MDIcon:
+                            icon: "shape-outline"
+                            size_hint: None, 1
+                            width: dp(24)
+                            pos_hint: {"center_y": 0.5}
+                            theme_icon_color: "Custom"
+                            icon_color: C("#7C4DFF")
+
+                        MDLabel:
+                            text: "Catégories"
+                            font_size: "13sp"
+                            theme_text_color: "Custom"
+                            text_color: C("#64748B") if app.theme_cls.theme_style == "Light" else C("#8A93A8")
+
+                        MDLabel:
+                            id: stats_categories
+                            text: "--"
+                            font_size: "14sp"
+                            bold: True
+                            halign: "right"
+                            size_hint_x: None
+                            width: dp(42)
+                            theme_text_color: "Custom"
+                            text_color: C("#0F172A") if app.theme_cls.theme_style == "Light" else C("#F4F4F5")
+
+                    BoxLayout:
+                        orientation: "horizontal"
+                        size_hint_y: None
+                        height: dp(28)
+                        spacing: dp(8)
+
+                        MDIcon:
+                            icon: "calendar-month"
+                            size_hint: None, 1
+                            width: dp(24)
+                            pos_hint: {"center_y": 0.5}
+                            theme_icon_color: "Custom"
+                            icon_color: C("#7C4DFF")
+
+                        MDLabel:
+                            text: "Programmes"
+                            font_size: "13sp"
+                            theme_text_color: "Custom"
+                            text_color: C("#64748B") if app.theme_cls.theme_style == "Light" else C("#8A93A8")
+
+                        MDLabel:
+                            id: stats_programs
+                            text: "--"
+                            font_size: "14sp"
+                            bold: True
+                            halign: "right"
+                            size_hint_x: None
+                            width: dp(42)
+                            theme_text_color: "Custom"
+                            text_color: C("#0F172A") if app.theme_cls.theme_style == "Light" else C("#F4F4F5")
+
+                MDCard:
+                    orientation: "vertical"
+                    size_hint_y: None
+                    height: self.minimum_height
+                    padding: [dp(16), dp(14), dp(16), dp(14)]
+                    spacing: dp(8)
+                    radius: [dp(18)]
+                    elevation: 0
+                    md_bg_color: C("#FFFFFF") if app.theme_cls.theme_style == "Light" else C("#12141D")
+
+                    MDLabel:
+                        text: "Sauvegarde des données"
+                        font_size: "15sp"
+                        bold: True
+                        size_hint_y: None
+                        height: dp(22)
+                        theme_text_color: "Custom"
+                        text_color: C("#0F172A") if app.theme_cls.theme_style == "Light" else C("#F4F4F5")
 
                     MDLabel:
                         id: backup_status
-                        text: "Dernière opération: --"
-                        font_style: "Label"
-                        theme_text_color: "Hint"
+                        text: "Vos chants et programmes restent sur cet appareil."
+                        font_size: "11sp"
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
+                        theme_text_color: "Custom"
+                        text_color: C("#64748B") if app.theme_cls.theme_style == "Light" else C("#8A93A8")
 
                     BoxLayout:
                         orientation: "horizontal"
-                        spacing: dp(10)
+                        size_hint_y: None
+                        height: dp(48)
+                        padding: [dp(4), 0]
+                        spacing: dp(12)
 
                         MDButton:
                             style: "elevated"
+                            size_hint_x: None
+                            width: (self.parent.width - dp(20)) / 2
+                            height: dp(44)
                             on_release: root.create_backup()
+                            on_kv_post: root.center_action_button_text(self)
                             MDButtonText:
-                                text: "Créer Sauvegarde"
+                                text: "Créer une copie"
+                                font_size: "12sp"
+                                adaptive_size: True
+                                halign: "center"
+                                valign: "center"
 
                         MDButton:
                             style: "elevated"
+                            size_hint_x: None
+                            width: (self.parent.width - dp(20)) / 2
+                            height: dp(44)
                             on_release: root.restore_backup()
+                            on_kv_post: root.center_action_button_text(self)
                             MDButtonText:
-                                text: "Restaurer Sauvegarde"
+                                text: "Restaurer"
+                                font_size: "12sp"
+                                adaptive_size: True
+                                halign: "center"
+                                valign: "center"
 
-                # 3. Statistics Panel
                 MDCard:
                     orientation: "vertical"
-                    padding: dp(12)
+                    size_hint_y: None
+                    height: self.minimum_height
+                    padding: [dp(16), dp(14), dp(16), dp(14)]
                     spacing: dp(8)
-                    size_hint_y: None
-                    height: dp(160)
-                    radius: [dp(12), dp(12), dp(12), dp(12)]
-
-                    MDLabel:
-                        text: "Statistiques Chorale active"
-                        font_style: "Title"
-                        role: "medium"
-                        bold: True
-
-                    MDLabel:
-                        id: stats_songs
-                        text: "Nombre de chants: --"
-                        font_style: "Body"
-                        role: "medium"
-
-                    MDLabel:
-                        id: stats_categories
-                        text: "Nombre de catégories: --"
-                        font_style: "Body"
-                        role: "medium"
-
-                    MDLabel:
-                        id: stats_programs
-                        text: "Nombre de programmes: --"
-                        font_style: "Body"
-                        role: "medium"
-
-                # 4. Navigation card (Corbeille / Historique)
-                MDCard:
-                    orientation: "vertical"
-                    padding: dp(12)
-                    spacing: dp(10)
-                    size_hint_y: None
-                    height: dp(120)
-                    radius: [dp(12), dp(12), dp(12), dp(12)]
+                    radius: [dp(18)]
+                    elevation: 0
+                    md_bg_color: C("#FFFFFF") if app.theme_cls.theme_style == "Light" else C("#12141D")
 
                     MDLabel:
                         text: "Gestion avancée"
-                        font_style: "Title"
-                        role: "medium"
+                        font_size: "15sp"
                         bold: True
+                        size_hint_y: None
+                        height: dp(22)
+                        theme_text_color: "Custom"
+                        text_color: C("#0F172A") if app.theme_cls.theme_style == "Light" else C("#F4F4F5")
 
                     BoxLayout:
                         orientation: "horizontal"
-                        spacing: dp(10)
+                        size_hint_y: None
+                        height: dp(48)
+                        padding: [dp(4), 0]
+                        spacing: dp(12)
 
                         MDButton:
                             style: "elevated"
+                            size_hint_x: None
+                            width: (self.parent.width - dp(20)) / 2
+                            height: dp(44)
                             on_release: root.open_recycle()
+                            on_kv_post: root.center_action_button_text(self)
                             MDButtonText:
                                 text: "Corbeille"
+                                font_size: "12sp"
+                                adaptive_size: True
+                                halign: "center"
+                                valign: "center"
 
                         MDButton:
                             style: "elevated"
+                            size_hint_x: None
+                            width: (self.parent.width - dp(20)) / 2
+                            height: dp(44)
                             on_release: root.open_history()
+                            on_kv_post: root.center_action_button_text(self)
                             MDButtonText:
                                 text: "Historique"
+                                font_size: "12sp"
+                                adaptive_size: True
+                                halign: "center"
+                                valign: "center"

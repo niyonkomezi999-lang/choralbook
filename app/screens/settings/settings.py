@@ -7,6 +7,7 @@ Structure : screens/settings/ (Doc 10 §5)
 
 from kivymd.uix.screen import MDScreen
 from kivy.app import App
+from kivy.clock import Clock
 import os
 import shutil
 from datetime import datetime
@@ -57,15 +58,27 @@ class SettingsScreen(MDScreen):
         stats_categories = self.ids.get("stats_categories")
         stats_programs = self.ids.get("stats_programs")
         if stats_songs:
-            stats_songs.text = f"Nombre de chants actifs: {len(songs)}"
+            stats_songs.text = str(len(songs))
         if stats_categories:
-            stats_categories.text = f"Nombre de catégories: {len(categories)}"
+            stats_categories.text = str(len(categories))
         if stats_programs:
-            stats_programs.text = f"Nombre de programmes: {programs_count}"
+            stats_programs.text = str(programs_count)
 
     def toggle_dark_mode(self, instance=None):
         app = App.get_running_app()
         self.theme_mgr.toggle_theme(app)
+
+    def center_action_button_text(self, button, *args):
+        button.bind(width=self._center_action_button_text)
+        Clock.schedule_once(
+            lambda _dt: self._center_action_button_text(button), 0.21
+        )
+
+    @staticmethod
+    def _center_action_button_text(button, *_args):
+        label = getattr(button, "_button_text", None)
+        if label:
+            label.x = (button.width - label.width) / 2
 
     def create_backup(self, instance=None):
         db_path = AppConfig.get_db_path()

@@ -6,8 +6,12 @@ Structure : screens/history/ (Doc 10 §5)
 """
 
 from kivymd.uix.screen import MDScreen
-from kivymd.uix.label import MDLabel
+from kivymd.uix.card import MDCard
+from kivymd.uix.label import MDIcon, MDLabel
 from kivy.app import App
+from kivy.metrics import dp
+from kivy.uix.boxlayout import BoxLayout
+from kivy.utils import get_color_from_hex
 from app.services.song_service import SongService
 from app.sync.conflict import ConflictManager
 from app.core.choir_manager import CurrentChoirManager
@@ -40,38 +44,135 @@ class HistoryScreen(MDScreen):
         if not app.current_choir:
             return
 
-        # Activity log
-        content.add_widget(MDLabel(text="Activité de la chorale", font_style="Title", bold=True))
+        colors = self._colors()
+        content.add_widget(MDLabel(
+            text="Suivez les changements et les échanges de votre chorale.",
+            size_hint_y=None,
+            height=dp(22),
+            font_size="12sp",
+            theme_text_color="Custom",
+            text_color=colors["muted"],
+        ))
+
         logs = self.song_service.get_activity_logs(app.current_choir.id)
         if logs:
-            for log in logs[:30]:
-                content.add_widget(MDLabel(
-                    text=f"{log['created_at']} — {log['user_name'] or '?'}: {log['action']} ({log['object_type']})",
-                    font_style="Label", theme_text_color="Secondary"))
+            activity_rows = [
+                f"{log['action']} ({log['object_type']})\n"
+                f"{log['created_at']} · {log['user_name'] or '?'}"
+                for log in logs[:30]
+            ]
         else:
-            content.add_widget(MDLabel(text="Aucune activité enregistrée.", font_style="Label", theme_text_color="Secondary"))
+            activity_rows = ["Aucune activité enregistrée."]
+        self._add_section(
+            content, "Activité de la chorale", "history", activity_rows
+        )
 
-        # Sync history
-        content.add_widget(MDLabel(text="Synchronisations", font_style="Title", bold=True))
         syncs = self.song_service.get_sync_history(app.current_choir.id)
         if syncs:
-            for s in syncs:
-                content.add_widget(MDLabel(
-                    text=f"{s['finished_at']} — +{s['added_count']} / ~{s['updated_count']} / conflits {s['conflict_count']}",
-                    font_style="Label", theme_text_color="Secondary"))
+            sync_rows = [
+                f"+{sync['added_count']} ajoutés · "
+                f"~{sync['updated_count']} modifiés\n"
+                f"{sync['finished_at']} · {sync['conflict_count']} conflits"
+                for sync in syncs
+            ]
         else:
-            content.add_widget(MDLabel(text="Aucune synchronisation enregistrée.", font_style="Label", theme_text_color="Secondary"))
+            sync_rows = ["Aucune synchronisation enregistrée."]
+        self._add_section(content, "Synchronisations", "sync", sync_rows)
 
-        # Pending conflicts
-        content.add_widget(MDLabel(text="Conflits en attente", font_style="Title", bold=True))
         conflicts = self.conflict_mgr.get_pending_conflicts()
         if conflicts:
-            for c in conflicts:
-                content.add_widget(MDLabel(
-                    text=f"{c['type']} — {c['object_uuid'][:8]} ({c['status']})",
-                    font_style="Label", theme_text_color="Error"))
+            error_color = colors["error"]
+            conflict_rows = [
+                (f"{conflict['type']}\n"
+                 f"{conflict['object_uuid'][:8]} · {conflict['status']}",
+                 error_color)
+                for conflict in conflicts
+            ]
         else:
-            content.add_widget(MDLabel(text="Aucun conflit en attente.", font_style="Label", theme_text_color="Secondary"))
+            conflict_rows = ["Aucun conflit en attente."]
+        self._add_section(
+            content, "Conflits en attente", "alert-circle-outline",
+            conflict_rows,
+        )
+
+    @staticmethod
+    def _colors():
+        is_dark = App.get_running_app().theme_cls.theme_style == "Dark"
+        return {
+            "title": get_color_from_hex("#F4F4F5" if is_dark else "#0F172A"),
+            "text": get_color_from_hex("#C4C8D4" if is_dark else "#475569"),
+            "muted": get_color_from_hex("#8A93A8" if is_dark else "#64748B"),
+            "card": get_color_from_hex("#12141D" if is_dark else "#FFFFFF"),
+            "error": get_color_from_hex("#F87171" if is_dark else "#DC2626"),
+        }
+
+    def _add_section(self, content, title, icon, rows):
+        colors = self._colors()
+        heading = BoxLayout(
+            orientation="horizontal",
+            size_hint_y=None,
+            height=dp(28),
+            spacing=dp(8),
+        )
+        heading.add_widget(MDIcon(
+            icon=icon,
+            size_hint=(None, None),
+            size=(dp(20), dp(20)),
+            pos_hint={"center_y": 0.5},
+            theme_icon_color="Custom",
+            icon_color=get_color_from_hex("#7C4DFF"),
+        ))
+        heading.add_widget(MDLabel(
+            text=title,
+            font_size="16sp",
+            bold=True,
+            theme_text_color="Custom",
+            text_color=colors["title"],
+        ))
+        content.add_widget(heading)
+
+        card = MDCard(
+            orientation="vertical",
+            size_hint=(1, None),
+            height=dp(1),
+            padding=[dp(14), dp(12), dp(14), dp(12)],
+            spacing=dp(8),
+            radius=[dp(16)],
+            elevation=0,
+            md_bg_color=colors["card"],
+        )
+        card.bind(minimum_height=card.setter("height"))
+
+        for row in rows:
+            if isinstance(row, tuple):
+                text, text_color = row
+            else:
+                text = row
+                text_color = colors["muted"] if text.startswith("Aucune") or text.startswith("Aucun") else colors["text"]
+
+            label = MDLabel(
+                text=text,
+                size_hint_y=None,
+                height=dp(28),
+                font_size="12sp",
+                theme_text_color="Custom",
+                text_color=text_color,
+                halign="left",
+                valign="middle",
+            )
+            label.bind(width=self._update_row_text_size)
+            label.bind(texture_size=self._update_row_height)
+            card.add_widget(label)
+
+        content.add_widget(card)
+
+    @staticmethod
+    def _update_row_text_size(label, width):
+        label.text_size = (width, None)
+
+    @staticmethod
+    def _update_row_height(label, texture_size):
+        label.height = max(dp(24), texture_size[1] + dp(6))
 
     def go_back(self, *args):
         App.get_running_app().goto_tab("settings")
