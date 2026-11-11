@@ -7,19 +7,27 @@ Structure : screens/program_detail/
 from kivymd.uix.screen import MDScreen
 from kivymd.uix.button import MDButton, MDButtonText, MDIconButton
 from kivymd.uix.label import MDIcon
-from kivymd.uix.dialog import MDDialog, MDDialogButtonContainer, MDDialogHeadlineText, MDDialogSupportingText
+from kivymd.uix.dialog import (
+    MDDialog, MDDialogButtonContainer, MDDialogContentContainer,
+    MDDialogHeadlineText, MDDialogSupportingText
+)
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.anchorlayout import AnchorLayout
 from kivy.uix.button import Button
 from kivy.uix.label import Label
 from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.modalview import ModalView
+from kivy.uix.spinner import Spinner
+from kivy.uix.textinput import TextInput
 from kivy.graphics import Color, RoundedRectangle, Line
 from kivy.app import App
 from kivy.metrics import dp
+from app.core.exceptions import ChoralBookError
 from app.services.program_service import ProgramService
 from app.services.choir_service import ChoirService
-from app.core.constants import ROLE_ADMIN, ROLE_CHOIR_MASTER
+from app.core.constants import ROLE_ADMIN
+from app.repositories.user_repository import UserRepository
+from app.sync.signatures import DeviceKeyStore
 from app.themes.theme_manager import ThemeManager
 from app.widgets.song_card import (
     C_TITLE_LIGHT, C_TITLE_DARK,
@@ -466,14 +474,19 @@ class ProgramDetailScreen(MDScreen):
                 del_btn.disabled = True
             return
 
-        # Seuls ADMIN / CHEF_DE_CHŒUR peuvent modifier ou supprimer.
-        can_write = False
         current_user = getattr(app, "current_user", None)
         current_choir = getattr(app, "current_choir", None)
-
-        if current_user and current_choir:
-            role = self.choir_service.get_user_role(current_choir.id, current_user.id)
-            can_write = role in [ROLE_ADMIN, ROLE_CHOIR_MASTER]
+        role = (
+            self.choir_service.get_user_role(current_choir.id, current_user.id)
+            if current_user and current_choir else None
+        )
+        can_write = bool(
+            current_user and current_choir
+            and self.program_service.can_edit_program(
+                prog.id, current_user.id,
+                getattr(app, "local_device_uuid", None)
+            )
+        )
 
         if edit_btn:
             edit_btn.disabled = not can_write
@@ -482,12 +495,58 @@ class ProgramDetailScreen(MDScreen):
         if toolbar_title:
             toolbar_title.text = prog.title
 
+        is_dark = getattr(ThemeManager(), "theme_style", "Light") == "Dark"
+
         # 1. Carte récapitulative
         info_card = ProgramInfoCard(program=prog)
         content.add_widget(info_card)
 
+        owner = UserRepository().get_by_id(prog.owner_id) if prog.owner_id else None
+        owner_name = owner.name if owner else "Inconnu"
+        owner_lbl = Label(
+            text=f"Propriétaire : {owner_name}",
+            font_size="14sp",
+            bold=True,
+            color=C_TITLE_DARK if is_dark else C_TITLE_LIGHT,
+            size_hint_y=None,
+            height=dp(24),
+            halign="left",
+            valign="center",
+        )
+        owner_lbl.bind(size=owner_lbl.setter("text_size"))
+        content.add_widget(owner_lbl)
+
+        if not can_write:
+            read_only_lbl = Label(
+                text="Consultation en lecture seule. Seul le propriétaire peut modifier ce programme.",
+                font_size="12sp",
+                color=C_TEXT_MUTED_DARK if is_dark else C_TEXT_MUTED_LIGHT,
+                size_hint_y=None,
+                height=dp(36),
+                halign="left",
+                valign="center",
+            )
+            read_only_lbl.bind(size=read_only_lbl.setter("text_size"))
+            content.add_widget(read_only_lbl)
+
+        ownership_actions = BoxLayout(
+            orientation="horizontal",
+            spacing=dp(8),
+            size_hint_y=None,
+            height=dp(44),
+        )
+        if can_write:
+            ownership_actions.add_widget(self._ownership_button(
+                "Transférer", lambda *_: self._show_ownership_dialog()
+            ))
+        if role == ROLE_ADMIN:
+            ownership_actions.add_widget(self._ownership_button(
+                "Récupérer", lambda *_: self._show_ownership_dialog(recover=True)
+            ))
+        if ownership_actions.children:
+            content.add_widget(ownership_actions)
+
         # 2. Titre de section "ORDRE DES CHANTS"
-        is_dark = (getattr(ThemeManager(), "theme_style", "Light") == "Dark")
         sec_title = Label(
             text="ORDRE DES CHANTS",
             font_size="12sp",
@@ -556,8 +615,11 @@ class ProgramDetailScreen(MDScreen):
 
         def _do_delete():
             try:
-                self.program_service.delete_program(prog.id, current_user.id)
-            except Exception as e:
+                self.program_service.delete_program(
+                    prog.id, current_user.id,
+                    getattr(app, "local_device_uuid", None)
+                )
+            except (ChoralBookError, ValueError) as e:
                 self._show_error(str(e))
                 return
             if hasattr(app, "go_back"):
@@ -571,6 +633,117 @@ class ProgramDetailScreen(MDScreen):
     def _dismiss_dialog(self):
         if self._dialog:
             self._dialog.dismiss()
+            self._dialog = None
+
+    @staticmethod
+    def _ownership_button(text, on_release):
+        button = MDButton(
+            style="outlined",
+            size_hint=(None, None),
+            width=dp(130),
+            height=dp(40),
+            on_release=on_release,
+        )
+        button.add_widget(MDButtonText(text=text))
+        return button
+
+    def _show_ownership_dialog(self, recover=False):
+        app = App.get_running_app()
+        program = getattr(app, "current_program", None)
+        current_user = getattr(app, "current_user", None)
+        current_choir = getattr(app, "current_choir", None)
+        if not program or not current_user or not current_choir:
+            return
+
+        eligible_members = []
+        key_store = DeviceKeyStore()
+        for user, _, _ in self.choir_service.get_members(current_choir.id):
+            if user.id != program.owner_id and key_store.get_user_public_identity(user.id):
+                eligible_members.append(user)
+        if not eligible_members:
+            self._show_error(
+                "Aucun autre membre n'a encore enrôlé une clé d'appareil. "
+                "Effectuez d'abord une synchronisation approuvée avec son appareil."
+            )
+            return
+
+        member_labels = {
+            f"{user.name} — {user.uuid[:8]}": user.id
+            for user in eligible_members
+        }
+        chooser = Spinner(
+            text=next(iter(member_labels)),
+            values=tuple(member_labels),
+            size_hint_y=None,
+            height=dp(44),
+        )
+        reason_input = None
+        content_height = dp(54)
+        content = BoxLayout(
+            orientation="vertical",
+            spacing=dp(8),
+            padding=[dp(12), dp(6), dp(12), dp(6)],
+            size_hint_y=None,
+        )
+        content.add_widget(chooser)
+        if recover:
+            reason_input = TextInput(
+                hint_text="Motif obligatoire de la récupération",
+                multiline=False,
+                size_hint_y=None,
+                height=dp(44),
+            )
+            content.add_widget(reason_input)
+            content_height += dp(52)
+        content.height = content_height
+        title = "Récupérer la propriété" if recover else "Transférer la propriété"
+        self._dismiss_dialog()
+        self._dialog = MDDialog(
+            MDDialogHeadlineText(text=title),
+            MDDialogSupportingText(
+                text="Seuls les membres disposant d'une clé enrôlée sont proposés."
+            ),
+            MDDialogContentContainer(content),
+            MDDialogButtonContainer(
+                self._create_dialog_button("Annuler", self._dismiss_dialog),
+                self._create_dialog_button(
+                    "Confirmer",
+                    lambda *_: self._submit_ownership_change(
+                        member_labels[chooser.text], recover,
+                        reason_input.text.strip() if reason_input else None
+                    ),
+                ),
+            ),
+        )
+        self._dialog.open()
+
+    def _submit_ownership_change(self, new_owner_id, recover, reason):
+        app = App.get_running_app()
+        program = getattr(app, "current_program", None)
+        current_user = getattr(app, "current_user", None)
+        if not program or not current_user:
+            return
+        if recover and not reason:
+            self._dismiss_dialog()
+            self._show_error("Un motif est obligatoire pour récupérer la propriété.")
+            return
+        self._dismiss_dialog()
+        try:
+            if recover:
+                self.program_service.recover_ownership(
+                    program.id, new_owner_id, current_user.id, reason,
+                    getattr(app, "local_device_uuid", None)
+                )
+            else:
+                self.program_service.transfer_ownership(
+                    program.id, new_owner_id, current_user.id,
+                    getattr(app, "local_device_uuid", None)
+                )
+        except (ChoralBookError, ValueError) as exc:
+            self._show_error(str(exc))
+            return
+        app.current_program = self.program_service.get_program(program.id)
+        self.on_pre_enter()
 
     def _create_dialog_button(self, text, on_release):
         btn = MDButton(on_release=on_release)

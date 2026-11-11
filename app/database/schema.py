@@ -41,6 +41,21 @@ CREATE_TABLES_SQL = [
         UNIQUE(choir_id, user_id)
     );
     """,
+
+    # Device keys are paired during an approved offline synchronization session.
+    """
+    CREATE TABLE IF NOT EXISTS user_device_keys (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        device_uuid TEXT NOT NULL,
+        public_key TEXT NOT NULL,
+        private_key TEXT,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        UNIQUE(user_id, device_uuid),
+        UNIQUE(public_key)
+    );
+    """,
     
     # 4. Table categories
     """
@@ -122,17 +137,40 @@ CREATE_TABLES_SQL = [
         expiration_date DATE,
         status TEXT NOT NULL CHECK(status IN ('PRIVATE', 'SHARED', 'OFFICIAL', 'ARCHIVED')),
         created_by INTEGER,
+        owner_id INTEGER,
+        owner_public_key TEXT,
+        signature_public_key TEXT,
+        owner_signature TEXT,
+        ownership_generation INTEGER NOT NULL DEFAULT 1,
+        is_deleted INTEGER NOT NULL DEFAULT 0 CHECK(is_deleted IN (0, 1)),
+        last_synced_at DATETIME,
         updated_by INTEGER,
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         version INTEGER NOT NULL DEFAULT 1,
         updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (choir_id) REFERENCES choirs(id) ON DELETE CASCADE,
         FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+        FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE SET NULL,
         FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
     );
     """,
+
+    # 9. Functions are scoped to one choir; program_songs retain a name snapshot.
+    """
+    CREATE TABLE IF NOT EXISTS program_functions (
+        uuid TEXT PRIMARY KEY,
+        choir_id INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        created_by INTEGER,
+        is_archived INTEGER NOT NULL DEFAULT 0 CHECK(is_archived IN (0, 1)),
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (choir_id) REFERENCES choirs(id) ON DELETE CASCADE,
+        FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+        UNIQUE(choir_id, name COLLATE NOCASE)
+    );
+    """,
     
-    # 9. Table program_songs
+    # 10. Table program_songs
     """
     CREATE TABLE IF NOT EXISTS program_songs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -140,9 +178,26 @@ CREATE_TABLES_SQL = [
         song_id INTEGER NOT NULL,
         position INTEGER NOT NULL,
         function TEXT NOT NULL, -- Entrance, Gloria, etc.
+        function_uuid TEXT,
         FOREIGN KEY (program_id) REFERENCES programs(id) ON DELETE CASCADE,
         FOREIGN KEY (song_id) REFERENCES songs(id) ON DELETE CASCADE,
+        FOREIGN KEY (function_uuid) REFERENCES program_functions(uuid) ON DELETE SET NULL,
         UNIQUE(program_id, position)
+    );
+    """,
+
+    # Ownership and content changes are kept separately from the live program row.
+    """
+    CREATE TABLE IF NOT EXISTS program_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        program_uuid TEXT NOT NULL,
+        version INTEGER NOT NULL,
+        ownership_generation INTEGER NOT NULL,
+        action TEXT NOT NULL,
+        actor_id INTEGER,
+        data TEXT NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE SET NULL
     );
     """,
     

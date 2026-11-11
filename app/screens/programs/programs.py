@@ -18,7 +18,6 @@ from kivy.metrics import dp
 from app.services.program_service import ProgramService
 from app.services.song_service import SongService
 from app.services.choir_service import ChoirService
-from app.core.constants import ROLE_ADMIN, ROLE_CHOIR_MASTER
 from app.core.choir_manager import CurrentChoirManager
 from app.screens.home.home import MDFabButton
 from app.themes.theme_manager import ThemeManager
@@ -210,16 +209,17 @@ class ProgramsScreen(MDScreen):
 
     def on_pre_enter(self, *args):
         app = App.get_running_app()
-        can_edit = False
+        can_create = False
         current_choir = getattr(app, "current_choir", None)
         current_user = getattr(app, "current_user", None)
         if current_choir and current_user:
-            role = self.choir_service.get_user_role(current_choir.id, current_user.id)
-            can_edit = role in [ROLE_ADMIN, ROLE_CHOIR_MASTER]
+            can_create = self.choir_service.get_user_role(
+                current_choir.id, current_user.id
+            ) is not None
         fab = self.ids.get("fab")
         if fab:
-            fab.disabled = not can_edit
-            fab.opacity = 1 if can_edit else 0
+            fab.disabled = not can_create
+            fab.opacity = 1 if can_create else 0
 
         # Forcer l'onglet "À venir" actif par défaut
         self.show_archived = False

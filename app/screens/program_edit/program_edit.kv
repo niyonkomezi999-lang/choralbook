@@ -63,6 +63,7 @@
 
             # Top Save Action Button
             MDButton:
+                id: save_btn_top
                 style: "filled"
                 size_hint: (None, None)
                 height: dp(38)
@@ -145,6 +146,7 @@
 
                         MDIconButton:
                             icon: "calendar-month"
+                            id: calendar_btn
                             theme_icon_color: "Custom"
                             icon_color: C('#7C4DFF')
                             size_hint: (None, None)
@@ -163,6 +165,7 @@
                             pos_hint: {"center_y": .5}
 
                         MDButton:
+                            id: pick_date_btn
                             style: "outlined"
                             size_hint: (None, None)
                             height: dp(38)
@@ -313,6 +316,7 @@
 
                 # ── Bottom Action Button ──
                 MDButton:
+                    id: save_btn_bottom
                     style: "filled"
                     size_hint_y: None
                     height: dp(48)

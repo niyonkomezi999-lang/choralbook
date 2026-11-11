@@ -51,25 +51,53 @@ class CatalogComparer:
         } for c in categories_list]
 
         programs_list = program_repo.get_by_choir(choir_id)
-        programs_manifest = [{
-            "uuid": p.uuid,
-            "title": p.title,
-            "description": p.description,
-            "event_date": p.event_date,
-            "expiration_date": p.expiration_date,
-            "status": p.status,
-            "version": p.version,
-            "created_at": p.created_at,
-            "songs": [{
-                "song_uuid": song.uuid,
-                "position": position,
-                "function": function
-            } for song, position, function in p.songs]
-        } for p in programs_list]
+        programs_manifest = []
+        for program in programs_list:
+            program_history = program_repo.get_history(program.uuid)
+            transfer = next((
+                item for item in reversed(program_history)
+                if item["action"] in ("TRANSFERRED", "RECOVERED")
+                and item["ownership_generation"] == program.ownership_generation
+            ), None)
+            programs_manifest.append({
+                "uuid": program.uuid,
+                "title": program.title,
+                "description": program.description,
+                "event_date": program.event_date,
+                "expiration_date": program.expiration_date,
+                "status": program.status,
+                "version": program.version,
+                "owner_uuid": program.owner_uuid,
+                "owner_public_key": program.owner_public_key,
+                "ownership_generation": program.ownership_generation,
+                "is_deleted": program.is_deleted,
+                "transfer_from_uuid": (
+                    transfer["data"].get("actor_uuid") if transfer else None
+                ),
+                "created_at": program.created_at,
+                "songs": [{
+                    "song_uuid": song.uuid,
+                    "position": position,
+                    "function": function,
+                    "function_uuid": program.function_uuids.get(position)
+                } for song, position, function in program.songs]
+            })
+
+        users_by_id = {
+            row["id"]: row["uuid"]
+            for row in program_repo.db.fetch_all("SELECT id, uuid FROM users")
+        }
+        functions_manifest = [{
+            "uuid": row["uuid"],
+            "name": row["name"],
+            "is_archived": row["is_archived"],
+            "created_by_uuid": users_by_id.get(row["created_by"])
+        } for row in program_repo.get_functions(choir_id, include_archived=True)]
 
         return {
             "songs": songs_manifest,
             "categories": categories_manifest,
+            "functions": functions_manifest,
             "programs": programs_manifest
         }
 
@@ -94,6 +122,8 @@ class CatalogComparer:
             "merge_songs": [],
             "pull_categories": [],
             "push_categories": [],
+            "pull_functions": [],
+            "push_functions": [],
             "pull_programs": [],
             "push_programs": []
         }
@@ -156,6 +186,28 @@ class CatalogComparer:
                 result["pull_categories"].append(uuid)
                 result["push_categories"].append(uuid)
 
+        local_functions = {
+            item["uuid"]: item for item in local_manifest.get("functions", [])
+        }
+        remote_functions = {
+            item["uuid"]: item for item in remote_manifest.get("functions", [])
+        }
+        for function_uuid in set(local_functions) | set(remote_functions):
+            local_function = local_functions.get(function_uuid)
+            remote_function = remote_functions.get(function_uuid)
+            if local_function is None:
+                result["pull_functions"].append(function_uuid)
+            elif remote_function is None:
+                result["push_functions"].append(function_uuid)
+            elif any(
+                local_function.get(field) != remote_function.get(field)
+                for field in ("name", "is_archived")
+            ):
+                if local_function.get("created_by_uuid") == local_manifest.get("user_uuid"):
+                    result["push_functions"].append(function_uuid)
+                elif remote_function.get("created_by_uuid") == remote_manifest.get("user_uuid"):
+                    result["pull_functions"].append(function_uuid)
+
         # --- COMPARE PROGRAMS ---
         local_progs = {p["uuid"]: p for p in local_manifest.get("programs", [])}
         remote_progs = {p["uuid"]: p for p in remote_manifest.get("programs", [])}
@@ -164,26 +216,84 @@ class CatalogComparer:
             local_p = local_progs.get(uuid)
             remote_p = remote_progs.get(uuid)
 
+            if (
+                local_p and local_p.get("status") == "PRIVATE"
+                or remote_p and remote_p.get("status") == "PRIVATE"
+            ):
+                continue
+
             if local_p and remote_p:
+                local_generation = local_p.get("ownership_generation", 1)
+                remote_generation = remote_p.get("ownership_generation", 1)
+                local_owner = local_p.get("owner_uuid")
+                remote_owner = remote_p.get("owner_uuid")
+                local_is_authoritative = local_owner == local_manifest.get("user_uuid")
+                remote_is_authoritative = remote_owner == remote_manifest.get("user_uuid")
+
+                if local_generation != remote_generation:
+                    remote_transfer_by_peer = (
+                        remote_p.get("transfer_from_uuid") == remote_manifest.get("user_uuid")
+                    )
+                    local_transfer_by_peer = (
+                        local_p.get("transfer_from_uuid") == local_manifest.get("user_uuid")
+                    )
+                    if remote_generation > local_generation and (
+                        remote_is_authoritative or remote_transfer_by_peer
+                    ):
+                        result["pull_programs"].append(uuid)
+                    elif local_generation > remote_generation and (
+                        local_is_authoritative or local_transfer_by_peer
+                    ):
+                        result["push_programs"].append(uuid)
+                    continue
+                if local_owner != remote_owner:
+                    continue
+                if not local_is_authoritative and not remote_is_authoritative:
+                    continue
+
                 local_version = local_p.get("version", 1)
                 remote_version = remote_p.get("version", 1)
                 if local_version < remote_version:
-                    result["pull_programs"].append(uuid)
+                    if remote_is_authoritative:
+                        result["pull_programs"].append(uuid)
                 elif local_version > remote_version:
-                    result["push_programs"].append(uuid)
+                    if local_is_authoritative:
+                        result["push_programs"].append(uuid)
                 elif any(
                     local_p.get(field) != remote_p.get(field)
                     for field in (
                         "title", "description", "event_date", "expiration_date",
-                        "status", "songs"
+                        "status", "songs", "owner_uuid", "ownership_generation",
+                        "is_deleted"
+                    )
+                ):
+                    if local_is_authoritative and remote_is_authoritative:
+                        result["pull_programs"].append(uuid)
+                        result["push_programs"].append(uuid)
+                    elif remote_is_authoritative:
+                        result["pull_programs"].append(uuid)
+                    elif local_is_authoritative:
+                        result["push_programs"].append(uuid)
+            elif local_p:
+                if (
+                    local_p.get("status") != "PRIVATE"
+                    and (
+                        local_p.get("owner_uuid") == local_manifest.get("user_uuid")
+                        or local_p.get("transfer_from_uuid")
+                        == local_manifest.get("user_uuid")
+                    )
+                ):
+                    result["push_programs"].append(uuid)
+            elif remote_p:
+                if (
+                    remote_p.get("status") != "PRIVATE"
+                    and (
+                        remote_p.get("owner_uuid") == remote_manifest.get("user_uuid")
+                        or remote_p.get("transfer_from_uuid")
+                        == remote_manifest.get("user_uuid")
                     )
                 ):
                     result["pull_programs"].append(uuid)
-                    result["push_programs"].append(uuid)
-            elif local_p:
-                result["push_programs"].append(uuid)
-            elif remote_p:
-                result["pull_programs"].append(uuid)
 
         # Songs flagged for a block-by-block merge (same version, divergent
         # content) must be exchanged by BOTH sides so the merge runs everywhere

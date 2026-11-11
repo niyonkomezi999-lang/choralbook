@@ -1,8 +1,15 @@
 import sqlite3
 import os
 import threading
+import json
+import uuid
 from app.core.app_config import AppConfig
 from app.database.schema import CREATE_TABLES_SQL, CREATE_INDEXES_SQL
+
+
+DEFAULT_PROGRAM_FUNCTIONS = (
+    "Entrée", "Kyrie", "Gloria", "Offertoire", "Communion", "Sortie", "Autre"
+)
 
 
 class DatabaseConnection:
@@ -91,7 +98,17 @@ class DatabaseConnection:
             "programs": {
                 "version": "INTEGER NOT NULL DEFAULT 1",
                 "updated_at": "DATETIME",
-                "updated_by": "INTEGER REFERENCES users(id) ON DELETE SET NULL"
+                "updated_by": "INTEGER REFERENCES users(id) ON DELETE SET NULL",
+                "owner_id": "INTEGER REFERENCES users(id) ON DELETE SET NULL",
+                "owner_public_key": "TEXT",
+                "signature_public_key": "TEXT",
+                "owner_signature": "TEXT",
+                "ownership_generation": "INTEGER NOT NULL DEFAULT 1",
+                "is_deleted": "INTEGER NOT NULL DEFAULT 0",
+                "last_synced_at": "DATETIME"
+            },
+            "program_songs": {
+                "function_uuid": "TEXT REFERENCES program_functions(uuid) ON DELETE SET NULL"
             },
             "conflicts": {
                 "author_a": "TEXT",
@@ -101,6 +118,12 @@ class DatabaseConnection:
             }
         }
         for table, columns in migrations.items():
+            cursor.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                (table,)
+            )
+            if cursor.fetchone() is None:
+                continue
             cursor.execute(f"PRAGMA table_info({table})")
             existing_columns = {row["name"] for row in cursor.fetchall()}
             for name, definition in columns.items():
@@ -114,6 +137,111 @@ class DatabaseConnection:
                 cursor.execute(
                     "UPDATE programs SET updated_at = created_at WHERE updated_at IS NULL"
                 )
+
+        cursor.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'choirs'")
+        if cursor.fetchone() is None:
+            return
+
+        cursor.execute("PRAGMA table_info(programs)")
+        program_columns = {row["name"] for row in cursor.fetchall()}
+        cursor.execute("PRAGMA table_info(program_songs)")
+        program_song_columns = {row["name"] for row in cursor.fetchall()}
+        if not {"choir_id", "created_by", "owner_id"}.issubset(program_columns):
+            return
+
+        # Preserve creators where possible; fall back only when the creator is
+        # missing to the choir owner, then to an administrator of that choir.
+        cursor.execute("""
+            UPDATE programs
+            SET owner_id = created_by
+            WHERE owner_id IS NULL AND created_by IS NOT NULL
+              AND EXISTS (SELECT 1 FROM users WHERE users.id = programs.created_by)
+        """)
+        cursor.execute("""
+            UPDATE programs
+            SET owner_id = (
+                SELECT c.owner_id FROM choirs c
+                WHERE c.id = programs.choir_id
+                  AND EXISTS (SELECT 1 FROM users u WHERE u.id = c.owner_id)
+            )
+            WHERE owner_id IS NULL
+        """)
+        cursor.execute("""
+            UPDATE programs
+            SET owner_id = (
+                SELECT cm.user_id FROM choir_members cm
+                WHERE cm.choir_id = programs.choir_id AND cm.role = 'ADMIN'
+                ORDER BY cm.joined_at, cm.user_id LIMIT 1
+            )
+            WHERE owner_id IS NULL
+        """)
+
+        cursor.execute("SELECT id, uuid FROM choirs")
+        choir_rows = cursor.fetchall()
+        for choir_row in choir_rows:
+            for name in DEFAULT_PROGRAM_FUNCTIONS:
+                cursor.execute("""
+                    INSERT OR IGNORE INTO program_functions (uuid, choir_id, name)
+                    VALUES (?, ?, ?)
+                """, (
+                    str(uuid.uuid5(
+                        uuid.NAMESPACE_URL,
+                        f"choralbook:program-function:{choir_row['uuid']}:{name.casefold()}"
+                    )),
+                    choir_row["id"],
+                    name
+                ))
+
+        if "function_uuid" in program_song_columns:
+            cursor.execute("""
+                SELECT ps.program_id, ps.function, p.choir_id
+                FROM program_songs ps
+                JOIN programs p ON p.id = ps.program_id
+                WHERE ps.function_uuid IS NULL
+            """)
+            for row in cursor.fetchall():
+                cursor.execute("""
+                    INSERT OR IGNORE INTO program_functions (uuid, choir_id, name)
+                    VALUES (?, ?, ?)
+                """, (str(uuid.uuid4()), row["choir_id"], row["function"]))
+                cursor.execute("""
+                    SELECT uuid FROM program_functions
+                    WHERE choir_id = ? AND name = ? COLLATE NOCASE
+                """, (row["choir_id"], row["function"]))
+                function_row = cursor.fetchone()
+                if function_row:
+                    cursor.execute("""
+                        UPDATE program_songs SET function_uuid = ?
+                        WHERE program_id = ? AND function = ? AND function_uuid IS NULL
+                    """, (function_row["uuid"], row["program_id"], row["function"]))
+
+        cursor.execute("""
+            SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'program_history'
+        """)
+        if cursor.fetchone() is not None:
+            cursor.execute("""
+                SELECT p.uuid, p.version, p.ownership_generation, p.owner_id,
+                       p.title, p.description, p.event_date, p.expiration_date, p.status
+                FROM programs p
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM program_history h WHERE h.program_uuid = p.uuid
+                )
+            """)
+            for row in cursor.fetchall():
+                cursor.execute("""
+                    INSERT INTO program_history (
+                        program_uuid, version, ownership_generation, action, actor_id, data
+                    ) VALUES (?, ?, ?, 'MIGRATED', ?, ?)
+                """, (
+                    row["uuid"], row["version"], row["ownership_generation"],
+                    row["owner_id"], json.dumps({
+                        "title": row["title"],
+                        "description": row["description"],
+                        "event_date": row["event_date"],
+                        "expiration_date": row["expiration_date"],
+                        "status": row["status"],
+                    }, ensure_ascii=False, sort_keys=True)
+                ))
 
     def execute_query(self, query, params=()):
         conn = self.get_connection()

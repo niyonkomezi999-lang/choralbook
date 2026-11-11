@@ -37,6 +37,7 @@ from app.widgets.song_card import (
 from app.sync.qr import QRManager
 from app.sync.connection import SyncServer, SyncClient
 from app.sync.conflict import ConflictManager
+from app.sync.signatures import DeviceKeyStore
 from app.services.song_service import SongService
 from app.sync.transport import BluetoothTransport, HybridTransport, TcpTransport
 from app.sync.wifi_direct import WifiDirectManager
@@ -348,7 +349,10 @@ class SyncScreen(MDScreen):
             transport=transport,
             ip=ip,
             device_name=device_name,
-            fallbacks=fallbacks
+            fallbacks=fallbacks,
+            signing_identity=DeviceKeyStore().get_or_create(
+                app.current_user.id, app.local_device_uuid
+            )
         )
 
     def _request_permissions(self, permissions, callback):
@@ -981,6 +985,7 @@ class SyncScreen(MDScreen):
                 transport=transport,
                 session_token=data["session"],
                 expected_host_device_uuid=data["device_uuid"],
+                session_payload=data,
                 on_progress=self._sync_progress,
                 on_complete=self._sync_complete,
                 on_error=self._sync_error
@@ -1346,19 +1351,17 @@ class SyncScreen(MDScreen):
                     size_hint_y=None
                 )
                 diff_lbl.bind(texture_size=lambda inst, val: setattr(inst, "height", val[1] + dp(4)))
-                btn_box = BoxLayout(orientation="horizontal", spacing=dp(10), size_hint_y=None, height=dp(40))
-                btn_box.add_widget(_make_action_btn(
-                    "Garder local",
-                    lambda x, cid=c["id"], data=program_a: self.resolve_program(cid, data)
-                ))
-                btn_box.add_widget(_make_action_btn(
-                    "Garder distant",
-                    lambda x, cid=c["id"], data=program_b: self.resolve_program(cid, data),
-                    is_primary=True
-                ))
+                guidance_lbl = MDLabel(
+                    text="Synchronisez la version signée du propriétaire pour résoudre ce conflit.",
+                    font_size="12sp", theme_text_color="Custom", text_color=muted_c,
+                    size_hint_y=None
+                )
+                guidance_lbl.bind(
+                    texture_size=lambda inst, val: setattr(inst, "height", val[1] + dp(4))
+                )
                 conflict_card.add_widget(title_lbl)
                 conflict_card.add_widget(diff_lbl)
-                conflict_card.add_widget(btn_box)
+                conflict_card.add_widget(guidance_lbl)
 
             conflicts_layout.add_widget(conflict_card)
 

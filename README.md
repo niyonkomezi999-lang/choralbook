@@ -46,8 +46,10 @@ Pour exécuter l'application sur votre PC (Windows, macOS ou Linux) :
 
 1. Installez les dépendances :
    ```bash
-   pip install -r requirements.txt
+   python -m pip install -r requirements.txt
    ```
+   Utilisez le même interpréteur Python pour installer les dépendances et lancer l'application.
+   Sous Windows, si vous utilisez l'environnement du projet, vous pouvez appeler directement `.\venv\Scripts\python.exe` pour les deux commandes ci-dessous.
 2. Lancez l'application :
    ```bash
    python main.py

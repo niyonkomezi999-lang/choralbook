@@ -152,54 +152,11 @@ class ConflictManager:
         self.db.execute_transaction([transaction])
 
     def resolve_program_conflict(self, conflict_id, chosen_program, actor_user_id):
-        def transaction(cursor):
-            cursor.execute("SELECT * FROM conflicts WHERE id = ?", (conflict_id,))
-            conflict = cursor.fetchone()
-            if not conflict or conflict["status"] == "SOLVED":
-                return
-            cursor.execute(
-                "SELECT id, choir_id FROM programs WHERE uuid = ?",
-                (conflict["object_uuid"],)
-            )
-            program = cursor.fetchone()
-            if not program:
-                raise ValueError("Le programme associé au conflit n'existe plus.")
-
-            mapped_songs = []
-            for item in chosen_program.get("songs", []):
-                cursor.execute(
-                    "SELECT id FROM songs WHERE uuid = ? AND choir_id = ?",
-                    (item["song_uuid"], program["choir_id"])
-                )
-                song = cursor.fetchone()
-                if not song:
-                    raise ValueError("Un chant du programme conflictuel est introuvable.")
-                mapped_songs.append((
-                    program["id"], song["id"], item["position"], item["function"]
-                ))
-
-            cursor.execute("""
-                UPDATE programs
-                SET title = ?, description = ?, event_date = ?, expiration_date = ?,
-                    status = ?, updated_by = ?, version = version + 1,
-                    updated_at = datetime('now')
-                WHERE id = ?
-            """, (
-                chosen_program["title"], chosen_program.get("description"),
-                chosen_program["event_date"], chosen_program.get("expiration_date"),
-                chosen_program["status"], actor_user_id, program["id"]
-            ))
-            cursor.execute("DELETE FROM program_songs WHERE program_id = ?", (program["id"],))
-            cursor.executemany("""
-                INSERT INTO program_songs (program_id, song_id, position, function)
-                VALUES (?, ?, ?, ?)
-            """, mapped_songs)
-            cursor.execute("""
-                UPDATE conflicts SET status = 'SOLVED', resolved_at = datetime('now')
-                WHERE id = ?
-            """, (conflict_id,))
-
-        self.db.execute_transaction([transaction])
+        from app.core.exceptions import PermissionDeniedError
+        raise PermissionDeniedError(
+            "Les conflits de programme doivent être résolus par la synchronisation "
+            "de la version signée du propriétaire."
+        )
 
     def _append_song_history(self, cursor, song_id, actor_user_id):
         """Reconstructs the song state and appends a history entry (version already bumped)."""

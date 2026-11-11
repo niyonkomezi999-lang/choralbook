@@ -10,10 +10,10 @@ from app.services.choir_service import ChoirService
 from app.services.song_service import SongService
 from app.services.program_service import ProgramService
 from app.repositories.program_repository import ProgramRepository
-from app.models.program import Program
 from app.sync.conflict import ConflictManager
 from app.core.exceptions import PermissionDeniedError
-from app.core.constants import ROLE_MEMBER, STATUS_PRIVATE, STATUS_SHARED, STATUS_ARCHIVED
+from app.core.constants import STATUS_PRIVATE, STATUS_SHARED
+from app.sync.signatures import DeviceKeyStore
 
 
 class TestProgramService(unittest.TestCase):
@@ -98,57 +98,114 @@ class TestProgramService(unittest.TestCase):
             self.program_service.create_program(
                 self.choir.id, "", "2026-12-25", self._song_data(), None, self.user.id)
 
-    def test_create_program_permission_denied_for_member(self):
-        # Crée un utilisateur distinct (get_or_create_local_user renvoie toujours
-        # le même profil local, donc on passe par le repository).
+    def test_member_can_create_program_but_cannot_edit_another_members_program(self):
         member = UserRepository().create(User(uuid=str(uuid.uuid4()), name="Member"))
         self.choir_service.join_choir(self.choir.uuid, member.id)
-        with self.assertRaises(PermissionDeniedError):
-            self.program_service.create_program(
-                self.choir.id, "Messe", "2026-12-25", self._song_data(), None, member.id)
+        program = self.program_service.create_program(
+            self.choir.id, "Messe", "2026-12-25", self._song_data(), None, member.id)
 
-    def test_auto_archive_expired_program(self):
+        self.assertEqual(program.owner_id, member.id)
+        with self.assertRaises(PermissionDeniedError):
+            self.program_service.update_program(
+                program.id, "Messe modifiée", "2026-12-25",
+                self._song_data(), STATUS_PRIVATE, actor_user_id=self.user.id)
+
+    def test_custom_program_functions_are_choir_scoped_and_archivable(self):
+        created = self.program_service.create_program_function(
+            self.choir.id, "Psaume", self.user.id
+        )
+        self.assertEqual(created["name"], "Psaume")
+        other_choir = self.choir_service.create_choir(
+            name="Other Choir", owner_id=self.user.id
+        )
+        self.assertNotIn(
+            created["uuid"],
+            {
+                row["uuid"] for row in self.program_service.get_program_functions(
+                    other_choir.id, include_archived=True
+                )
+            }
+        )
+
+        with self.assertRaises(ValueError):
+            self.program_service.create_program_function(
+                self.choir.id, "psaume", self.user.id
+            )
+
+        renamed = self.program_service.rename_program_function(
+            self.choir.id, created["uuid"], "Psaume responsorial", self.user.id
+        )
+        self.assertEqual(renamed["name"], "Psaume responsorial")
+
+        self.program_service.archive_program_function(
+            self.choir.id, created["uuid"], self.user.id
+        )
+        archived = next(
+            row for row in self.program_service.get_program_functions(
+                self.choir.id, include_archived=True
+            ) if row["uuid"] == created["uuid"]
+        )
+        self.assertTrue(archived["is_archived"])
+
+    def test_owner_can_transfer_program_to_enrolled_member(self):
+        member = UserRepository().create(User(uuid=str(uuid.uuid4()), name="Member"))
+        self.choir_service.join_choir(self.choir.uuid, member.id)
+        DeviceKeyStore().get_or_create(member.id, "member-device")
+        program = self.program_service.create_program(
+            self.choir.id, "Messe", "2026-12-25",
+            self._song_data(), None, self.user.id
+        )
+
+        transferred = self.program_service.transfer_ownership(
+            program.id, member.id, self.user.id
+        )
+
+        self.assertEqual(transferred.owner_id, member.id)
+        with self.assertRaises(PermissionDeniedError):
+            self.program_service.update_program(
+                program.id, "Messe modifiée", "2026-12-25",
+                self._song_data(), STATUS_PRIVATE, actor_user_id=self.user.id)
+
+    def test_expired_program_is_listed_as_archived_without_mutating_owner_data(self):
         expired = self.program_service.create_program(
             self.choir.id, "Vieille messe", "2020-01-01", self._song_data(), None, self.user.id)
-        # Triggering get_upcoming auto-archives past programs
-        self.program_service.get_upcoming_programs(self.choir.id)
-        archived = self.program_service.get_program(expired.id)
-        self.assertEqual(archived.status, STATUS_ARCHIVED)
+        archived = self.program_service.get_archived_programs(self.choir.id)
+        self.assertIn(expired.id, [program.id for program in archived])
+        self.assertEqual(self.program_service.get_program(expired.id).status, STATUS_PRIVATE)
 
-    def test_program_version_conflict_is_recorded_and_resolvable(self):
-        created = self.program_service.create_program(
-            self.choir.id, "Messe", "2026-12-25", self._song_data(), None, self.user.id
+    def test_private_program_cannot_be_imported_from_sync(self):
+        private_program = self.program_service.create_program(
+            self.choir.id, "Messe privée", "2026-12-25",
+            self._song_data(), None, self.user.id
         )
-        local = self.program_repo.get_by_id(created.id)
-        remote = Program(
-            uuid=local.uuid,
-            choir_id=local.choir_id,
-            title="Messe distante",
-            event_date=local.event_date,
-            expiration_date=local.expiration_date,
-            status=local.status,
-            description=local.description,
-            version=local.version,
-            songs=list(local.songs)
-        )
-        conflicts = ConflictManager()
-        _, changed, has_conflict = self.program_repo.apply_synced_program(
-            remote, self.user.id, conflicts, "local-user", "remote-user"
-        )
-        self.assertTrue(changed)
-        self.assertTrue(has_conflict)
-        pending = conflicts.get_pending_conflicts()
-        self.assertEqual(len(pending), 1)
-        self.assertEqual(pending[0]["type"], "PROGRAM")
-        self.assertEqual(self.program_repo.get_by_id(created.id).version, 2)
+        with self.assertRaises(PermissionDeniedError):
+            self.program_repo.apply_synced_program(
+                private_program, self.user.id, ConflictManager()
+            )
 
-        conflicts.resolve_program_conflict(
-            pending[0]["id"], pending[0]["version_b"], self.user.id
+    def test_program_conflict_cannot_bypass_owner_signature(self):
+        program = self.program_service.create_program(
+            self.choir.id, "Messe officielle", "2026-12-25",
+            self._song_data(), None, self.user.id
         )
-        resolved = self.program_repo.get_by_id(created.id)
-        self.assertEqual(resolved.title, "Messe distante")
-        self.assertEqual(resolved.version, 3)
-        self.assertEqual(conflicts.get_pending_conflicts(), [])
+        conflict_mgr = ConflictManager()
+        conflict_mgr.add_conflict(
+            program.uuid, "PROGRAM",
+            {"title": program.title},
+            {"title": "Version forgée"}
+        )
+        conflict_id = conflict_mgr.get_pending_conflicts()[0]["id"]
+
+        with self.assertRaises(PermissionDeniedError):
+            conflict_mgr.resolve_program_conflict(
+                conflict_id, {"title": "Version forgée"}, self.user.id
+            )
+        with self.assertRaises(PermissionDeniedError):
+            self.program_repo.apply_conflict_snapshot(
+                program.uuid, {"title": "Version forgée"}, self.user.id
+            )
+
+        self.assertEqual(self.program_repo.get_by_id(program.id).title, "Messe officielle")
 
 
 if __name__ == "__main__":

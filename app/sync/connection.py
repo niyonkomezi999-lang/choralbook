@@ -2,6 +2,8 @@ import threading
 import json
 import time
 import hmac
+import hashlib
+import uuid
 from datetime import datetime
 from app.database.connection import DatabaseConnection
 from app.repositories.song_repository import SongRepository
@@ -15,6 +17,7 @@ from app.sync.transport import TcpTransport
 from app.models.song import Song
 from app.models.song_block import SongBlock
 from app.models.program import Program
+from app.sync.signatures import DeviceKeyStore, DeviceSigningKey
 
 # TCP is currently used over a shared local Wi-Fi network. Wi-Fi Direct
 # discovery and Bluetooth pairing still require Android-specific integration.
@@ -43,13 +46,51 @@ def _record_sync_history(
         error_message
     ))
 
+def _program_integrity_hash(program_data):
+    payload = dict(program_data)
+    payload.pop("integrity_hash", None)
+    canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _program_to_sync_dict(program, program_repo):
+    data = program.to_dict()
+    data.pop("id", None)
+    data.pop("owner_id", None)
+    data.pop("created_by", None)
+    data.pop("last_synced_at", None)
+    data["created_by_uuid"] = (
+        UserRepository().get_by_id(program.created_by).uuid
+        if program.created_by else None
+    )
+    data["songs"] = [{
+        "song_uuid": song.uuid,
+        "position": position,
+        "function": function,
+        "function_uuid": program.function_uuids.get(position)
+    } for song, position, function in program.songs]
+    data["history"] = program_repo.get_history(program.uuid)
+    data["integrity_hash"] = _program_integrity_hash(data)
+    return data
+
+
 def _build_synced_program(program_data, choir_id, user_id, song_repo):
+    if not isinstance(program_data, dict) or not hmac.compare_digest(
+        str(program_data.get("integrity_hash", "")),
+        _program_integrity_hash(program_data)
+    ):
+        raise RuntimeError("L'intégrité du programme reçu ne peut pas être vérifiée.")
     mapped_songs = []
+    function_uuids = {}
     for item in program_data.get("songs", []):
         song = song_repo.get_by_uuid(item["song_uuid"])
         if song is None or song.choir_id != choir_id:
             raise RuntimeError("Un chant référencé par le programme est absent de cette chorale.")
         mapped_songs.append((song, item["position"], item["function"]))
+        if item.get("function_uuid"):
+            function_uuids[item["position"]] = item["function_uuid"]
+    owner = UserRepository().get_by_uuid(program_data.get("owner_uuid"))
+    creator = UserRepository().get_by_uuid(program_data.get("created_by_uuid"))
     return Program(
         uuid=program_data["uuid"],
         choir_id=choir_id,
@@ -58,10 +99,17 @@ def _build_synced_program(program_data, choir_id, user_id, song_repo):
         expiration_date=program_data.get("expiration_date"),
         status=program_data["status"],
         description=program_data.get("description"),
-        created_by=user_id,
-        updated_by=user_id,
+        created_by=creator.id if creator else (owner.id if owner else user_id),
+        owner_id=owner.id if owner else None,
+        owner_uuid=program_data.get("owner_uuid"),
+        owner_public_key=program_data.get("owner_public_key"),
+        signature_public_key=program_data.get("signature_public_key"),
+        owner_signature=program_data.get("owner_signature"),
+        ownership_generation=program_data.get("ownership_generation", 1),
+        updated_by=owner.id if owner else user_id,
         version=program_data.get("version", 1),
-        songs=mapped_songs
+        songs=mapped_songs,
+        function_uuids=function_uuids
     )
 
 
@@ -121,6 +169,9 @@ class SyncServer(threading.Thread):
                 raise RuntimeError("L'identité annoncée ne correspond pas à la session validée.")
 
             # 2. Build local manifest and compare
+            prog_repo.sign_legacy_programs(
+                self.choir_id, self.user_id, self.device_uuid
+            )
             local_manifest = CatalogComparer.build_catalog_manifest(self.choir_id, song_repo, prog_repo)
             local_manifest.update({
                 "device_uuid": self.device_uuid,
@@ -151,6 +202,8 @@ class SyncServer(threading.Thread):
                     cat_data["uuid"], self.choir_id, cat_data["name"], self.user_id
                 )
                 category_count += int(changed)
+            for function_data in exchange_data.get("functions", []):
+                prog_repo.apply_synced_function(function_data, self.choir_id)
 
             # Process received songs (Client pushed these because Local didn't have them or Remote had newer)
             conflict_mgr = ConflictManager()
@@ -223,7 +276,9 @@ class SyncServer(threading.Thread):
                 _, program_changed, program_conflict = prog_repo.apply_synced_program(
                     program, self.user_id, conflict_mgr,
                     local_author_uuid=host_user.uuid,
-                    remote_author_uuid=peer_user.uuid
+                    remote_author_uuid=peer_user.uuid,
+                    history=prog_data.get("history", []),
+                    authenticated_public_key=self._authenticated_public_key
                 )
                 program_count += int(program_changed)
                 conflict_count += int(program_conflict)
@@ -258,24 +313,34 @@ class SyncServer(threading.Thread):
                     if r["uuid"] == c_uuid:
                         response_categories.append({"uuid": r["uuid"], "name": r["name"]})
 
+            response_functions = []
+            functions_by_uuid = {
+                row["uuid"]: row
+                for row in prog_repo.get_functions(self.choir_id, include_archived=True)
+            }
+            for function_uuid in comparison.get("push_functions", []):
+                function = functions_by_uuid.get(function_uuid)
+                if function:
+                    creator = UserRepository().get_by_id(function["created_by"]) if function["created_by"] else None
+                    response_functions.append({
+                        "uuid": function["uuid"],
+                        "name": function["name"],
+                        "is_archived": function["is_archived"],
+                        "created_by_uuid": creator.uuid if creator else None
+                    })
+
             # Server programs
             response_programs = []
             for p_uuid in comparison.get("push_programs", []):
                 p = prog_repo.get_by_uuid(p_uuid)
                 if p:
-                    p_dict = p.to_dict()
-                    # map songs to uuid list
-                    p_dict["songs"] = [{
-                        "song_uuid": s.uuid,
-                        "position": pos,
-                        "function": func
-                    } for s, pos, func in p.songs]
-                    response_programs.append(p_dict)
+                    response_programs.append(_program_to_sync_dict(p, prog_repo))
 
             # Send back to client
             self.transport.send_msg(self.client_sock, {
                 "songs": response_songs,
                 "categories": response_categories,
+                "functions": response_functions,
                 "programs": response_programs
             })
             
@@ -327,7 +392,23 @@ class SyncServer(threading.Thread):
         peer_user = UserRepository().get_by_uuid(handshake["user_uuid"])
         if peer_user is None or choir_repo.get_member_role(self.choir_id, peer_user.id) is None:
             raise RuntimeError("Ce membre n'appartient pas à cette chorale.")
+        peer_public_key = handshake.get("signing_public_key")
+        handshake_signature = handshake.get("signature")
+        signed_handshake = {
+            key: value for key, value in handshake.items() if key != "signature"
+        }
+        if not peer_public_key or not DeviceSigningKey.verify(
+            peer_public_key, signed_handshake, handshake_signature or ""
+        ):
+            raise RuntimeError("La signature de l'appareil distant est invalide.")
+        key_store = DeviceKeyStore()
+        known_key = key_store.get_trusted_public_key(
+            peer_user.id, handshake["device_uuid"]
+        )
+        if known_key and known_key != peer_public_key:
+            raise RuntimeError("La clé de signature de cet appareil ne correspond pas.")
         self._authenticated_device_uuid = handshake["device_uuid"]
+        self._authenticated_public_key = peer_public_key
         if not self.on_peer_request:
             raise RuntimeError("La confirmation de connexion n'est pas disponible.")
 
@@ -349,12 +430,18 @@ class SyncServer(threading.Thread):
             })
             raise RuntimeError("Le membre a refusé la synchronisation.")
 
-        self.transport.send_msg(self.client_sock, {
+        key_store.trust_peer_key(peer_user.id, handshake["device_uuid"], peer_public_key)
+        host_identity = DeviceKeyStore().get_or_create(self.user_id, self.device_uuid)
+        approval = {
             "ok": True,
             "choir_uuid": choir.uuid,
             "device_uuid": self.device_uuid,
-            "user_uuid": UserRepository().get_by_id(self.user_id).uuid
-        })
+            "user_uuid": UserRepository().get_by_id(self.user_id).uuid,
+            "signing_public_key": host_identity.public_key,
+            "nonce": handshake["nonce"],
+        }
+        approval["signature"] = host_identity.sign(approval)
+        self.transport.send_msg(self.client_sock, approval)
         return peer_user
 
     def _resolve_category_id(self, song_repo, song_data):
@@ -373,6 +460,7 @@ class SyncServer(threading.Thread):
         expected = {
             "songs": comparison[f"{direction}_songs"],
             "categories": comparison[f"{direction}_categories"],
+            "functions": comparison[f"{direction}_functions"],
             "programs": comparison[f"{direction}_programs"]
         }
         for collection, uuids in expected.items():
@@ -412,7 +500,7 @@ class SyncClient(threading.Thread):
     def __init__(
         self, choir_id, user_id, local_device_uuid, ip, port=50001, transport=None,
         on_progress=None, on_complete=None, on_error=None, session_token=None,
-        expected_host_device_uuid=None
+        expected_host_device_uuid=None, session_payload=None
     ):
         super().__init__()
         self.choir_id = choir_id
@@ -426,6 +514,7 @@ class SyncClient(threading.Thread):
         self.on_error = on_error
         self.session_token = session_token
         self.expected_host_device_uuid = expected_host_device_uuid
+        self.session_payload = session_payload or {}
         self.sock = None
         self.daemon = True
 
@@ -452,12 +541,40 @@ class SyncClient(threading.Thread):
                 raise RuntimeError("Scannez un QR Code de session valide avant de synchroniser.")
             local_choir_uuid = local_choir.uuid
 
-            self.transport.send_msg(self.sock, {
+            host_qr_payload = dict(self.session_payload)
+            qr_signature = host_qr_payload.pop("signature", None)
+            host_public_key = host_qr_payload.get("signing_public_key")
+            host_user_uuid = host_qr_payload.get("user_uuid")
+            if (
+                host_user_uuid is None or not host_public_key
+                or not DeviceSigningKey.verify(host_public_key, host_qr_payload, qr_signature or "")
+            ):
+                raise RuntimeError("La signature du QR Code de session est invalide.")
+            host_user = UserRepository().get_by_uuid(host_user_uuid)
+            if (
+                host_user is None
+                or choir_repo.get_member_role(self.choir_id, host_user.id) is None
+            ):
+                raise RuntimeError("Le propriétaire du QR Code n'est pas membre de cette chorale.")
+            known_host_key = DeviceKeyStore().get_trusted_public_key(
+                host_user.id, self.expected_host_device_uuid
+            )
+            if known_host_key and known_host_key != host_public_key:
+                raise RuntimeError("La clé de signature de l'hôte ne correspond pas au QR Code.")
+
+            local_identity = DeviceKeyStore().get_or_create(
+                self.user_id, self.local_device_uuid
+            )
+            handshake = {
                 "session_token": self.session_token,
                 "choir_uuid": local_choir.uuid,
                 "device_uuid": self.local_device_uuid,
-                "user_uuid": local_user.uuid
-            })
+                "user_uuid": local_user.uuid,
+                "signing_public_key": local_identity.public_key,
+                "nonce": str(uuid.uuid4()),
+            }
+            handshake["signature"] = local_identity.sign(handshake)
+            self.transport.send_msg(self.sock, handshake)
             approval = self.transport.recv_msg(self.sock)
             if not approval or not approval.get("ok"):
                 message = approval.get("error") if isinstance(approval, dict) else None
@@ -465,18 +582,30 @@ class SyncClient(threading.Thread):
             if (
                 approval.get("choir_uuid") != local_choir.uuid
                 or approval.get("device_uuid") != self.expected_host_device_uuid
+                or approval.get("user_uuid") != host_user_uuid
+                or approval.get("signing_public_key") != host_public_key
+                or approval.get("nonce") != handshake["nonce"]
             ):
                 raise RuntimeError("Le QR Code ne correspond pas au téléphone hôte.")
-            approved_host_user_uuid = approval.get("user_uuid")
-            host_user = UserRepository().get_by_uuid(approved_host_user_uuid)
-            if (
-                host_user is None
-                or choir_repo.get_member_role(self.choir_id, host_user.id) is None
+            approval_signature = approval.get("signature")
+            signed_approval = {
+                key: value for key, value in approval.items() if key != "signature"
+            }
+            if not DeviceSigningKey.verify(
+                host_public_key, signed_approval, approval_signature or ""
             ):
-                raise RuntimeError("Le téléphone hôte n'est pas membre de cette chorale.")
+                raise RuntimeError("La réponse de l'hôte n'a pas une signature valide.")
+            approved_host_user_uuid = approval.get("user_uuid")
+            DeviceKeyStore().trust_peer_key(
+                host_user.id, approval["device_uuid"], host_public_key
+            )
+            self._authenticated_public_key = host_public_key
             remote_device_uuid = approval.get("device_uuid")
             
             # 1. Build and send local manifest
+            prog_repo.sign_legacy_programs(
+                self.choir_id, self.user_id, self.local_device_uuid
+            )
             local_manifest = CatalogComparer.build_catalog_manifest(self.choir_id, song_repo, prog_repo)
             local_manifest["device_uuid"] = self.local_device_uuid
             local_manifest["user_uuid"] = local_user.uuid
@@ -525,26 +654,38 @@ class SyncClient(threading.Thread):
                     if r["uuid"] == c_uuid:
                         push_categories.append({"uuid": r["uuid"], "name": r["name"]})
 
+            push_functions = []
+            functions_by_uuid = {
+                row["uuid"]: row
+                for row in prog_repo.get_functions(self.choir_id, include_archived=True)
+            }
+            for function_uuid in comparison.get("pull_functions", []):
+                function = functions_by_uuid.get(function_uuid)
+                if function:
+                    creator = UserRepository().get_by_id(function["created_by"]) if function["created_by"] else None
+                    push_functions.append({
+                        "uuid": function["uuid"],
+                        "name": function["name"],
+                        "is_archived": function["is_archived"],
+                        "created_by_uuid": creator.uuid if creator else None
+                    })
+
             push_programs = []
             for p_uuid in comparison.get("pull_programs", []):
                 p = prog_repo.get_by_uuid(p_uuid)
                 if p:
-                    p_dict = p.to_dict()
-                    p_dict["songs"] = [{
-                        "song_uuid": s.uuid,
-                        "position": pos,
-                        "function": func
-                    } for s, pos, func in p.songs]
-                    push_programs.append(p_dict)
+                    push_programs.append(_program_to_sync_dict(p, prog_repo))
 
             self.transport.send_msg(self.sock, {
                 "songs": push_songs,
                 "categories": push_categories,
+                "functions": push_functions,
                 "programs": push_programs
             })
             SyncServer._validate_exchange({
                 "songs": push_songs,
                 "categories": push_categories,
+                "functions": push_functions,
                 "programs": push_programs
             }, comparison, "pull")
             
@@ -561,6 +702,8 @@ class SyncClient(threading.Thread):
                     cat_data["uuid"], self.choir_id, cat_data["name"], self.user_id
                 )
                 category_count += int(changed)
+            for function_data in server_data.get("functions", []):
+                prog_repo.apply_synced_function(function_data, self.choir_id)
 
             # Process received songs
             conflict_mgr = ConflictManager()
@@ -616,7 +759,9 @@ class SyncClient(threading.Thread):
                 _, program_changed, program_conflict = prog_repo.apply_synced_program(
                     program, self.user_id, conflict_mgr,
                     local_author_uuid=local_user.uuid,
-                    remote_author_uuid=remote_manifest.get("user_uuid")
+                    remote_author_uuid=remote_manifest.get("user_uuid"),
+                    history=prog_data.get("history", []),
+                    authenticated_public_key=self._authenticated_public_key
                 )
                 program_count += int(program_changed)
                 conflict_count += int(program_conflict)

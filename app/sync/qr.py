@@ -45,7 +45,7 @@ class QRManager:
     def generate_sync_payload(
         cls, choir_uuid, device_uuid, port=50001,
         ttl_seconds=DEFAULT_SYNC_TTL_SECONDS, transport="tcp", ip=None,
-        device_name=None, fallbacks=None
+        device_name=None, fallbacks=None, signing_identity=None
     ):
         """
         Generates the JSON payload to be embedded in the QR Code used to start
@@ -70,7 +70,12 @@ class QRManager:
             payload["device_name"] = device_name
         if fallbacks:
             payload["fallbacks"] = list(fallbacks)
-        return json.dumps(cls._with_expiry(payload, ttl_seconds))
+        cls._with_expiry(payload, ttl_seconds)
+        if signing_identity is not None:
+            payload["user_uuid"] = signing_identity.user_uuid
+            payload["signing_public_key"] = signing_identity.public_key
+            payload["signature"] = signing_identity.sign(payload)
+        return json.dumps(payload)
 
     @classmethod
     def generate_choir_invite(cls, choir_uuid, ttl_seconds=None):

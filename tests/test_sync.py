@@ -198,21 +198,25 @@ class TestSyncEngine(unittest.TestCase):
 
     def test_compare_uses_program_versions_and_flags_equal_version_conflicts(self):
         local = {
+            "user_uuid": "owner",
             "songs": [],
             "categories": [],
             "programs": [{
                 "uuid": "program-1", "version": 4, "title": "Local",
                 "description": None, "event_date": "2026-10-01",
-                "expiration_date": "2026-10-02", "status": "PRIVATE", "songs": []
+                "expiration_date": "2026-10-02", "status": "SHARED",
+                "owner_uuid": "owner", "ownership_generation": 1, "songs": []
             }]
         }
         remote = {
+            "user_uuid": "owner",
             "songs": [],
             "categories": [],
             "programs": [{
                 "uuid": "program-1", "version": 4, "title": "Remote",
                 "description": None, "event_date": "2026-10-01",
-                "expiration_date": "2026-10-02", "status": "PRIVATE", "songs": []
+                "expiration_date": "2026-10-02", "status": "SHARED",
+                "owner_uuid": "owner", "ownership_generation": 1, "songs": []
             }]
         }
         comparison = CatalogComparer.compare_catalogs(local, remote)
