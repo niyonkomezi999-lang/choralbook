@@ -71,20 +71,20 @@ class CategorySpinnerOption(SpinnerOption):
         self.canvas.before.clear()
         dot_color = _get_dot_color(self.text)
 
-        # Dimension du petit bloc interne avec espacement de 6dp entre les blocs
+        # Keep category cards compact while retaining a small gap between them.
         block_x = self.x
-        block_y = self.y + dp(3)
+        block_y = self.y + dp(1)
         block_w = self.width
-        block_h = self.height - dp(6)
+        block_h = self.height - dp(2)
 
         with self.canvas.before:
             # Fond du petit bloc arrondi
             Color(*getattr(self, "card_bg", (1, 1, 1, 1)))
-            RoundedRectangle(pos=(block_x, block_y), size=(block_w, block_h), radius=[dp(10)])
+            RoundedRectangle(pos=(block_x, block_y), size=(block_w, block_h), radius=[dp(6)])
 
             # Bordure fine 1dp du bloc
             Color(*getattr(self, "border_color", (0.89, 0.91, 0.94, 1)))
-            Line(rounded_rectangle=(block_x + 0.5, block_y + 0.5, block_w - 1, block_h - 1, dp(10)), width=1)
+            Line(rounded_rectangle=(block_x + 0.5, block_y + 0.5, block_w - 1, block_h - 1, dp(6)), width=1)
 
             # Dot colorée de la catégorie à gauche
             Color(*dot_color)

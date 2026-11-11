@@ -13,7 +13,8 @@ from kivy.uix.anchorlayout import AnchorLayout
 from kivy.uix.button import Button
 from kivy.uix.label import Label
 from kivy.uix.modalview import ModalView
-from kivy.uix.spinner import Spinner
+from kivy.uix.spinner import Spinner, SpinnerOption
+from kivy.factory import Factory
 from kivy.uix.textinput import TextInput
 from kivy.app import App
 from kivy.metrics import dp
@@ -34,6 +35,69 @@ PROGRAM_FUNCTIONS = ['Entrée', 'Kyrie', 'Gloria', 'Offertoire', 'Communion', 'S
 ADD_FUNCTION_OPTION = "+ Ajouter"
 
 STATUS_CHOICES = [("Privé", STATUS_PRIVATE), ("Partagé", STATUS_SHARED), ("Officiel", STATUS_OFFICIAL)]
+
+
+class ProgramFunctionSpinnerOption(SpinnerOption):
+    """Dropdown option styled like the program function badge."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.background_normal = ""
+        self.background_down = ""
+        self.background_color = (0, 0, 0, 0)
+        self.font_size = "12sp"
+        self.height = dp(40)
+        self.size_hint_y = None
+        self.halign = "center"
+        self.valign = "middle"
+        self.bind(
+            pos=self._redraw,
+            size=self._redraw,
+            state=self._update_colors,
+        )
+        self._theme_manager = ThemeManager()
+        self._theme_manager.bind(theme_style=self._on_theme_change)
+        self._update_colors()
+
+    def _on_theme_change(self, _manager, _style):
+        self._update_colors()
+
+    def _update_colors(self, *_args):
+        is_dark = self._theme_manager.theme_style == "Dark"
+        if is_dark:
+            self._card_color = (
+                (53/255, 43/255, 80/255, 1)
+                if self.state == "down"
+                else (30/255, 25/255, 52/255, 1)
+            )
+            self.color = C_TITLE_DARK
+        else:
+            self._card_color = (
+                (224/255, 213/255, 255/255, 1)
+                if self.state == "down"
+                else (0.94, 0.92, 1, 1)
+            )
+            self.color = C_TITLE_LIGHT
+        self._redraw()
+
+    def _redraw(self, *_args):
+        self.canvas.before.clear()
+        with self.canvas.before:
+            Color(*getattr(self, "_card_color", (0.94, 0.92, 1, 1)))
+            RoundedRectangle(
+                pos=(self.x + dp(2), self.y + dp(2)),
+                size=(max(0, self.width - dp(4)), max(0, self.height - dp(4))),
+                radius=[dp(4)],
+            )
+
+    def on_parent(self, _instance, parent):
+        if parent is None and hasattr(self, "_theme_manager"):
+            self._theme_manager.unbind(theme_style=self._on_theme_change)
+
+
+Factory.register(
+    "ProgramFunctionSpinnerOption", cls=ProgramFunctionSpinnerOption
+)
 
 
 class AddFunctionModal(ModalView):
@@ -478,6 +542,7 @@ class ProgramEditScreen(MDScreen):
             func_spin = Spinner(
                 text=selected_function,
                 values=tuple(selectable_functions + [ADD_FUNCTION_OPTION]),
+                option_cls="ProgramFunctionSpinnerOption",
                 size_hint=(None, None),
                 width=dp(105),
                 height=dp(36),

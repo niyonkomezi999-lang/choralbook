@@ -9,13 +9,14 @@ import os as _os
 from kivy.lang import Builder
 from kivymd.uix.screen import MDScreen
 from kivymd.uix.button import MDButton, MDButtonText, MDIconButton
-from kivymd.uix.textfield import MDTextField
 from kivymd.uix.label import MDLabel, MDIcon
 from kivymd.uix.dialog import MDDialog, MDDialogButtonContainer, MDDialogHeadlineText, MDDialogSupportingText
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.relativelayout import RelativeLayout
-from kivy.uix.spinner import Spinner
+from kivy.uix.spinner import Spinner, SpinnerOption
+from kivy.factory import Factory
 from kivy.uix.behaviors import ButtonBehavior
+from kivy.uix.textinput import TextInput
 from kivy.graphics import Color, RoundedRectangle, Line
 from kivy.app import App
 from kivy.metrics import dp
@@ -34,6 +35,102 @@ from app.widgets.song_card import (
 )
 
 ROLE_CHOICES = [(role_label(r), r) for r in ALL_ROLES]
+
+
+class MemberRoleSpinnerOption(SpinnerOption):
+    """Role dropdown option matching the styled program selectors."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.background_normal = ""
+        self.background_down = ""
+        self.background_color = (0, 0, 0, 0)
+        self.font_size = "12sp"
+        self.height = dp(40)
+        self.size_hint_y = None
+        self.halign = "center"
+        self.valign = "middle"
+        self.bind(
+            pos=self._redraw,
+            size=self._redraw,
+            state=self._update_colors,
+        )
+        self._theme_manager = ThemeManager()
+        self._theme_manager.bind(theme_style=self._on_theme_change)
+        self._update_colors()
+
+    def _on_theme_change(self, _manager, _style):
+        self._update_colors()
+
+    def _update_colors(self, *_args):
+        is_dark = self._theme_manager.theme_style == "Dark"
+        if is_dark:
+            self._card_color = (
+                (53/255, 43/255, 80/255, 1)
+                if self.state == "down"
+                else (30/255, 25/255, 52/255, 1)
+            )
+            self.color = C_TITLE_DARK
+        else:
+            self._card_color = (
+                (224/255, 213/255, 255/255, 1)
+                if self.state == "down"
+                else (0.94, 0.92, 1, 1)
+            )
+            self.color = C_TITLE_LIGHT
+        self._redraw()
+
+    def _redraw(self, *_args):
+        self.canvas.before.clear()
+        with self.canvas.before:
+            Color(*getattr(self, "_card_color", (0.94, 0.92, 1, 1)))
+            RoundedRectangle(
+                pos=(self.x + dp(2), self.y + dp(2)),
+                size=(max(0, self.width - dp(4)), max(0, self.height - dp(4))),
+                radius=[dp(4)],
+            )
+
+    def on_parent(self, _instance, parent):
+        if parent is None and hasattr(self, "_theme_manager"):
+            self._theme_manager.unbind(theme_style=self._on_theme_change)
+
+
+Factory.register("MemberRoleSpinnerOption", cls=MemberRoleSpinnerOption)
+
+
+class MemberUUIDField(TextInput):
+    def __init__(self, **kwargs):
+        kwargs.setdefault("hint_text", "Code UUID de l'utilisateur")
+        kwargs.setdefault("multiline", False)
+        kwargs.setdefault("size_hint_x", 0.68)
+        kwargs.setdefault("size_hint_y", None)
+        kwargs.setdefault("height", dp(46))
+        kwargs.setdefault("font_size", "15sp")
+        kwargs.setdefault("padding", [dp(14), dp(11), dp(14), dp(11)])
+        kwargs.setdefault("background_normal", "")
+        kwargs.setdefault("background_active", "")
+        super().__init__(**kwargs)
+
+        self._theme_manager = ThemeManager()
+        self._theme_manager.bind(theme_style=self._on_theme_change)
+        self._update_theme()
+
+    def _on_theme_change(self, _manager, _style):
+        self._update_theme()
+
+    def _update_theme(self):
+        is_dark = self._theme_manager.theme_style == "Dark"
+        self.foreground_color = C_TITLE_DARK if is_dark else C_TITLE_LIGHT
+        self.hint_text_color = C_TEXT_MUTED_DARK if is_dark else C_TEXT_MUTED_LIGHT
+        self.background_color = (
+            (13/255, 14/255, 21/255, 1)
+            if is_dark else (241/255, 245/255, 249/255, 1)
+        )
+        self.cursor_color = C("#7C4DFF")
+
+    def on_parent(self, _instance, parent):
+        if parent is None and hasattr(self, "_theme_manager"):
+            self._theme_manager.unbind(theme_style=self._on_theme_change)
 
 
 class MemberCard(BoxLayout):
@@ -160,6 +257,7 @@ class MemberCard(BoxLayout):
             spin = Spinner(
                 text=role_label(role),
                 values=tuple(lbl for lbl, _ in ROLE_CHOICES),
+                option_cls="MemberRoleSpinnerOption",
                 size_hint=(None, None),
                 width=dp(110),
                 height=dp(36),
@@ -297,14 +395,7 @@ class MembersScreen(MDScreen):
             add_card.add_widget(add_title)
 
             row = BoxLayout(orientation="horizontal", spacing=dp(10), size_hint_y=None, height=dp(48))
-            self.add_uuid_field = MDTextField(
-                hint_text="Code UUID de l'utilisateur",
-                mode="outlined",
-                size_hint_x=0.68,
-                size_hint_y=None,
-                height=dp(48),
-                font_size="14sp"
-            )
+            self.add_uuid_field = MemberUUIDField()
             row.add_widget(self.add_uuid_field)
 
             add_btn = MDButton(

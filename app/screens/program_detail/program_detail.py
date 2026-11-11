@@ -7,10 +7,6 @@ Structure : screens/program_detail/
 from kivymd.uix.screen import MDScreen
 from kivymd.uix.button import MDButton, MDButtonText, MDIconButton
 from kivymd.uix.label import MDIcon
-from kivymd.uix.dialog import (
-    MDDialog, MDDialogButtonContainer, MDDialogContentContainer,
-    MDDialogHeadlineText, MDDialogSupportingText
-)
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.anchorlayout import AnchorLayout
 from kivy.uix.button import Button
@@ -429,6 +425,188 @@ class ConfirmDeleteModal(ModalView):
             self.on_confirm_callback()
 
 
+class ProgramActionModal(ModalView):
+    """Styled modal for program ownership actions and their messages."""
+
+    def __init__(
+        self, title, message, on_confirm, on_cancel=None,
+        confirm_text="Confirmer",
+        chooser=None, reason_input=None, icon="account-switch-outline",
+        height=250, **kwargs
+    ):
+        kwargs.setdefault("size_hint", (0.88, None))
+        kwargs.setdefault("auto_dismiss", True)
+        kwargs.setdefault("background", "")
+        kwargs.setdefault("background_color", (0, 0, 0, 0))
+        kwargs.setdefault("overlay_color", (0, 0, 0, 0.55))
+        super().__init__(**kwargs)
+
+        self.on_confirm_callback = on_confirm
+        self.on_cancel_callback = on_cancel
+        self.height = dp(height)
+
+        app = App.get_running_app()
+        if app and hasattr(app, "theme_cls"):
+            style = app.theme_cls.theme_style
+        else:
+            style = getattr(ThemeManager(), "theme_style", "Light")
+        is_dark = style == "Dark"
+
+        bg_color = (18/255, 20/255, 29/255, 1) if is_dark else (1, 1, 1, 1)
+        border_color = (37/255, 42/255, 58/255, 0.8) if is_dark else (226/255, 232/255, 240/255, 1)
+        title_hex = "#F4F4F5" if is_dark else "#0F172A"
+        message_color = C_TEXT_MUTED_DARK if is_dark else (71/255, 85/255, 105/255, 1)
+        field_bg = (13/255, 14/255, 21/255, 1) if is_dark else (241/255, 245/255, 249/255, 1)
+        field_fg = C_TITLE_DARK if is_dark else C_TITLE_LIGHT
+        hint_fg = C_TEXT_MUTED_DARK if is_dark else C_TEXT_MUTED_LIGHT
+        cancel_bg = (26/255, 29/255, 43/255, 1) if is_dark else (241/255, 245/255, 249/255, 1)
+
+        layout = BoxLayout(
+            orientation="vertical", spacing=dp(14), padding=dp(20)
+        )
+        with layout.canvas.before:
+            Color(*bg_color)
+            self._rect = RoundedRectangle(
+                pos=layout.pos, size=layout.size, radius=[dp(18)]
+            )
+            Color(*border_color)
+            self._border = Line(
+                rounded_rectangle=(
+                    layout.x + 0.5, layout.y + 0.5,
+                    layout.width - 1, layout.height - 1, dp(18)
+                ),
+                width=1,
+            )
+        layout.bind(pos=self._update_card, size=self._update_card)
+
+        header = BoxLayout(
+            orientation="horizontal", spacing=dp(10),
+            size_hint_y=None, height=dp(32)
+        )
+        icon_box = AnchorLayout(
+            anchor_x="center", anchor_y="center",
+            size_hint=(None, None), size=(dp(32), dp(32))
+        )
+        with icon_box.canvas.before:
+            Color(124/255, 77/255, 255/255, 0.15)
+            icon_rect = RoundedRectangle(
+                pos=icon_box.pos, size=icon_box.size, radius=[dp(8)]
+            )
+        icon_box.bind(
+            pos=lambda _inst, value: setattr(icon_rect, "pos", value),
+            size=lambda _inst, value: setattr(icon_rect, "size", value),
+        )
+        icon_box.add_widget(MDIcon(
+            icon=icon,
+            theme_icon_color="Custom",
+            icon_color=(124/255, 77/255, 255/255, 1),
+            size_hint=(None, None),
+            size=(dp(18), dp(18)),
+            font_size="16sp",
+            pos_hint={"center_y": .5},
+        ))
+        header.add_widget(icon_box)
+
+        title_label = Label(
+            text=f"[color={title_hex}][b]{title}[/b][/color]",
+            markup=True, font_size="17sp",
+            halign="left", valign="center",
+        )
+        title_label.bind(size=title_label.setter("text_size"))
+        header.add_widget(title_label)
+        layout.add_widget(header)
+
+        message_label = Label(
+            text=message, font_size="13sp", color=message_color,
+            size_hint_y=None, height=dp(42),
+            halign="left", valign="top",
+        )
+        message_label.bind(
+            width=lambda instance, width: setattr(instance, "text_size", (width, None)),
+            texture_size=lambda instance, size: setattr(
+                instance, "height", max(dp(24), size[1])
+            ),
+        )
+        layout.add_widget(message_label)
+
+        if chooser is not None:
+            chooser.size_hint_y = None
+            chooser.height = dp(44)
+            chooser.background_normal = ""
+            chooser.background_down = ""
+            chooser.background_color = field_bg
+            chooser.color = field_fg
+            chooser.font_size = "14sp"
+            layout.add_widget(chooser)
+
+        if reason_input is not None:
+            reason_input.size_hint_y = None
+            reason_input.height = dp(44)
+            reason_input.font_size = "14sp"
+            reason_input.padding = [dp(14), dp(10), dp(14), dp(10)]
+            reason_input.background_normal = ""
+            reason_input.background_active = ""
+            reason_input.background_color = field_bg
+            reason_input.foreground_color = field_fg
+            reason_input.hint_text_color = hint_fg
+            reason_input.cursor_color = (124/255, 77/255, 255/255, 1)
+            layout.add_widget(reason_input)
+
+        buttons = BoxLayout(
+            orientation="horizontal", spacing=dp(10),
+            size_hint_y=None, height=dp(42)
+        )
+        buttons.add_widget(self._make_button(
+            "Annuler", cancel_bg, field_fg,
+            self._cancel
+        ))
+        buttons.add_widget(self._make_button(
+            confirm_text, (124/255, 77/255, 255/255, 1), (1, 1, 1, 1),
+            self._confirm
+        ))
+        layout.add_widget(buttons)
+        self.add_widget(layout)
+
+    @staticmethod
+    def _make_button(text, background, foreground, callback):
+        button = Button(
+            text=text, font_size="14sp", bold=True,
+            color=foreground,
+            background_normal="", background_down="",
+            background_color=(0, 0, 0, 0),
+            size_hint=(0.5, 1),
+        )
+        with button.canvas.before:
+            Color(*background)
+            rect = RoundedRectangle(
+                pos=button.pos, size=button.size, radius=[dp(12)]
+            )
+        button.bind(
+            pos=lambda instance, value: setattr(rect, "pos", value),
+            size=lambda instance, value: setattr(rect, "size", value),
+        )
+        button.bind(on_release=callback)
+        return button
+
+    def _update_card(self, widget, *_args):
+        self._rect.pos = widget.pos
+        self._rect.size = widget.size
+        self._border.rounded_rectangle = (
+            widget.x + 0.5, widget.y + 0.5,
+            widget.width - 1, widget.height - 1, dp(18)
+        )
+
+    def _confirm(self, *_args):
+        if self.on_confirm_callback:
+            self.on_confirm_callback()
+
+    def _cancel(self, *_args):
+        if self.on_cancel_callback:
+            self.on_cancel_callback()
+        else:
+            self.dismiss()
+
+
 class ProgramDetailScreen(MDScreen):
     """Consultation / édition / suppression d'un programme."""
 
@@ -537,11 +715,14 @@ class ProgramDetailScreen(MDScreen):
         )
         if can_write:
             ownership_actions.add_widget(self._ownership_button(
-                "Transférer", lambda *_: self._show_ownership_dialog()
+                "Transférer",
+                lambda *_: self._show_ownership_dialog(),
+                primary=True,
             ))
         if role == ROLE_ADMIN:
             ownership_actions.add_widget(self._ownership_button(
-                "Récupérer", lambda *_: self._show_ownership_dialog(recover=True)
+                "Récupérer",
+                lambda *_: self._show_ownership_dialog(recover=True),
             ))
         if ownership_actions.children:
             content.add_widget(ownership_actions)
@@ -636,15 +817,34 @@ class ProgramDetailScreen(MDScreen):
             self._dialog = None
 
     @staticmethod
-    def _ownership_button(text, on_release):
+    def _ownership_button(text, on_release, primary=False):
+        is_dark = getattr(ThemeManager(), "theme_style", "Light") == "Dark"
         button = MDButton(
-            style="outlined",
+            style="filled" if primary else "outlined",
             size_hint=(None, None),
-            width=dp(130),
-            height=dp(40),
+            width=dp(140),
+            height=dp(44),
             on_release=on_release,
+            theme_bg_color="Custom",
+            md_bg_color=(
+                (124/255, 77/255, 255/255, 1)
+                if primary else (0, 0, 0, 0)
+            ),
+            radius=[dp(14)],
         )
-        button.add_widget(MDButtonText(text=text))
+        button.add_widget(MDButtonText(
+            text=text,
+            font_size="14sp",
+            bold=True,
+            theme_text_color="Custom",
+            text_color=(
+                (1, 1, 1, 1)
+                if primary else (
+                    (167/255, 139/255, 250/255, 1)
+                    if is_dark else (124/255, 77/255, 255/255, 1)
+                )
+            ),
+        ))
         return button
 
     def _show_ownership_dialog(self, recover=False):
@@ -678,14 +878,6 @@ class ProgramDetailScreen(MDScreen):
             height=dp(44),
         )
         reason_input = None
-        content_height = dp(54)
-        content = BoxLayout(
-            orientation="vertical",
-            spacing=dp(8),
-            padding=[dp(12), dp(6), dp(12), dp(6)],
-            size_hint_y=None,
-        )
-        content.add_widget(chooser)
         if recover:
             reason_input = TextInput(
                 hint_text="Motif obligatoire de la récupération",
@@ -693,26 +885,25 @@ class ProgramDetailScreen(MDScreen):
                 size_hint_y=None,
                 height=dp(44),
             )
-            content.add_widget(reason_input)
-            content_height += dp(52)
-        content.height = content_height
         title = "Récupérer la propriété" if recover else "Transférer la propriété"
+        message = (
+            "Choisissez le membre qui recevra la propriété et indiquez le motif."
+            if recover else
+            "Choisissez le membre auquel transférer la propriété du programme."
+        )
         self._dismiss_dialog()
-        self._dialog = MDDialog(
-            MDDialogHeadlineText(text=title),
-            MDDialogSupportingText(
-                text="Seuls les membres disposant d'une clé enrôlée sont proposés."
-            ),
-            MDDialogContentContainer(content),
-            MDDialogButtonContainer(
-                self._create_dialog_button("Annuler", self._dismiss_dialog),
-                self._create_dialog_button(
-                    "Confirmer",
-                    lambda *_: self._submit_ownership_change(
-                        member_labels[chooser.text], recover,
-                        reason_input.text.strip() if reason_input else None
-                    ),
-                ),
+        self._dialog = ProgramActionModal(
+            title=title,
+            message=message,
+            on_cancel=self._dismiss_dialog,
+            chooser=chooser,
+            reason_input=reason_input,
+            confirm_text="Récupérer" if recover else "Transférer",
+            icon="account-key-outline" if recover else "account-switch-outline",
+            height=330 if recover else 260,
+            on_confirm=lambda: self._submit_ownership_change(
+                member_labels[chooser.text], recover,
+                reason_input.text.strip() if reason_input else None
             ),
         )
         self._dialog.open()
@@ -745,18 +936,16 @@ class ProgramDetailScreen(MDScreen):
         app.current_program = self.program_service.get_program(program.id)
         self.on_pre_enter()
 
-    def _create_dialog_button(self, text, on_release):
-        btn = MDButton(on_release=on_release)
-        btn.add_widget(MDButtonText(text=text))
-        return btn
-
     def _show_error(self, message):
-        self._dialog = MDDialog(
-            MDDialogHeadlineText(text="Erreur"),
-            MDDialogSupportingText(text=message),
-            MDDialogButtonContainer(
-                self._create_dialog_button("OK", self._dismiss_dialog),
-            ),
+        self._dismiss_dialog()
+        self._dialog = ProgramActionModal(
+            title="Erreur",
+            message=message,
+            on_cancel=self._dismiss_dialog,
+            confirm_text="OK",
+            icon="alert-circle-outline",
+            height=220,
+            on_confirm=self._dismiss_dialog,
         )
         self._dialog.open()
 
