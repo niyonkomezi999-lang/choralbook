@@ -7,6 +7,7 @@ Structure : screens/song_detail/ (Doc 10 §5)
 
 from kivymd.uix.screen import MDScreen
 from kivymd.uix.boxlayout import BoxLayout
+from app.screens.program_detail.program_detail import ConfirmDeleteModal
 from kivy.app import App
 from kivy.metrics import dp
 from app.widgets.chorus_label import ChorusLabel, CoupletBlockWidget, RefrainBlockWidget
@@ -178,8 +179,23 @@ class SongDetailScreen(MDScreen):
 
     def delete_song(self, instance):
         app = App.get_running_app()
-        self.song_service.logical_delete_song(app.current_song.id, app.current_user.id)
-        self.go_back()
+        song = app.current_song
+        if not song:
+            return
+
+        def _do_delete():
+            self.song_service.logical_delete_song(song.id, app.current_user.id)
+            if hasattr(app, "goto_tab"):
+                app.goto_tab("home")
+            else:
+                self.go_back()
+
+        modal = ConfirmDeleteModal(
+            item_title=song.title,
+            item_type="chant",
+            on_confirm=_do_delete,
+        )
+        modal.open()
 
     def go_to_edit(self, instance):
         App.get_running_app().open_screen("song_edit")

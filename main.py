@@ -195,12 +195,17 @@ class ChoralBookApp(MDApp):
         """Revient à un onglet principal (intégré dans l'écran 'main')."""
         if hasattr(self, "navigation_stack"):
             self.navigation_stack.clear()
+        tab_was_current = self.tab_sm.current == name
         self.tab_sm.current = name
         self.root_sm.current = "main"
         if name == "home":
             home = self.tab_sm.get_screen("home")
             if home:
                 home.on_pre_enter()
+        elif name == "settings" and tab_was_current:
+            settings = self.tab_sm.get_screen("settings")
+            if settings:
+                settings.refresh_stats()
 
 
 if __name__ == "__main__":

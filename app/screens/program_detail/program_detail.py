@@ -282,13 +282,13 @@ class ProgramSongRow(ButtonBehavior, BoxLayout):
         self._line.rounded_rectangle = (self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(12))
 
 
-class ConfirmDeleteProgramModal(ModalView):
+class ConfirmDeleteModal(ModalView):
     """
-    Boîte de dialogue modale élégante pour confirmer la suppression d'un programme.
+    Boîte de dialogue modale élégante pour confirmer une suppression.
     Design Dual Theme (Clair & Dark Velvet) conforme au système ChoralBook v3.
     """
 
-    def __init__(self, program_title, on_confirm=None, **kwargs):
+    def __init__(self, item_title, item_type="programme", on_confirm=None, **kwargs):
         kwargs.setdefault("size_hint", (0.88, None))
         kwargs.setdefault("auto_dismiss", True)
         kwargs.setdefault("background", "")
@@ -345,7 +345,7 @@ class ConfirmDeleteProgramModal(ModalView):
         header.add_widget(icon_box)
 
         lbl_title = Label(
-            text=f"[color={title_hex}][b]Supprimer le programme ?[/b][/color]",
+            text=f"[color={title_hex}][b]Supprimer le {item_type} ?[/b][/color]",
             markup=True,
             font_size="17sp",
             halign="left",
@@ -358,7 +358,7 @@ class ConfirmDeleteProgramModal(ModalView):
 
         # Message d'avertissement
         lbl_msg = Label(
-            text=f"« {program_title} » sera définitivement supprimé. Cette action est irréversible.",
+            text=f"« {item_title} » sera définitivement supprimé. Cette action est irréversible.",
             font_size="13sp",
             color=msg_color,
             size_hint_y=None,
@@ -565,7 +565,7 @@ class ProgramDetailScreen(MDScreen):
             elif hasattr(app, "goto_tab"):
                 app.goto_tab("programs")
 
-        modal = ConfirmDeleteProgramModal(program_title=prog.title, on_confirm=_do_delete)
+        modal = ConfirmDeleteModal(item_title=prog.title, on_confirm=_do_delete)
         modal.open()
 
     def _dismiss_dialog(self):
