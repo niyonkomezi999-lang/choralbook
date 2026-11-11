@@ -302,6 +302,7 @@ class ConfirmDeleteModal(ModalView):
 
         self.on_confirm_callback = on_confirm
         self.height = dp(210)
+        is_song = item_type.casefold() == "chant"
 
         app = App.get_running_app()
         if app and hasattr(app, "theme_cls"):
@@ -349,7 +350,11 @@ class ConfirmDeleteModal(ModalView):
         header.add_widget(icon_box)
 
         lbl_title = Label(
-            text=f"[color={title_hex}][b]Supprimer le {item_type} ?[/b][/color]",
+            text=(
+                f"[color={title_hex}][b]Mettre le chant à la corbeille ?[/b][/color]"
+                if is_song else
+                f"[color={title_hex}][b]Supprimer le {item_type} ?[/b][/color]"
+            ),
             markup=True,
             font_size="17sp",
             halign="left",
@@ -362,7 +367,12 @@ class ConfirmDeleteModal(ModalView):
 
         # Message d'avertissement
         lbl_msg = Label(
-            text=f"« {item_title} » sera définitivement supprimé. Cette action est irréversible.",
+            text=(
+                f"« {item_title} » sera déplacé dans la corbeille. "
+                "Vous pourrez le restaurer ou le supprimer définitivement depuis la corbeille."
+                if is_song else
+                f"« {item_title} » sera définitivement supprimé. Cette action est irréversible."
+            ),
             font_size="13sp",
             color=msg_color,
             size_hint_y=None,
@@ -393,7 +403,7 @@ class ConfirmDeleteModal(ModalView):
         btn_cancel.bind(on_release=lambda *a: self.dismiss())
 
         btn_delete = Button(
-            text="Supprimer",
+            text="Mettre à la corbeille" if is_song else "Supprimer",
             font_size="14sp",
             bold=True,
             color=(1, 1, 1, 1),

@@ -202,6 +202,8 @@ class SyncOutlineButton(Button):
             size=self._update_rect,
             disabled=self._update_disabled_style,
         )
+        self._theme_manager = ThemeManager()
+        self._theme_manager.bind(theme_style=self._on_theme_change)
         self._update_disabled_style()
 
     def _update_rect(self, *args):
@@ -209,10 +211,25 @@ class SyncOutlineButton(Button):
             self.x + 0.5, self.y + 0.5, self.width - 1, self.height - 1, dp(12)
         )
 
+    def _on_theme_change(self, *_args):
+        self._update_disabled_style()
+
     def _update_disabled_style(self, *args):
-        color = (148/255, 163/255, 184/255, 1) if self.disabled else (124/255, 77/255, 255/255, 1)
+        if self.disabled:
+            color = (
+                C_TEXT_MUTED_DARK
+                if self._theme_manager.theme_style == "Dark"
+                else C_TEXT_MUTED_LIGHT
+            )
+        else:
+            color = (124/255, 77/255, 255/255, 1)
         self.color = color
+        self.disabled_color = color
         self._border_color.rgba = color
+
+    def on_parent(self, _instance, parent):
+        if parent is None and hasattr(self, "_theme_manager"):
+            self._theme_manager.unbind(theme_style=self._on_theme_change)
 
 
 Factory.register("SyncOutlineButton", cls=SyncOutlineButton)
