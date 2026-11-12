@@ -428,10 +428,21 @@ class HomeScreen(MDScreen):
                 search_text = field.text
         self.refresh_songs(search_text)
 
-    def refresh_songs(self, search_text=""):
+    def refresh_after_return(self):
+        search_bar = self.ids.get("search_bar")
+        search_text = ""
+        if search_bar:
+            field = search_bar.ids.get("search_field")
+            if field:
+                search_text = field.text
+        self.refresh_songs(search_text, preserve_scroll=True)
+
+    def refresh_songs(self, search_text="", preserve_scroll=False):
         songs_layout = self.ids.get("songs_layout")
         if not songs_layout:
             return
+        songs_scroll = self.ids.get("songs_scroll")
+        scroll_y = songs_scroll.scroll_y if songs_scroll and preserve_scroll else 1.0
         songs_layout.clear_widgets()
         app = App.get_running_app()
         if not app.current_choir:
@@ -450,13 +461,12 @@ class HomeScreen(MDScreen):
             card = SongCard(song=s, on_click=self.go_to_song_detail)
             songs_layout.add_widget(card)
 
-        # ── Remettre automatiquement le défilement en haut (scroll_y = 1.0) ───
-        def _reset_scroll(dt):
+        def _restore_scroll(dt):
             songs_scroll = self.ids.get("songs_scroll")
             if songs_scroll:
-                songs_scroll.scroll_y = 1.0
+                songs_scroll.scroll_y = scroll_y
 
-        Clock.schedule_once(_reset_scroll, 0)
+        Clock.schedule_once(_restore_scroll, 0)
 
 # ── Navigation ──────────────────────────────────────────────────────────
 
@@ -477,12 +487,12 @@ class HomeScreen(MDScreen):
             drawer.set_state("open")
 
     def open_settings(self, *args):
-        """Ouvre l'onglet Paramètres depuis le drawer latéral."""
+        """Ouvre Paramètres en plein écran depuis le drawer latéral."""
         app = App.get_running_app()
         drawer = self.ids.get("nav_drawer")
         if drawer:
             drawer.set_state("close")
-        app.goto_tab("settings")
+        app.open_screen("settings")
 
     def open_sync(self, *args):
         """Ouvre l'onglet Synchronisation depuis le drawer latéral (compatibilité)."""

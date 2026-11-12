@@ -47,7 +47,6 @@ NAV_TABS = [
     ("programs", "format-list-bulleted",  "Programmes"),
     ("choirs",   "account-group",         "Chorales"),
     ("sync",     "sync",                  "Synchro"),
-    ("settings", "cog",                   "Paramètres"),
 ]
 
 
@@ -134,7 +133,6 @@ class ChoralBookApp(MDApp):
         tab_sm.add_widget(ProgramsScreen(name="programs"))
         tab_sm.add_widget(ChoirScreen(name="choirs"))
         tab_sm.add_widget(SyncScreen(name="sync"))
-        tab_sm.add_widget(SettingsScreen(name="settings"))
 
         # Barre de navigation inférieure
         nav_bar = LightGlassBottomNavBar(screen_manager=tab_sm)
@@ -153,6 +151,7 @@ class ChoralBookApp(MDApp):
         root_sm.add_widget(main_screen)
 
         # Écrans plein écran
+        root_sm.add_widget(SettingsScreen(name="settings"))
         root_sm.add_widget(SongDetailScreen(name="song_detail"))
         root_sm.add_widget(SongEditScreen(name="song_edit"))
         root_sm.add_widget(SongReaderScreen(name="song_reader"))
@@ -167,6 +166,7 @@ class ChoralBookApp(MDApp):
         # Références aux gestionnaires d'écrans pour la navigation globale
         self.tab_sm = tab_sm
         self.root_sm = root_sm
+        self.nav_bar = nav_bar
 
         return root_sm
 
@@ -195,17 +195,22 @@ class ChoralBookApp(MDApp):
         """Revient à un onglet principal (intégré dans l'écran 'main')."""
         if hasattr(self, "navigation_stack"):
             self.navigation_stack.clear()
-        tab_was_current = self.tab_sm.current == name
         self.tab_sm.current = name
         self.root_sm.current = "main"
         if name == "home":
             home = self.tab_sm.get_screen("home")
             if home:
                 home.on_pre_enter()
-        elif name == "settings" and tab_was_current:
-            settings = self.tab_sm.get_screen("settings")
-            if settings:
-                settings.refresh_stats()
+
+    def return_to_chants(self):
+        """Rafraîchit puis réaffiche l'instance Chants existante."""
+        self.navigation_stack.clear()
+        self.tab_sm.current = "home"
+        home = self.tab_sm.get_screen("home")
+        if home:
+            home.refresh_after_return()
+        self.nav_bar.highlight("home", animate=False)
+        self.root_sm.current = "main"
 
 
 if __name__ == "__main__":

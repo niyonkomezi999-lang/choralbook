@@ -32,6 +32,9 @@ class SettingsScreen(MDScreen):
     def open_history(self, instance=None):
         App.get_running_app().open_screen("history")
 
+    def go_back(self, *args):
+        App.get_running_app().return_to_chants()
+
     def on_pre_enter(self, *args):
         self.refresh_stats()
         CurrentChoirManager().bind(on_choir_changed=self._on_choir_changed)

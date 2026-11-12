@@ -293,7 +293,7 @@ class RecycleScreen(MDScreen):
                 list_layout.add_widget(MDLabel(text=f"Erreur: {e}", theme_text_color="Error"))
 
     def go_back(self, *args):
-        App.get_running_app().goto_tab("settings")
+        App.get_running_app().go_back()
 
 
 # ── Chargement automatique du fichier KV (design séparé — Doc 10 §5) ─────────
