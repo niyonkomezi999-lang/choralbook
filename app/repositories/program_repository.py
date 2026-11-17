@@ -5,7 +5,6 @@ from app.database.connection import DEFAULT_PROGRAM_FUNCTIONS
 from app.models.program import Program
 from app.models.song import Song
 from app.models.song_block import SongBlock
-from app.repositories.song_repository import SongRepository
 from app.repositories.user_repository import UserRepository
 from app.core.exceptions import PermissionDeniedError, SyncConflictError
 from app.sync.signatures import DeviceKeyStore, ProgramSignatureService, DeviceSigningKey

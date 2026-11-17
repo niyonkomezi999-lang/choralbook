@@ -1,7 +1,7 @@
 import uuid
 from app.repositories.choir_repository import ChoirRepository
 from app.models.choir import Choir
-from app.core.exceptions import ChoirNotFoundError, PermissionDeniedError, ChoralBookError
+from app.core.exceptions import ChoirNotFoundError, PermissionDeniedError
 from app.core.constants import ROLE_ADMIN, ROLE_CHOIR_MASTER, ROLE_MEMBER
 
 class ChoirService:

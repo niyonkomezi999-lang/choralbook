@@ -9,7 +9,7 @@ from kivymd.uix.screen import MDScreen
 from kivymd.uix.button import MDButton, MDButtonText, MDIconButton
 from kivymd.uix.textfield import MDTextField
 from kivymd.uix.label import MDLabel
-from kivymd.uix.dialog import MDDialog, MDDialogButtonContainer, MDDialogContentContainer, MDDialogHeadlineText
+from kivymd.uix.dialog import MDDialog, MDDialogContentContainer, MDDialogHeadlineText
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.widget import Widget
 from kivy.uix.scrollview import ScrollView
@@ -17,11 +17,10 @@ from kivy.uix.gridlayout import GridLayout
 from kivy.app import App
 from kivy.metrics import dp
 from kivy.clock import Clock
-from kivy.properties import StringProperty, BooleanProperty, ObjectProperty, ListProperty, NumericProperty
+from kivy.properties import StringProperty, BooleanProperty, ListProperty, NumericProperty
 from app.widgets.song_card import SongCard
 from app.services.song_service import SongService
 from app.services.choir_service import ChoirService
-from app.core.app_config import AppConfig
 
 
 # ── Widgets (définitions minimales, design dans home.kv) ─────────────────────
@@ -401,6 +400,11 @@ class HomeScreen(MDScreen):
         if cat_badge:
             cat_badge.value = str(len(categories))
 
+        # Si la catégorie active n'existe plus, basculer sur 'Toutes'
+        existing_cat_ids = {c["id"] for c in categories}
+        if self.current_category_id is not None and self.current_category_id not in existing_cat_ids:
+            self.current_category_id = None
+
         # Chip "Toutes"
         category_bar.add_widget(CategoryChip(
             text="Toutes", is_active=(self.current_category_id is None),
@@ -429,6 +433,7 @@ class HomeScreen(MDScreen):
         self.refresh_songs(search_text)
 
     def refresh_after_return(self):
+        self.refresh_categories()
         search_bar = self.ids.get("search_bar")
         search_text = ""
         if search_bar:

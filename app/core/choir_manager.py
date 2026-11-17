@@ -2,7 +2,6 @@ from kivy.event import EventDispatcher
 from kivy.properties import ObjectProperty
 from app.core.app_config import AppConfig
 from app.services.choir_service import ChoirService
-from app.core.exceptions import ChoirNotFoundError
 
 
 class CurrentChoirManager(EventDispatcher):

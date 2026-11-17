@@ -58,6 +58,37 @@ class TestSongService(unittest.TestCase):
         )
         self.assertEqual(song2.number, 2)
 
+    def test_create_category_when_missing_and_reuse_existing(self):
+        self.assertIsNone(
+            self.song_service.song_repo.get_category_by_name(
+                self.choir.id, "Nouvelle catégorie"
+            )
+        )
+
+        category_id = self.song_service.create_category(
+            self.choir.id, "Nouvelle catégorie", self.user.id
+        )
+
+        self.assertIsNotNone(category_id)
+        self.assertEqual(
+            self.song_service.create_category(
+                self.choir.id, " Nouvelle catégorie ", self.user.id
+            ),
+            category_id,
+        )
+
+    def test_apply_synced_category_when_name_is_missing(self):
+        category_id, changed = self.song_service.song_repo.apply_synced_category(
+            "synced-category-uuid",
+            self.choir.id,
+            "Catégorie synchronisée",
+            self.user.id,
+        )
+
+        self.assertTrue(changed)
+        category = self.song_service.song_repo.get_category_by_id(category_id)
+        self.assertEqual(category["name"], "Catégorie synchronisée")
+
     def test_create_song_empty_title_fails(self):
         blocks_data = [{"type": "couplet", "content": "Content"}]
         with self.assertRaises(EmptySongContentError):

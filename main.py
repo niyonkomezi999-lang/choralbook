@@ -148,6 +148,15 @@ class ChoralBookApp(MDApp):
         # Écran conteneur principal
         main_screen = MDScreen(name="main")
         main_screen.add_widget(main_layout)
+
+        def _on_main_screen_pre_enter(*args):
+            cur = getattr(tab_sm, "current_screen", None)
+            if cur and hasattr(cur, "refresh_after_return"):
+                cur.refresh_after_return()
+            elif cur and hasattr(cur, "refresh_list"):
+                cur.refresh_list()
+
+        main_screen.bind(on_pre_enter=_on_main_screen_pre_enter)
         root_sm.add_widget(main_screen)
 
         # Écrans plein écran
@@ -186,6 +195,11 @@ class ChoralBookApp(MDApp):
             prev = self.navigation_stack.pop()
             if prev == "main":
                 self.root_sm.current = "main"
+                cur = getattr(self.tab_sm, "current_screen", None)
+                if cur and hasattr(cur, "refresh_after_return"):
+                    cur.refresh_after_return()
+                elif cur and hasattr(cur, "refresh_list"):
+                    cur.refresh_list()
             else:
                 self.root_sm.current = prev
         else:

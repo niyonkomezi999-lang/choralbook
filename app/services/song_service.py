@@ -7,9 +7,9 @@ from app.models.song import Song
 from app.models.song_block import SongBlock
 from app.core.exceptions import (
     PermissionDeniedError, EmptySongContentError, DuplicateSongNumberError,
-    SongNotFoundError, CategoryInUseError, CategoryNotFoundError
+    SongNotFoundError, CategoryInUseError
 )
-from app.core.constants import ROLE_ADMIN, ROLE_CHOIR_MASTER, ALL_BLOCKS
+from app.core.constants import ROLE_ADMIN, ROLE_CHOIR_MASTER
 
 class SongService:
     def __init__(self):
@@ -27,7 +27,7 @@ class SongService:
         if not name or not name.strip():
             raise ValueError("Category name cannot be empty.")
             
-        existing = self.song_repo.get_category_by_name(choir_id, name)
+        existing = self.song_repo.get_category_by_name(choir_id, name.strip())
         if existing:
             return existing['id']
             

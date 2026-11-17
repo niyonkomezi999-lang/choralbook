@@ -60,7 +60,7 @@ class SongRepository:
         row = self.db.fetch_one(query, (choir_id, name))
         if row:
             return dict(row)
-        raise CategoryNotFoundError(f"Catégorie '{name}' introuvable pour cette chorale.")
+        return None
 
     def get_categories_by_choir(self, choir_id):
         query = "SELECT * FROM categories WHERE choir_id = ? ORDER BY name"

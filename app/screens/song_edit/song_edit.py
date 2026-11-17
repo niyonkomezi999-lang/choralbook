@@ -501,6 +501,7 @@ class SongEditScreen(MDScreen):
         if app.current_song:
             # Edit mode
             self.song_service.update_song(app.current_song.id, title, blocks_data, category_id, app.current_user.id)
+            app.current_song = self.song_service.get_song(app.current_song.id)
             if hasattr(app, "go_back") and hasattr(app, "navigation_stack") and app.navigation_stack:
                 app.go_back()
             else:
