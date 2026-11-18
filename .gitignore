@@ -1,2 +1,21 @@
 venv/
 *.docx
+
+# Donnees locales et identifiants - ne jamais committer ni embarquer dans l APK
+data/choralbook.db
+data/choralbook.db-wal
+data/choralbook.db-shm
+data/choralbook.db-journal
+data/device_uuid.txt
+data/active_choir.txt
+data/*.db
+data/*.db-*
+
+# Bases de donnees de test generees
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+
+# Fichiers divers generes
+test_toggle_result.txt
