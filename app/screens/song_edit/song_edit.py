@@ -401,8 +401,12 @@ class SongEditScreen(MDScreen):
             if title_field:
                 title_field.text = app.current_song.title
 
-            # Resolve category name
-            cat_name = "Général"
+            # Resolve category name.
+            # Si la catégorie du chant n'existe plus dans cette chorale (référence orpheline),
+            # on bascule sur la première catégorie disponible plutôt que sur "Général" —
+            # "Général" n'étant pas dans la liste des valeurs du spinner, cela évitait de
+            # créer silencieusement une catégorie fantôme lors de la sauvegarde.
+            cat_name = cat_names[0] if cat_names else ""
             if app.current_song.category_id:
                 for c in categories:
                     if c["id"] == app.current_song.category_id:
