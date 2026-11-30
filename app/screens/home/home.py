@@ -184,6 +184,7 @@ class HomeScreen(MDScreen):
         self.choir_service = ChoirService()
         self.current_category_id = None
         self._choir_dialog = None
+        self._last_choir_id = None  # Suivi de la chorale active pour détecter un changement
 
     def on_kv_post(self, base_widget):
         """Appelé après que le KV a été entièrement chargé"""
@@ -212,11 +213,18 @@ class HomeScreen(MDScreen):
             no_choir.height = 0 if has_choir else dp(60)
 
     def on_pre_enter(self, *args):
+        from app.core.choir_manager import CurrentChoirManager
+        CurrentChoirManager().bind(on_choir_changed=self._on_choir_changed)
         app = App.get_running_app()
         if not app.current_choir:
             self._set_choir_ui_state(False)
             self.show_welcome_dialog()
             return
+        # Si la chorale a changé depuis la dernière fois (ex. : changement depuis l'onglet Chorales)
+        new_choir_id = app.current_choir.id if app.current_choir else None
+        if new_choir_id != self._last_choir_id:
+            self.current_category_id = None
+            self._last_choir_id = new_choir_id
         self._set_choir_ui_state(True)
         self.update_choir_selector()
         self.refresh_categories()
@@ -224,6 +232,16 @@ class HomeScreen(MDScreen):
         header = self.ids.get("choir_header")
         if header:
             Clock.schedule_once(header.pulse_dot, 0.4)
+
+    def on_leave(self, *args):
+        from app.core.choir_manager import CurrentChoirManager
+        CurrentChoirManager().unbind(on_choir_changed=self._on_choir_changed)
+
+    def _on_choir_changed(self, manager, choir):
+        """Callback déclenché dès que la chorale active change — remet le filtre à 'Toutes'."""
+        self.current_category_id = None
+        new_choir_id = choir.id if choir else None
+        self._last_choir_id = new_choir_id
 
     def update_choir_selector(self):
         app = App.get_running_app()
@@ -347,6 +365,8 @@ class HomeScreen(MDScreen):
         self._choir_dialog.open()
 
     def switch_choir(self, choir):
+        # Réinitialiser le filtre catégorie avant tout : les catégories sont propres à chaque chorale
+        self.current_category_id = None
         app = App.get_running_app()
         app.current_choir = choir
         # AppConfig.set_active_choir_uuid() est appelé à l'intérieur de CurrentChoirManager.set_choir()
