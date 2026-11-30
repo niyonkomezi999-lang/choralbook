@@ -1,5 +1,6 @@
 import sqlite3
 import os
+import tempfile
 import threading
 import json
 import uuid
@@ -15,7 +16,7 @@ DEFAULT_PROGRAM_FUNCTIONS = (
 class DatabaseConnection:
     _instance = None
     _connection = None
-    _lock = threading.Lock()
+    _lock = threading.RLock()
 
     def __new__(cls):
         if cls._instance is None:
@@ -23,29 +24,22 @@ class DatabaseConnection:
         return cls._instance
 
     def get_connection(self):
-        if self._connection is None:
-            db_path = AppConfig.get_db_path()
-            # Ensure containing directory exists
-            os.makedirs(os.path.dirname(db_path), exist_ok=True)
+        with self._lock:
+            if self._connection is None:
+                db_path = AppConfig.get_db_path()
+                os.makedirs(os.path.dirname(db_path), exist_ok=True)
 
-            # Fixed: check_same_thread=False + busy_timeout + WAL mode for multi-thread safety
-            self._connection = sqlite3.connect(
-                db_path,
-                check_same_thread=False,
-                timeout=30  # busy_timeout in seconds
-            )
-            self._connection.row_factory = sqlite3.Row
+                self._connection = sqlite3.connect(
+                    db_path,
+                    check_same_thread=False,
+                    timeout=30
+                )
+                self._connection.row_factory = sqlite3.Row
+                self._connection.execute("PRAGMA foreign_keys = ON;")
+                self._connection.execute("PRAGMA journal_mode=WAL;")
+                self._init_db()
 
-            # Enable Foreign Keys immediately after connection (before any operations)
-            self._connection.execute("PRAGMA foreign_keys = ON;")
-
-            # Set WAL mode for better concurrent access
-            self._connection.execute("PRAGMA journal_mode=WAL;")
-
-            # Initialise schema
-            self._init_db()
-
-        return self._connection
+            return self._connection
 
     def _init_db(self):
         cursor = self._connection.cursor()
@@ -244,55 +238,159 @@ class DatabaseConnection:
                 ))
 
     def execute_query(self, query, params=()):
-        conn = self.get_connection()
-        cursor = conn.cursor()
-        try:
-            cursor.execute(query, params)
-            conn.commit()
-            return cursor
-        except Exception as e:
-            conn.rollback()
-            raise e
+        with self._lock:
+            conn = self.get_connection()
+            cursor = conn.cursor()
+            try:
+                cursor.execute(query, params)
+                conn.commit()
+                return cursor
+            except Exception:
+                conn.rollback()
+                raise
 
     def execute_many(self, query, params_list):
-        conn = self.get_connection()
-        cursor = conn.cursor()
-        try:
-            cursor.executemany(query, params_list)
-            conn.commit()
-            return cursor
-        except Exception as e:
-            conn.rollback()
-            raise e
+        with self._lock:
+            conn = self.get_connection()
+            cursor = conn.cursor()
+            try:
+                cursor.executemany(query, params_list)
+                conn.commit()
+                return cursor
+            except Exception:
+                conn.rollback()
+                raise
 
     def fetch_all(self, query, params=()):
-        cursor = self.execute_query(query, params)
-        return cursor.fetchall()
+        with self._lock:
+            cursor = self.execute_query(query, params)
+            return cursor.fetchall()
 
     def fetch_one(self, query, params=()):
-        cursor = self.execute_query(query, params)
-        return cursor.fetchone()
+        with self._lock:
+            cursor = self.execute_query(query, params)
+            return cursor.fetchone()
+
+    @staticmethod
+    def _validate_backup(connection):
+        integrity = connection.execute("PRAGMA integrity_check").fetchone()
+        if integrity is None or integrity[0] != "ok":
+            detail = integrity[0] if integrity else "no integrity-check result"
+            raise sqlite3.DatabaseError(f"Database integrity check failed: {detail}")
+
+        tables = {
+            row[0] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        required_tables = {"users", "choirs", "categories", "songs"}
+        missing_tables = required_tables - tables
+        if missing_tables:
+            missing = ", ".join(sorted(missing_tables))
+            raise sqlite3.DatabaseError(
+                f"Backup is missing required tables: {missing}"
+            )
+
+    def backup_to(self, backup_path):
+        """Create a consistent SQLite backup and atomically publish the file."""
+        backup_path = os.path.abspath(backup_path)
+        db_path = os.path.abspath(AppConfig.get_db_path())
+        if os.path.normcase(os.path.realpath(backup_path)) == os.path.normcase(
+            os.path.realpath(db_path)
+        ):
+            raise ValueError("The backup path must differ from the active database.")
+
+        backup_dir = os.path.dirname(backup_path)
+        os.makedirs(backup_dir, exist_ok=True)
+        fd, temporary_path = tempfile.mkstemp(
+            prefix=".choralbook_backup_", suffix=".tmp", dir=backup_dir
+        )
+        os.close(fd)
+
+        try:
+            with self._lock:
+                source = self.get_connection()
+                destination = sqlite3.connect(temporary_path)
+                try:
+                    source.backup(destination)
+                    self._validate_backup(destination)
+                finally:
+                    destination.close()
+                os.replace(temporary_path, backup_path)
+        finally:
+            if os.path.exists(temporary_path):
+                os.remove(temporary_path)
+
+    def restore_from(self, backup_path):
+        """Validate and migrate a backup before replacing the live database."""
+        backup_path = os.path.abspath(backup_path)
+        db_path = os.path.abspath(AppConfig.get_db_path())
+        if os.path.normcase(os.path.realpath(backup_path)) == os.path.normcase(
+            os.path.realpath(db_path)
+        ):
+            raise ValueError("The backup path must differ from the active database.")
+        if not os.path.isfile(backup_path):
+            raise FileNotFoundError(backup_path)
+
+        db_dir = os.path.dirname(db_path)
+        os.makedirs(db_dir, exist_ok=True)
+        fd, staging_path = tempfile.mkstemp(
+            prefix=".choralbook_restore_", suffix=".db", dir=db_dir
+        )
+        os.close(fd)
+
+        try:
+            with self._lock:
+                live_connection = self.get_connection()
+                source = sqlite3.connect(backup_path)
+                try:
+                    staging = sqlite3.connect(
+                        staging_path, check_same_thread=False, timeout=30
+                    )
+                    try:
+                        staging.row_factory = sqlite3.Row
+                        staging.execute("PRAGMA foreign_keys = ON;")
+                        source.backup(staging)
+                        self._validate_backup(staging)
+
+                        self._connection = staging
+                        try:
+                            self._init_db()
+                        finally:
+                            self._connection = live_connection
+
+                        staging.backup(live_connection)
+                        live_connection.commit()
+                    finally:
+                        staging.close()
+                finally:
+                    source.close()
+        finally:
+            if os.path.exists(staging_path):
+                os.remove(staging_path)
 
     def close(self):
         """Properly close the database connection."""
-        if self._connection is not None:
-            self._connection.close()
-            self._connection = None
+        with self._lock:
+            if self._connection is not None:
+                self._connection.close()
+                self._connection = None
 
     def execute_transaction(self, callbacks):
         """
         Executes a sequence of callback functions inside a single transaction.
         callbacks should be a list of functions that take a cursor as parameter.
         """
-        conn = self.get_connection()
-        cursor = conn.cursor()
-        try:
-            results = []
-            for cb in callbacks:
-                res = cb(cursor)
-                results.append(res)
-            conn.commit()
-            return results
-        except Exception as e:
-            conn.rollback()
-            raise e
+        with self._lock:
+            conn = self.get_connection()
+            cursor = conn.cursor()
+            try:
+                results = []
+                for cb in callbacks:
+                    res = cb(cursor)
+                    results.append(res)
+                conn.commit()
+                return results
+            except Exception:
+                conn.rollback()
+                raise

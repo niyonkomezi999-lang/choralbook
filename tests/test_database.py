@@ -1,5 +1,6 @@
 import os
 import sqlite3
+import tempfile
 import unittest
 from app.core.app_config import AppConfig
 from app.database.connection import DatabaseConnection
@@ -49,6 +50,48 @@ class TestDatabase(unittest.TestCase):
         # Verify PRAGMA foreign_keys is enabled
         row = self.db.fetch_one("PRAGMA foreign_keys;")
         self.assertEqual(row[0], 1, "Foreign key constraint checking is not enabled.")
+
+    def test_backup_captures_wal_data_and_restores_live_connection(self):
+        self.db.execute_query("CREATE TABLE backup_probe (value TEXT NOT NULL)")
+        self.db.execute_query(
+            "INSERT INTO backup_probe (value) VALUES (?)", ("before backup",)
+        )
+        self.assertEqual(self.db.fetch_one("PRAGMA journal_mode")[0], "wal")
+        self.assertTrue(os.path.exists(f"{AppConfig.get_db_path()}-wal"))
+
+        with tempfile.TemporaryDirectory() as backup_dir:
+            backup_path = os.path.join(backup_dir, "choralbook_backup_test.db")
+            self.db.backup_to(backup_path)
+
+            self.db.execute_query(
+                "UPDATE backup_probe SET value = ?", ("after backup",)
+            )
+            live_connection = self.db.get_connection()
+            self.db.restore_from(backup_path)
+
+            restored = self.db.fetch_one("SELECT value FROM backup_probe")
+            self.assertEqual(restored["value"], "before backup")
+            self.assertIs(self.db.get_connection(), live_connection)
+            self.assertEqual(
+                self.db.fetch_one("PRAGMA foreign_keys")[0], 1
+            )
+
+    def test_invalid_backup_does_not_change_live_database(self):
+        self.db.execute_query("CREATE TABLE backup_probe (value TEXT NOT NULL)")
+        self.db.execute_query(
+            "INSERT INTO backup_probe (value) VALUES (?)", ("keep this",)
+        )
+
+        with tempfile.TemporaryDirectory() as backup_dir:
+            backup_path = os.path.join(backup_dir, "invalid.db")
+            with open(backup_path, "w", encoding="utf-8") as invalid_file:
+                invalid_file.write("not a SQLite database")
+
+            with self.assertRaises(sqlite3.DatabaseError):
+                self.db.restore_from(backup_path)
+
+            restored = self.db.fetch_one("SELECT value FROM backup_probe")
+            self.assertEqual(restored["value"], "keep this")
 
     def test_existing_database_sync_columns_are_migrated(self):
         connection = sqlite3.connect(":memory:")

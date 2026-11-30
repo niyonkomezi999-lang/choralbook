@@ -13,7 +13,7 @@ from app.repositories.program_repository import ProgramRepository
 from app.sync.conflict import ConflictManager
 from app.core.exceptions import PermissionDeniedError
 from app.core.constants import STATUS_PRIVATE, STATUS_SHARED
-from app.sync.signatures import DeviceKeyStore
+from app.sync.signatures import DeviceKeyStore, ProgramSignatureService
 
 
 class TestProgramService(unittest.TestCase):
@@ -72,6 +72,75 @@ class TestProgramService(unittest.TestCase):
             self.choir.id, "Messe officielle", "2026-12-25",
             self._song_data(), "Note", self.user.id, status=STATUS_SHARED)
         self.assertEqual(prog.status, STATUS_SHARED)
+
+    def test_create_program_rejects_song_from_another_choir(self):
+        other_choir = self.choir_service.create_choir(
+            name="Other Choir", owner_id=self.user.id
+        )
+        other_song = self.song_service.create_song(
+            choir_id=other_choir.id, title="Autre chant",
+            blocks_data=[{"type": "couplet", "content": "XYZ"}],
+            created_by=self.user.id
+        )
+        songs = self._song_data()
+        songs.append({
+            "song_id": other_song.id, "position": 3, "function": "Sortie"
+        })
+
+        with self.assertRaises(PermissionDeniedError):
+            self.program_service.create_program(
+                self.choir.id, "Programme invalide", "2026-12-25",
+                songs, None, self.user.id
+            )
+
+        self.assertEqual(self.program_repo.get_by_choir(self.choir.id), [])
+
+    def test_update_program_rejects_song_from_another_choir(self):
+        other_choir = self.choir_service.create_choir(
+            name="Other Choir", owner_id=self.user.id
+        )
+        other_song = self.song_service.create_song(
+            choir_id=other_choir.id, title="Autre chant",
+            blocks_data=[{"type": "couplet", "content": "XYZ"}],
+            created_by=self.user.id
+        )
+        program = self.program_service.create_program(
+            self.choir.id, "Messe", "2026-12-25",
+            self._song_data(), None, self.user.id
+        )
+
+        with self.assertRaises(PermissionDeniedError):
+            self.program_service.update_program(
+                program.id, "Messe modifiée", "2026-12-25",
+                [{"song_id": other_song.id, "position": 1, "function": "Entrée"}],
+                STATUS_PRIVATE, actor_user_id=self.user.id
+            )
+
+        saved = self.program_service.get_program(program.id)
+        self.assertEqual([song.id for song, _, _ in saved.songs], [self.s1.id, self.s2.id])
+
+    def test_repository_rejects_cross_choir_song_and_rolls_back_update(self):
+        other_choir = self.choir_service.create_choir(
+            name="Other Choir", owner_id=self.user.id
+        )
+        other_song = self.song_service.create_song(
+            choir_id=other_choir.id, title="Autre chant",
+            blocks_data=[{"type": "couplet", "content": "XYZ"}],
+            created_by=self.user.id
+        )
+        program = self.program_service.create_program(
+            self.choir.id, "Messe", "2026-12-25",
+            self._song_data(), None, self.user.id
+        )
+        program.songs = [(other_song, 1, "Entrée")]
+        identity = DeviceKeyStore().get_or_create(self.user.id, "local-default")
+        ProgramSignatureService.sign_program(program, identity)
+
+        with self.assertRaises(PermissionDeniedError):
+            self.program_repo.update(program, self.user.id)
+
+        saved = self.program_service.get_program(program.id)
+        self.assertEqual([song.id for song, _, _ in saved.songs], [self.s1.id, self.s2.id])
 
     def test_update_program_status_and_songs(self):
         prog = self.program_service.create_program(

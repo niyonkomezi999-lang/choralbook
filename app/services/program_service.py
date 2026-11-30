@@ -129,6 +129,10 @@ class ProgramService:
             song = self.song_repo.get_by_id(song_id)
             if not song or song.is_deleted:
                 raise SongNotFoundError(f"Song with ID {song_id} not found or is deleted.")
+            if song.choir_id != choir_id:
+                raise PermissionDeniedError(
+                    "Un programme ne peut contenir que des chants de sa chorale."
+                )
                 
             mapped_songs.append((song, pos, func))
             if item.get("function_uuid"):
@@ -196,6 +200,10 @@ class ProgramService:
             song = self.song_repo.get_by_id(song_id)
             if not song or song.is_deleted:
                 raise SongNotFoundError(f"Song with ID {song_id} not found.")
+            if song.choir_id != existing.choir_id:
+                raise PermissionDeniedError(
+                    "Un programme ne peut contenir que des chants de sa chorale."
+                )
             mapped_songs.append((song, pos, func))
             if item.get("function_uuid"):
                 function_uuids[pos] = item["function_uuid"]

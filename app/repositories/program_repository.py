@@ -6,7 +6,9 @@ from app.models.program import Program
 from app.models.song import Song
 from app.models.song_block import SongBlock
 from app.repositories.user_repository import UserRepository
-from app.core.exceptions import PermissionDeniedError, SyncConflictError
+from app.core.exceptions import (
+    PermissionDeniedError, SongNotFoundError, SyncConflictError
+)
 from app.sync.signatures import DeviceKeyStore, ProgramSignatureService, DeviceSigningKey
 
 class ProgramRepository:
@@ -691,6 +693,16 @@ class ProgramRepository:
 
     @staticmethod
     def _write_program_songs(cursor, program):
+        for song, position, function in program.songs:
+            cursor.execute("SELECT choir_id FROM songs WHERE id = ?", (song.id,))
+            song_row = cursor.fetchone()
+            if song_row is None:
+                raise SongNotFoundError(f"Song with ID {song.id} not found.")
+            if song_row["choir_id"] != program.choir_id:
+                raise PermissionDeniedError(
+                    "Un programme ne peut contenir que des chants de sa chorale."
+                )
+
         cursor.execute("DELETE FROM program_songs WHERE program_id = ?", (program.id,))
         for song, position, function in program.songs:
             function_uuid = program.function_uuids.get(position)

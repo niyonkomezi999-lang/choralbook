@@ -9,7 +9,6 @@ from kivymd.uix.screen import MDScreen
 from kivy.app import App
 from kivy.clock import Clock
 import os
-import shutil
 from datetime import datetime
 
 from app.core.app_config import AppConfig
@@ -85,17 +84,20 @@ class SettingsScreen(MDScreen):
 
     def create_backup(self, instance=None):
         db_path = AppConfig.get_db_path()
+        backup_status = self.ids.get("backup_status")
         if not os.path.exists(db_path):
+            if backup_status:
+                backup_status.text = "Base de données introuvable."
             return
 
-        backup_dir = AppConfig.get_backup_dir()
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        backup_filename = f"choralbook_backup_{timestamp}.db"
-        backup_path = os.path.join(backup_dir, backup_filename)
-
-        backup_status = self.ids.get("backup_status")
         try:
-            shutil.copy2(db_path, backup_path)
+            backup_dir = AppConfig.get_backup_dir()
+            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+            backup_filename = f"choralbook_backup_{timestamp}.db"
+            backup_path = os.path.join(backup_dir, backup_filename)
+
+            from app.database.connection import DatabaseConnection
+            DatabaseConnection().backup_to(backup_path)
             if backup_status:
                 backup_status.text = f"Dernière sauvegarde: {backup_filename}"
         except Exception as e:
@@ -103,33 +105,27 @@ class SettingsScreen(MDScreen):
                 backup_status.text = f"Erreur de sauvegarde: {e}"
 
     def restore_backup(self, instance=None):
-        backup_dir = AppConfig.get_backup_dir()
-        if not os.path.exists(backup_dir):
-            return
-
         backup_status = self.ids.get("backup_status")
-        # Find latest backup file
-        backups = [f for f in os.listdir(backup_dir) if f.startswith("choralbook_backup_") and f.endswith(".db")]
-        if not backups:
-            if backup_status:
-                backup_status.text = "Aucune sauvegarde disponible."
-            return
-
-        backups.sort()
-        latest_backup = os.path.join(backup_dir, backups[-1])
-        db_path = AppConfig.get_db_path()
-
-        # Close connection before restoring to avoid file lock
-        from app.database.connection import DatabaseConnection
-        db_conn = DatabaseConnection()
-        db_conn.close()
-
         try:
-            shutil.copy2(latest_backup, db_path)
+            backup_dir = AppConfig.get_backup_dir()
+            backups = [
+                filename for filename in os.listdir(backup_dir)
+                if filename.startswith("choralbook_backup_")
+                and filename.endswith(".db")
+                and os.path.isfile(os.path.join(backup_dir, filename))
+            ]
+            if not backups:
+                if backup_status:
+                    backup_status.text = "Aucune sauvegarde disponible."
+                return
+
+            backups.sort()
+            latest_backup = os.path.join(backup_dir, backups[-1])
+
+            from app.database.connection import DatabaseConnection
+            DatabaseConnection().restore_from(latest_backup)
             if backup_status:
                 backup_status.text = f"Restauration réussie: {os.path.basename(latest_backup)}"
-            # Re-init connection
-            db_conn.get_connection()
             self.refresh_stats()
         except Exception as e:
             if backup_status:
