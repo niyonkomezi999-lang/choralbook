@@ -40,6 +40,7 @@ class CurrentChoirManager(EventDispatcher):
             if choir:
                 self.current_choir = choir
                 return
+            AppConfig.set_active_choir_uuid("")
         self.current_choir = None
 
     def set_choir(self, choir):
@@ -55,6 +56,8 @@ class CurrentChoirManager(EventDispatcher):
         if choir:
             self.set_choir(choir)
             return True
+        AppConfig.set_active_choir_uuid("")
+        self.set_choir(None)
         return False
 
     def get_active_choir_id(self):

@@ -455,7 +455,9 @@ class SyncScreen(MDScreen):
             if platform == "android" and transport_name == "tcp" and session.get("ip") == "127.0.0.1":
                 self._set_error("Aucune adresse Wi-Fi locale détectée sur ce téléphone.")
                 return
-            qr_path = QRManager.render_qr_tempfile(payload)
+            qr_path = QRManager.render_qr_tempfile(
+                payload, scope="sync_session"
+            )
         except Exception as exc:
             self._set_error(f"Impossible de préparer la session de synchronisation : {exc}")
             return

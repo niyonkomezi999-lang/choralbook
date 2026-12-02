@@ -280,7 +280,9 @@ class ChoirScreen(MDScreen):
         if app.current_choir:
             payload = QRManager.generate_choir_invite(app.current_choir.uuid)
             self.current_invite_payload = payload
-            qr_path = QRManager.render_qr_tempfile(payload)
+            qr_path = QRManager.render_qr_tempfile(
+                payload, scope="choir_invite"
+            )
             if qr_path and invite_qr:
                 invite_qr.source = qr_path
                 invite_qr.reload()

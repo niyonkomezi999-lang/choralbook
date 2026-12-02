@@ -1,4 +1,5 @@
 import json
+import logging
 import socket
 import uuid
 import os
@@ -13,6 +14,9 @@ try:
     _HAS_QRCODE = True
 except ImportError:  # pragma: no cover - optional dependency
     _HAS_QRCODE = False
+
+
+logger = logging.getLogger(__name__)
 
 
 class QRManager:
@@ -130,18 +134,45 @@ class QRManager:
         return data
 
     @classmethod
-    def render_qr_tempfile(cls, payload_str, size=320):
+    def render_qr_tempfile(cls, payload_str, size=320, scope="default"):
         """
-        Renders the payload to a PNG QR code in a temporary file.
+        Renders the payload to a PNG QR code, replacing the previous image
+        generated for the same scope.
         Returns the file path, or None if the `qrcode` library is unavailable.
         """
         if not _HAS_QRCODE:
             return None
+        if not scope or not all(char.isalnum() or char in "_-" for char in scope):
+            raise ValueError("La portée du fichier QR est invalide.")
+
         qr = qrcode.QRCode(box_size=8, border=4)
         qr.add_data(payload_str)
         qr.make(fit=True)
         img = qr.make_image(fill_color="black", back_color="white")
-        fd, path = tempfile.mkstemp(suffix=".png", prefix="choralbook_qr_")
+        prefix = f"choralbook_qr_{scope}_"
+        fd, path = tempfile.mkstemp(suffix=".png", prefix=prefix)
         os.close(fd)
-        img.save(path)
+        try:
+            img.save(path)
+        except Exception:
+            os.remove(path)
+            raise
+
+        temp_dir = tempfile.gettempdir()
+        for filename in os.listdir(temp_dir):
+            if filename.startswith(prefix) and filename.endswith(".png"):
+                old_path = os.path.join(temp_dir, filename)
+                if os.path.abspath(old_path) == os.path.abspath(path):
+                    continue
+                try:
+                    os.remove(old_path)
+                except FileNotFoundError:
+                    continue
+                except OSError:
+                    logger.warning(
+                        "Impossible de supprimer l'ancien QR temporaire %s.",
+                        old_path,
+                        exc_info=True
+                    )
+
         return path

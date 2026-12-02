@@ -3,6 +3,7 @@ from app.repositories.choir_repository import ChoirRepository
 from app.models.choir import Choir
 from app.core.exceptions import ChoirNotFoundError, PermissionDeniedError
 from app.core.constants import ROLE_ADMIN, ROLE_CHOIR_MASTER, ROLE_MEMBER
+from app.core.app_config import AppConfig
 
 class ChoirService:
     def __init__(self):
@@ -103,4 +104,17 @@ class ChoirService:
         actor_role = self.choir_repo.get_member_role(choir_id, actor_user_id)
         if actor_role != ROLE_ADMIN:
             raise PermissionDeniedError("Seuls les administrateurs peuvent supprimer une chorale.")
+        choir = self.choir_repo.get_by_id(choir_id)
+        if not choir:
+            raise ChoirNotFoundError(f"Chorale introuvable pour l'identifiant {choir_id}.")
+        active_uuid = AppConfig.get_active_choir_uuid()
         self.choir_repo.delete(choir_id)
+        if active_uuid == choir.uuid:
+            AppConfig.set_active_choir_uuid("")
+            try:
+                from app.core.choir_manager import CurrentChoirManager
+                manager = CurrentChoirManager()
+                if manager.current_choir and manager.current_choir.uuid == choir.uuid:
+                    manager.set_choir(None)
+            except Exception:
+                pass

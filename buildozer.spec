@@ -27,9 +27,8 @@ version = 1.0.0
 
 # (list) Application requirements
 # comma separated e.g. requirements = sqlite3,kivy
-# QR generation is pure Python; QR scanning still offers paste fallback because
-# the native zbar decoder is not bundled by the current Android toolchain.
-requirements = python3,kivy,kivymd,sqlite3,pillow,numpy,plyer,qrcode,cryptography
+# OpenCV provides the QR decoder on Android; manual paste remains available.
+requirements = python3,kivy,kivymd,sqlite3,pillow,numpy,opencv,plyer,qrcode,cryptography
 
 # (str) Supported orientations (one of landscape, sensorLandscape, portrait or all)
 orientation = portrait

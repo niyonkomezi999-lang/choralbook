@@ -17,7 +17,7 @@ ChoralBook est une application Android conçue pour aider les chorales à rempla
 - Sur ordinateur et pour compatibilité avec les anciennes sessions, TCP reste disponible sur un réseau Wi-Fi partagé. Aucun transport ne requiert Internet.
 - Les données sont comparées par UUID et version. Les paroles ne sont pas incluses dans le manifeste : seules leurs empreintes sont échangées avant le transfert différentiel.
 - Les suppressions/restaurations de chants et les modifications de programmes ont leur propre version. Les conflits sont conservés dans le journal et peuvent être résolus depuis l'écran de synchronisation.
-- Les transports Android doivent encore être validés sur deux téléphones physiques. La génération QR est incluse ; le décodage caméra dépend de la disponibilité du décodeur natif, avec une saisie/copie de secours.
+- La caméra du scanner QR demande l'autorisation Android au premier usage. Le décodage s'appuie sur OpenCV dans la compilation Android ; la saisie/copie reste disponible en secours. Les transports Android doivent encore être validés sur deux téléphones physiques.
 
 ## Structure du Projet
 ```text

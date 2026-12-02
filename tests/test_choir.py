@@ -86,6 +86,14 @@ class TestChoirMemberManagement(unittest.TestCase):
         with self.assertRaises(PermissionDeniedError):
             self.choir_service.add_member(self.choir.id, other.id, ROLE_MEMBER, member.id)
 
+    def test_delete_active_choir_clears_persisted_selection(self):
+        AppConfig.set_active_choir_uuid(self.choir.uuid)
+
+        self.choir_service.delete_choir(self.choir.id, self.user.id)
+
+        self.assertIsNone(AppConfig.get_active_choir_uuid())
+        self.assertIsNone(self.choir_service.get_choir_by_uuid(self.choir.uuid))
+
 
 if __name__ == "__main__":
     unittest.main()
