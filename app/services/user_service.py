@@ -21,7 +21,7 @@ class UserService:
     def update_profile(self, user_id, name, photo=None):
         user = self.user_repo.get_by_id(user_id)
         if not user:
-            raise UserNotFoundError(f"User with ID {user_id} not found.")
+            raise UserNotFoundError(f"Utilisateur introuvable pour l'identifiant {user_id}.")
             
         user.name = name
         if photo is not None:
@@ -32,11 +32,11 @@ class UserService:
     def get_user(self, user_id):
         user = self.user_repo.get_by_id(user_id)
         if not user:
-            raise UserNotFoundError(f"User with ID {user_id} not found.")
+            raise UserNotFoundError(f"Utilisateur introuvable pour l'identifiant {user_id}.")
         return user
 
     def get_user_by_uuid(self, user_uuid):
         user = self.user_repo.get_by_uuid(user_uuid)
         if not user:
-            raise UserNotFoundError(f"User with UUID {user_uuid} not found.")
+            raise UserNotFoundError(f"Utilisateur introuvable pour l'UUID {user_uuid}.")
         return user

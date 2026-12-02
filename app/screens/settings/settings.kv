@@ -1,6 +1,7 @@
 #:kivy 2.3.1
 #:import C kivy.utils.get_color_from_hex
 #:import dp kivy.metrics.dp
+#:import ScrollEffect kivy.effects.scroll.ScrollEffect
 
 <SettingsScreen>
     md_bg_color: C("#F8FAFC") if app.theme_cls.theme_style == "Light" else C("#090A0F")
@@ -21,6 +22,7 @@
         ScrollView:
             do_scroll_x: False
             do_scroll_y: True
+            effect_y: ScrollEffect()
             bar_width: dp(4)
 
             BoxLayout:
@@ -215,70 +217,6 @@
                             width: dp(42)
                             theme_text_color: "Custom"
                             text_color: C("#0F172A") if app.theme_cls.theme_style == "Light" else C("#F4F4F5")
-
-                MDCard:
-                    orientation: "vertical"
-                    size_hint_y: None
-                    height: self.minimum_height
-                    padding: [dp(16), dp(14), dp(16), dp(14)]
-                    spacing: dp(8)
-                    radius: [dp(18)]
-                    elevation: 0
-                    md_bg_color: C("#FFFFFF") if app.theme_cls.theme_style == "Light" else C("#12141D")
-
-                    MDLabel:
-                        text: "Sauvegarde des données"
-                        font_size: "15sp"
-                        bold: True
-                        size_hint_y: None
-                        height: dp(22)
-                        theme_text_color: "Custom"
-                        text_color: C("#0F172A") if app.theme_cls.theme_style == "Light" else C("#F4F4F5")
-
-                    MDLabel:
-                        id: backup_status
-                        text: "Vos chants et programmes restent sur cet appareil."
-                        font_size: "11sp"
-                        size_hint_y: None
-                        height: self.texture_size[1]
-                        text_size: self.width, None
-                        theme_text_color: "Custom"
-                        text_color: C("#64748B") if app.theme_cls.theme_style == "Light" else C("#8A93A8")
-
-                    BoxLayout:
-                        orientation: "horizontal"
-                        size_hint_y: None
-                        height: dp(48)
-                        padding: [dp(4), 0]
-                        spacing: dp(12)
-
-                        MDButton:
-                            style: "elevated"
-                            size_hint_x: None
-                            width: (self.parent.width - dp(20)) / 2
-                            height: dp(44)
-                            on_release: root.create_backup()
-                            on_kv_post: root.center_action_button_text(self)
-                            MDButtonText:
-                                text: "Créer une copie"
-                                font_size: "12sp"
-                                adaptive_size: True
-                                halign: "center"
-                                valign: "center"
-
-                        MDButton:
-                            style: "elevated"
-                            size_hint_x: None
-                            width: (self.parent.width - dp(20)) / 2
-                            height: dp(44)
-                            on_release: root.restore_backup()
-                            on_kv_post: root.center_action_button_text(self)
-                            MDButtonText:
-                                text: "Restaurer"
-                                font_size: "12sp"
-                                adaptive_size: True
-                                halign: "center"
-                                valign: "center"
 
                 MDCard:
                     orientation: "vertical"

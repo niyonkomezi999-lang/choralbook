@@ -1,6 +1,5 @@
 import sqlite3
 import os
-import tempfile
 import threading
 import json
 import uuid
@@ -270,104 +269,6 @@ class DatabaseConnection:
         with self._lock:
             cursor = self.execute_query(query, params)
             return cursor.fetchone()
-
-    @staticmethod
-    def _validate_backup(connection):
-        integrity = connection.execute("PRAGMA integrity_check").fetchone()
-        if integrity is None or integrity[0] != "ok":
-            detail = integrity[0] if integrity else "no integrity-check result"
-            raise sqlite3.DatabaseError(f"Database integrity check failed: {detail}")
-
-        tables = {
-            row[0] for row in connection.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table'"
-            )
-        }
-        required_tables = {"users", "choirs", "categories", "songs"}
-        missing_tables = required_tables - tables
-        if missing_tables:
-            missing = ", ".join(sorted(missing_tables))
-            raise sqlite3.DatabaseError(
-                f"Backup is missing required tables: {missing}"
-            )
-
-    def backup_to(self, backup_path):
-        """Create a consistent SQLite backup and atomically publish the file."""
-        backup_path = os.path.abspath(backup_path)
-        db_path = os.path.abspath(AppConfig.get_db_path())
-        if os.path.normcase(os.path.realpath(backup_path)) == os.path.normcase(
-            os.path.realpath(db_path)
-        ):
-            raise ValueError("The backup path must differ from the active database.")
-
-        backup_dir = os.path.dirname(backup_path)
-        os.makedirs(backup_dir, exist_ok=True)
-        fd, temporary_path = tempfile.mkstemp(
-            prefix=".choralbook_backup_", suffix=".tmp", dir=backup_dir
-        )
-        os.close(fd)
-
-        try:
-            with self._lock:
-                source = self.get_connection()
-                destination = sqlite3.connect(temporary_path)
-                try:
-                    source.backup(destination)
-                    self._validate_backup(destination)
-                finally:
-                    destination.close()
-                os.replace(temporary_path, backup_path)
-        finally:
-            if os.path.exists(temporary_path):
-                os.remove(temporary_path)
-
-    def restore_from(self, backup_path):
-        """Validate and migrate a backup before replacing the live database."""
-        backup_path = os.path.abspath(backup_path)
-        db_path = os.path.abspath(AppConfig.get_db_path())
-        if os.path.normcase(os.path.realpath(backup_path)) == os.path.normcase(
-            os.path.realpath(db_path)
-        ):
-            raise ValueError("The backup path must differ from the active database.")
-        if not os.path.isfile(backup_path):
-            raise FileNotFoundError(backup_path)
-
-        db_dir = os.path.dirname(db_path)
-        os.makedirs(db_dir, exist_ok=True)
-        fd, staging_path = tempfile.mkstemp(
-            prefix=".choralbook_restore_", suffix=".db", dir=db_dir
-        )
-        os.close(fd)
-
-        try:
-            with self._lock:
-                live_connection = self.get_connection()
-                source = sqlite3.connect(backup_path)
-                try:
-                    staging = sqlite3.connect(
-                        staging_path, check_same_thread=False, timeout=30
-                    )
-                    try:
-                        staging.row_factory = sqlite3.Row
-                        staging.execute("PRAGMA foreign_keys = ON;")
-                        source.backup(staging)
-                        self._validate_backup(staging)
-
-                        self._connection = staging
-                        try:
-                            self._init_db()
-                        finally:
-                            self._connection = live_connection
-
-                        staging.backup(live_connection)
-                        live_connection.commit()
-                    finally:
-                        staging.close()
-                finally:
-                    source.close()
-        finally:
-            if os.path.exists(staging_path):
-                os.remove(staging_path)
 
     def close(self):
         """Properly close the database connection."""

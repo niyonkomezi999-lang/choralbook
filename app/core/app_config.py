@@ -56,13 +56,3 @@ class AppConfig:
         with open(uuid_file, "w") as f:
             f.write(choir_uuid)
 
-    @classmethod
-    def get_backup_dir(cls):
-        """
-        Retourne le chemin du dossier de sauvegardes (Doc 3 §10).
-        Conforme à l'architecture décrite dans Doc 10 §4.1.
-        Crée le dossier s'il n'existe pas.
-        """
-        backup_dir = os.path.join(cls.get_data_dir(), "backups")
-        os.makedirs(backup_dir, exist_ok=True)
-        return backup_dir

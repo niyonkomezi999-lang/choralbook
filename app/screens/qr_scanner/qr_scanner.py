@@ -6,10 +6,13 @@ Structure : screens/qr_scanner/ (Doc 10 §5)
 """
 
 import threading
+import logging
 from kivy.clock import Clock
 from kivymd.uix.screen import MDScreen
 from kivymd.uix.label import MDLabel
 from kivy.app import App
+
+logger = logging.getLogger(__name__)
 
 
 class QRScannerScreen(MDScreen):
@@ -59,7 +62,11 @@ class QRScannerScreen(MDScreen):
                             cam_self.fps = 1.0 / 30
                         try:
                             _orig_init(cam_self)
-                        except Exception:
+                        except Exception as exc:
+                            logger.warning(
+                                "Impossible d'initialiser la caméra OpenCV : %s",
+                                exc
+                            )
                             cam_self._device = None
                             cam_self.stopped = True
 
@@ -79,17 +86,23 @@ class QRScannerScreen(MDScreen):
                             cam_self._format = 'bgr'
                             cam_self._buffer = frame.reshape(-1)
                             cam_self._copy_to_gpu()
-                        except Exception:
-                            pass
+                        except Exception as exc:
+                            logger.debug(
+                                "Impossible de mettre à jour l'image caméra : %s",
+                                exc
+                            )
 
                     CameraOpenCV.init_camera = safe_init_camera
                     CameraOpenCV._update = safe_update
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning(
+                    "Patches OpenCV non applicables : %s",
+                    exc
+                )
             from kivy.uix.camera import Camera
             self.camera = Camera(play=False, resolution=(640, 480))
             if getattr(self.camera._camera, '_device', None) is None:
-                raise RuntimeError("No camera device connected")
+                raise RuntimeError("Aucun appareil photo connecté")
             preview.add_widget(self.camera)
             self.camera.play = True
         except Exception:
@@ -122,7 +135,8 @@ class QRScannerScreen(MDScreen):
             results = decode(img)
             if results:
                 return results[0].data.decode("utf-8")
-        except Exception:
+        except Exception as exc:
+            logger.warning("Impossible de décoder le QR Code : %s", exc)
             return None
         return None
 

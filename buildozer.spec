@@ -50,8 +50,6 @@ android.minapi = 26
 # (str) Android NDK version to use
 # android.ndk = 25b
 
-# (bool) Enable Android auto-backup (désactivé pour empêcher la fuite des identifiants et clés cryptographiques locales)
-android.allow_backup = False
 
 # (str) Format of packaging (apk or aab)
 android.release_artifact = apk

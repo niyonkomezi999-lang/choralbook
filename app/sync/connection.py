@@ -161,7 +161,7 @@ class SyncServer(threading.Thread):
             # 1. Receive client manifest only after the session is accepted.
             client_manifest = self.transport.recv_msg(self.client_sock)
             if not client_manifest:
-                raise RuntimeError("Failed to receive client manifest.")
+                raise RuntimeError("Échec de réception du manifeste du membre.")
             if (
                 client_manifest.get("choir_uuid") != choir.uuid
                 or client_manifest.get("user_uuid") != peer_user.uuid
@@ -193,7 +193,7 @@ class SyncServer(threading.Thread):
             
             exchange_data = self.transport.recv_msg(self.client_sock)
             if not exchange_data:
-                raise RuntimeError("Failed to receive client data.")
+                raise RuntimeError("Échec de réception des données du membre.")
             self._validate_exchange(exchange_data, comparison, "pull")
                 
             # Process received categories
@@ -351,7 +351,7 @@ class SyncServer(threading.Thread):
                 started_monotonic, "COMPLETED"
             )
 
-            self._update_progress(100, "Synchronisation complete!")
+            self._update_progress(100, "Synchronisation terminée !")
             if self.on_complete:
                 self.on_complete(added_songs, updated_songs, conflict_count)
 
@@ -617,7 +617,7 @@ class SyncClient(threading.Thread):
             self._update_progress(40, "Receiving server comparison...")
             response = self.transport.recv_msg(self.sock)
             if not response:
-                raise RuntimeError("Failed to receive comparison response from server.")
+                raise RuntimeError("Échec de réception de la réponse de comparaison de l'hôte.")
                 
             remote_manifest = response["local_manifest"]
             comparison = response["comparison"]
@@ -693,7 +693,7 @@ class SyncClient(threading.Thread):
             self._update_progress(85, "Downloading updates...")
             server_data = self.transport.recv_msg(self.sock)
             if not server_data:
-                raise RuntimeError("Failed to receive server data exchange.")
+                raise RuntimeError("Échec de réception des données échangées avec l'hôte.")
             SyncServer._validate_exchange(server_data, comparison, "push")
 
             # Process received categories
@@ -773,7 +773,7 @@ class SyncClient(threading.Thread):
                 started_monotonic, "COMPLETED"
             )
 
-            self._update_progress(100, "Synchronisation complete!")
+            self._update_progress(100, "Synchronisation terminée !")
             if self.on_complete:
                 self.on_complete(added_songs, updated_songs, conflict_count)
 

@@ -265,7 +265,7 @@ class RecycleScreen(MDScreen):
             self.song_service.permanently_delete_song(app.current_choir.id, song_uuid, app.current_user.id)
         except Exception as e:
             if list_layout:
-                list_layout.add_widget(MDLabel(text=f"Erreur: {e}", theme_text_color="Error"))
+                list_layout.add_widget(MDLabel(text=f"Erreur : {e}", theme_text_color="Error"))
         self.refresh()
 
     def do_purge_old(self, *args):
@@ -278,7 +278,7 @@ class RecycleScreen(MDScreen):
                 list_layout.add_widget(MDLabel(text=f"{count} chant(s) purgé(s)."))
         except Exception as e:
             if list_layout:
-                list_layout.add_widget(MDLabel(text=f"Erreur: {e}", theme_text_color="Error"))
+                list_layout.add_widget(MDLabel(text=f"Erreur : {e}", theme_text_color="Error"))
 
     def do_empty(self, *args):
         app = App.get_running_app()
@@ -290,7 +290,7 @@ class RecycleScreen(MDScreen):
                 list_layout.add_widget(MDLabel(text=f"{count} chant(s) supprimé(s) définitivement."))
         except Exception as e:
             if list_layout:
-                list_layout.add_widget(MDLabel(text=f"Erreur: {e}", theme_text_color="Error"))
+                list_layout.add_widget(MDLabel(text=f"Erreur : {e}", theme_text_color="Error"))
 
     def go_back(self, *args):
         App.get_running_app().go_back()

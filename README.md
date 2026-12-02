@@ -9,7 +9,6 @@ ChoralBook est une application Android conçue pour aider les chorales à rempla
 - **Programmes de Célébration** : Organisation ordonnée des chants par fonction liturgique (Entrée, Kyrie, Gloria, etc.) avec archivage automatique après la date de l'événement.
 - **Synchronisation P2P Hors-Ligne** : Wi-Fi Direct prioritaire, avec TCP dans le groupe P2P ; Bluetooth RFCOMM est le transport de secours. Une session QR temporaire et l'approbation du membre hôte protègent l'échange.
 - **Fusion intelligente de paroles** : Comparaison et fusion de paroles bloc par bloc avec gestionnaire et résolveur de conflits.
-- **Sauvegarde & Restauration** : Sauvegardes de sécurité locales de la base SQLite.
 
 ### État et prérequis de la synchronisation mobile
 
@@ -33,7 +32,7 @@ choralbook/
 │   ├── models/            # Classes de données (Song, User, etc.)
 │   ├── repositories/      # Requêtes et opérations de base de données (CRUD)
 │   ├── services/          # Logique métier et permissions
-│   ├── screens/           # Écrans KivyMD (Acceuil, Édition, Détail, Synchro, Paramètres)
+│   ├── screens/           # Écrans KivyMD (Accueil, Édition, Détail, Synchro, Paramètres)
 │   ├── widgets/           # Widgets Kivy personnalisés (ChorusLabel, SongCard)
 │   ├── sync/              # Moteur de comparaison, fusion et transport P2P
 │   └── themes/            # Gestionnaire de thèmes (Sombre/Clair)

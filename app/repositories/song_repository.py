@@ -94,6 +94,15 @@ class SongRepository:
         row = self.db.fetch_one(query, (cat_id,))
         return row['count'] if row else 0
 
+    def count_active_songs_in_category(self, cat_id):
+        query = """
+        SELECT COUNT(*) as count
+        FROM songs
+        WHERE category_id = ? AND is_deleted = 0
+        """
+        row = self.db.fetch_one(query, (cat_id,))
+        return row['count'] if row else 0
+
     # --- SONGS & BLOCKS ---
     def get_max_song_number(self, choir_id):
         # Finds max song number. 

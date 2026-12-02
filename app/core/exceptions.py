@@ -51,5 +51,5 @@ class EmptySongContentError(ChoralBookError):
 
 
 class CategoryInUseError(ChoralBookError):
-    """Raised when trying to delete a category that still contains songs"""
+    """Levée lorsqu'une catégorie contient encore des chants."""
     pass

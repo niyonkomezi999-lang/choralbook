@@ -104,17 +104,17 @@ class ProgramService:
         self.get_program_functions(choir_id)
         
         if not title or not title.strip():
-            raise ValueError("Program title cannot be empty.")
+            raise ValueError("Le titre du programme ne peut pas être vide.")
         if not event_date:
-            raise ValueError("Program event date is required.")
+            raise ValueError("La date de l'événement est obligatoire.")
         if not songs_data:
-            raise ValueError("Program must contain at least one song.")
+            raise ValueError("Le programme doit contenir au moins un chant.")
 
         # Event date format validation (expects YYYY-MM-DD)
         try:
             datetime.strptime(event_date, "%Y-%m-%d")
         except ValueError:
-            raise ValueError("Event date must be in YYYY-MM-DD format.")
+            raise ValueError("La date doit être au format YYYY-MM-DD.")
 
         # Build list of songs with their mapping details
         mapped_songs = []
@@ -128,7 +128,7 @@ class ProgramService:
             
             song = self.song_repo.get_by_id(song_id)
             if not song or song.is_deleted:
-                raise SongNotFoundError(f"Song with ID {song_id} not found or is deleted.")
+                raise SongNotFoundError(f"Le chant avec l'identifiant {song_id} est introuvable ou supprimé.")
             if song.choir_id != choir_id:
                 raise PermissionDeniedError(
                     "Un programme ne peut contenir que des chants de sa chorale."
@@ -171,22 +171,22 @@ class ProgramService:
     ):
         existing = self.program_repo.get_by_id(program_id)
         if not existing:
-            raise ProgramNotFoundError(f"Program with ID {program_id} not found.")
+            raise ProgramNotFoundError(f"Programme introuvable pour l'identifiant {program_id}.")
             
         self._verify_owner_permission(existing, actor_user_id)
         self.get_program_functions(existing.choir_id, include_archived=True)
         
         if not title or not title.strip():
-            raise ValueError("Program title cannot be empty.")
+            raise ValueError("Le titre du programme ne peut pas être vide.")
         if not event_date:
-            raise ValueError("Program event date is required.")
+            raise ValueError("La date de l'événement est obligatoire.")
         if not songs_data:
-            raise ValueError("Program must contain at least one song.")
+            raise ValueError("Le programme doit contenir au moins un chant.")
 
         try:
             datetime.strptime(event_date, "%Y-%m-%d")
         except ValueError:
-            raise ValueError("Event date must be in YYYY-MM-DD format.")
+            raise ValueError("La date doit être au format YYYY-MM-DD.")
 
         mapped_songs = []
         function_uuids = {}
@@ -199,7 +199,7 @@ class ProgramService:
             
             song = self.song_repo.get_by_id(song_id)
             if not song or song.is_deleted:
-                raise SongNotFoundError(f"Song with ID {song_id} not found.")
+                raise SongNotFoundError(f"Chant introuvable pour l'identifiant {song_id}.")
             if song.choir_id != existing.choir_id:
                 raise PermissionDeniedError(
                     "Un programme ne peut contenir que des chants de sa chorale."
@@ -229,7 +229,7 @@ class ProgramService:
     def delete_program(self, program_id, actor_user_id, device_uuid=None):
         existing = self.program_repo.get_by_id(program_id)
         if not existing:
-            raise ProgramNotFoundError(f"Program with ID {program_id} not found.")
+            raise ProgramNotFoundError(f"Programme introuvable pour l'identifiant {program_id}.")
             
         self._verify_owner_permission(existing, actor_user_id)
         if existing.is_deleted:
@@ -247,7 +247,7 @@ class ProgramService:
     ):
         program = self.program_repo.get_by_id(program_id)
         if not program:
-            raise ProgramNotFoundError(f"Program with ID {program_id} not found.")
+            raise ProgramNotFoundError(f"Programme introuvable pour l'identifiant {program_id}.")
         self._verify_owner_permission(program, actor_user_id)
         if new_owner_id == actor_user_id:
             raise ValueError("Le nouveau propriétaire est déjà propriétaire.")
@@ -262,7 +262,7 @@ class ProgramService:
     ):
         program = self.program_repo.get_by_id(program_id)
         if not program:
-            raise ProgramNotFoundError(f"Program with ID {program_id} not found.")
+            raise ProgramNotFoundError(f"Programme introuvable pour l'identifiant {program_id}.")
         self._verify_member(program.choir_id, actor_user_id)
         if self.choir_repo.get_member_role(program.choir_id, actor_user_id) != ROLE_ADMIN:
             raise PermissionDeniedError("Seul un administrateur peut récupérer la propriété.")
