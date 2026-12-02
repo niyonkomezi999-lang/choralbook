@@ -161,19 +161,6 @@ class GlassSearchBar(BoxLayout):
         anim.start(self)
 
 
-class StatsBadge(BoxLayout):
-    """Badge statistique — design dans home.kv"""
-    icon = StringProperty("")
-    value = StringProperty("—")
-    label = StringProperty("")
-
-    def __init__(self, icon="", value="—", label="", **kwargs):
-        self.icon = icon
-        self.value = value
-        self.label = label
-        super().__init__(**kwargs)
-
-
 # ── Écran principal ─────────────────────────────────────────────────────────
 
 class HomeScreen(MDScreen):
@@ -200,8 +187,7 @@ class HomeScreen(MDScreen):
 
     def _set_choir_ui_state(self, has_choir):
         """Affiche/masque les éléments selon la présence d'une chorale"""
-        for name in ["search_bar", "category_scroll", "fab", "songs_layout",
-                      "songs_count_badge", "cat_count_badge"]:
+        for name in ["search_bar", "category_scroll", "fab", "songs_layout"]:
             widget = self.ids.get(name)
             if widget:
                 widget.opacity = 1 if has_choir else 0
@@ -416,9 +402,6 @@ class HomeScreen(MDScreen):
             return
 
         categories = self.song_service.list_categories(app.current_choir.id)
-        cat_badge = self.ids.get("cat_count_badge")
-        if cat_badge:
-            cat_badge.value = str(len(categories))
 
         # Si la catégorie active n'existe plus, basculer sur 'Toutes'
         existing_cat_ids = {c["id"] for c in categories}
@@ -475,10 +458,6 @@ class HomeScreen(MDScreen):
 
         songs = self.song_service.search_songs(
             app.current_choir.id, search_text, self.current_category_id)
-
-        songs_badge = self.ids.get("songs_count_badge")
-        if songs_badge:
-            songs_badge.value = str(len(songs))
 
         categories = {c["id"]: c["name"] for c in self.song_service.list_categories(app.current_choir.id)}
         for s in songs:

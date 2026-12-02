@@ -385,7 +385,7 @@ class SongEditScreen(MDScreen):
         if not category_spinner or not blocks_container:
             return
 
-        categories = self.song_service.list_categories(app.current_choir.id)
+        categories = self.song_service.list_all_categories(app.current_choir.id)
         cat_names = [c["name"] for c in categories]
         if not cat_names:
             cat_names = ['Général']
@@ -429,7 +429,7 @@ class SongEditScreen(MDScreen):
         def _on_create(cat_name):
             app = App.get_running_app()
             self.song_service.create_category(app.current_choir.id, cat_name, app.current_user.id)
-            categories = self.song_service.list_categories(app.current_choir.id)
+            categories = self.song_service.list_all_categories(app.current_choir.id)
             cat_names = [c["name"] for c in categories]
             category_spinner = self.ids.get("category_spinner")
             if category_spinner:
@@ -479,7 +479,7 @@ class SongEditScreen(MDScreen):
 
         # Resolve category ID
         category_id = None
-        categories = self.song_service.list_categories(app.current_choir.id)
+        categories = self.song_service.list_all_categories(app.current_choir.id)
         for c in categories:
             if c["name"] == cat_name:
                 category_id = c["id"]

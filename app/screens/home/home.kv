@@ -232,46 +232,6 @@
         user_font_size: dp(20)
         pos_hint: {"center_y": 0.5}
 
-<StatsBadge>
-    orientation: "vertical"
-    size_hint: None, None
-    size: dp(72), dp(62)
-    padding: [dp(8), dp(6), dp(8), dp(6)]
-    canvas.before:
-        Color:
-            rgba: 0.133, 0.145, 0.196, 1
-        RoundedRectangle:
-            pos: self.pos
-            size: self.size
-            radius: [dp(14)]
-        Color:
-            rgba: 1, 1, 1, 0.08
-        Line:
-            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(14))
-            width: 0.8
-    MDLabel:
-        text: root.icon
-        font_size: "16sp"
-        halign: "center"
-        size_hint_y: None
-        height: dp(22)
-    MDLabel:
-        id: value_lbl
-        text: root.value
-        font_size: "15sp"
-        bold: True
-        halign: "center"
-        theme_text_color: "Custom"
-        text_color: 0.267, 0.541, 1.0, 1
-        size_hint_y: None
-        height: dp(20)
-    MDLabel:
-        text: root.label
-        font_size: "9sp"
-        halign: "center"
-        theme_text_color: "Custom"
-        text_color: 0.35, 0.38, 0.48, 1
-
 <ChoralAppBar@BoxLayout>:
     orientation: "horizontal"
     size_hint_y: None

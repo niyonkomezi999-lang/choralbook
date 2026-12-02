@@ -66,12 +66,31 @@ class SongRepository:
         query = "SELECT * FROM categories WHERE choir_id = ? ORDER BY name"
         return self.db.fetch_all(query, (choir_id,))
 
+    def get_visible_categories_by_choir(self, choir_id):
+        query = """
+        SELECT c.*
+        FROM categories c
+        WHERE c.choir_id = ?
+          AND (
+              NOT EXISTS (
+                  SELECT 1 FROM songs s
+                  WHERE s.category_id = c.id AND s.is_deleted = 1
+              )
+              OR EXISTS (
+                  SELECT 1 FROM songs s
+                  WHERE s.category_id = c.id AND s.is_deleted = 0
+              )
+          )
+        ORDER BY c.name
+        """
+        return self.db.fetch_all(query, (choir_id,))
+
     def delete_category(self, cat_id):
         query = "DELETE FROM categories WHERE id = ?"
         self.db.execute_query(query, (cat_id,))
 
     def count_songs_in_category(self, cat_id):
-        query = "SELECT COUNT(*) as count FROM songs WHERE category_id = ? AND is_deleted = 0"
+        query = "SELECT COUNT(*) as count FROM songs WHERE category_id = ?"
         row = self.db.fetch_one(query, (cat_id,))
         return row['count'] if row else 0
 

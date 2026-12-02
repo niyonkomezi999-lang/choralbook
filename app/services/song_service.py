@@ -36,32 +36,38 @@ class SongService:
 
     def delete_category(self, choir_id, category_id, actor_user_id):
         self._verify_write_permission(choir_id, actor_user_id)
-        
+
+        # Vérification du périmètre chorale : s'assurer que la catégorie
+        # appartient bien à choir_id et non à une autre chorale.
+        category = self.song_repo.get_category_by_id(category_id)
+        if not category or category["choir_id"] != choir_id:
+            raise PermissionDeniedError(
+                "Cette catégorie n'appartient pas à la chorale spécifiée."
+            )
+
         # Check if category is used
         song_count = self.song_repo.count_songs_in_category(category_id)
         if song_count > 0:
             raise CategoryInUseError("This category contains songs. Please move or delete the songs first.")
-            
+
         self.song_repo.delete_category(category_id)
 
     def list_categories(self, choir_id):
+        return self.song_repo.get_visible_categories_by_choir(choir_id)
+
+    def list_all_categories(self, choir_id):
         return self.song_repo.get_categories_by_choir(choir_id)
 
     def _cleanup_empty_category(self, category_id):
         """
-        Supprime immédiatement une catégorie si elle ne contient plus aucun
-        chant actif. Utilisée après une modification (changement de catégorie)
-        ou une suppression de chant afin qu'aucune catégorie "vide" ne subsiste.
+        Supprime une catégorie seulement si aucun chant, y compris dans la
+        corbeille, ne la référence.
         """
         if not category_id:
             return
-        try:
-            count = self.song_repo.count_songs_in_category(category_id)
-            if count == 0:
-                self.song_repo.delete_category(category_id)
-        except Exception:
-            # Ne jamais bloquer l'opération principale si le nettoyage échoue.
-            pass
+        count = self.song_repo.count_songs_in_category(category_id)
+        if count == 0:
+            self.song_repo.delete_category(category_id)
 
     # --- SONGS ---
     def create_song(self, choir_id, title, blocks_data, category_id=None, created_by=None):
@@ -204,11 +210,7 @@ class SongService:
             raise SongNotFoundError(f"Song with ID {song_id} not found.")
             
         self._verify_write_permission(existing_song.choir_id, actor_user_id)
-        old_category_id = existing_song.category_id
         self.song_repo.logical_delete(song_id, actor_user_id)
-        # Après la suppression du chant, sa catégorie peut devenir vide :
-        # on la supprime automatiquement.
-        self._cleanup_empty_category(old_category_id)
 
     def restore_song(self, song_uuid, actor_user_id):
         existing_song = self.song_repo.get_by_uuid(song_uuid)
@@ -231,7 +233,7 @@ class SongService:
         for item in recycle_songs:
             deleted_at = datetime.strptime(item["deleted_at"], "%Y-%m-%d %H:%M:%S")
             if deleted_at < cutoff_date:
-                self.song_repo.permanent_delete(item["song"].uuid)
+                self._permanently_delete_song(item["song"].uuid)
                 purged_count += 1
         return purged_count
 
@@ -242,8 +244,14 @@ class SongService:
             
         recycle_songs = self.song_repo.get_recycle_bin(choir_id)
         for item in recycle_songs:
-            self.song_repo.permanent_delete(item["song"].uuid)
+            self._permanently_delete_song(item["song"].uuid)
         return len(recycle_songs)
+
+    def _permanently_delete_song(self, song_uuid):
+        song = self.song_repo.get_by_uuid(song_uuid)
+        category_id = song.category_id if song else None
+        self.song_repo.permanent_delete(song_uuid)
+        self._cleanup_empty_category(category_id)
 
     def get_song(self, song_id):
         return self.song_repo.get_by_id(song_id)
@@ -267,7 +275,18 @@ class SongService:
         role = self.choir_repo.get_member_role(choir_id, actor_user_id)
         if role != ROLE_ADMIN:
             raise PermissionDeniedError("Only Administrators can permanently delete a song.")
-        self.song_repo.permanent_delete(song_uuid)
+
+        # Vérification du périmètre chorale : s'assurer que le chant
+        # appartient bien à choir_id et non à une autre chorale.
+        song = self.song_repo.get_by_uuid(song_uuid)
+        if not song:
+            raise SongNotFoundError(f"Song with UUID {song_uuid} not found.")
+        if song.choir_id != choir_id:
+            raise PermissionDeniedError(
+                "Ce chant n'appartient pas à la chorale spécifiée."
+            )
+
+        self._permanently_delete_song(song_uuid)
 
     def get_activity_logs(self, choir_id, limit=50):
         return self.song_repo.get_activity_logs(choir_id, limit)

@@ -5,7 +5,9 @@ from app.database.connection import DatabaseConnection
 from app.services.user_service import UserService
 from app.services.choir_service import ChoirService
 from app.services.song_service import SongService
-from app.core.exceptions import PermissionDeniedError, EmptySongContentError
+from app.core.exceptions import (
+    CategoryInUseError, PermissionDeniedError, EmptySongContentError
+)
 
 class TestSongService(unittest.TestCase):
     def setUp(self):
@@ -100,11 +102,15 @@ class TestSongService(unittest.TestCase):
             )
 
     def test_logical_delete_and_restore(self):
+        category_id = self.song_service.create_category(
+            self.choir.id, "Louange", self.user.id
+        )
         blocks_data = [{"type": "couplet", "content": "Content"}]
         song = self.song_service.create_song(
             choir_id=self.choir.id,
             title="Chant A Supprimer",
             blocks_data=blocks_data,
+            category_id=category_id,
             created_by=self.user.id
         )
         
@@ -114,6 +120,12 @@ class TestSongService(unittest.TestCase):
         # Retrieve and verify it is logically deleted
         deleted_song = self.song_service.get_song(song.id)
         self.assertEqual(deleted_song.is_deleted, 1)
+        self.assertEqual(deleted_song.category_id, category_id)
+        self.assertIsNotNone(self.song_service.song_repo.get_category_by_id(category_id))
+        with self.assertRaises(CategoryInUseError):
+            self.song_service.delete_category(
+                self.choir.id, category_id, self.user.id
+            )
         
         # Check it is in recycle bin list
         bin_items = self.song_service.get_recycle_bin_songs(self.choir.id)
@@ -124,6 +136,43 @@ class TestSongService(unittest.TestCase):
         self.song_service.restore_song(song.uuid, self.user.id)
         restored = self.song_service.get_song(song.id)
         self.assertEqual(restored.is_deleted, 0)
+        self.assertEqual(restored.category_id, category_id)
+        self.assertIn(
+            category_id,
+            [category["id"] for category in self.song_service.list_categories(self.choir.id)],
+        )
+
+    def test_category_used_only_by_deleted_song_is_hidden_until_restore(self):
+        category_id = self.song_service.create_category(
+            self.choir.id, "Psaume", self.user.id
+        )
+        song = self.song_service.create_song(
+            choir_id=self.choir.id,
+            title="Chant supprimé",
+            blocks_data=[{"type": "couplet", "content": "Paroles"}],
+            category_id=category_id,
+            created_by=self.user.id,
+        )
+
+        self.song_service.logical_delete_song(song.id, self.user.id)
+
+        visible_ids = [
+            category["id"]
+            for category in self.song_service.list_categories(self.choir.id)
+        ]
+        all_ids = [
+            category["id"]
+            for category in self.song_service.list_all_categories(self.choir.id)
+        ]
+        self.assertNotIn(category_id, visible_ids)
+        self.assertIn(category_id, all_ids)
+
+        self.song_service.restore_song(song.uuid, self.user.id)
+        visible_ids = [
+            category["id"]
+            for category in self.song_service.list_categories(self.choir.id)
+        ]
+        self.assertIn(category_id, visible_ids)
 
     def test_version_history_and_restore(self):
         blocks_v1 = [{"type": "couplet", "content": "Version 1"}]
@@ -150,15 +199,49 @@ class TestSongService(unittest.TestCase):
         self.assertEqual(restored.blocks[0].content, "Version 1")
 
     def test_purge_recycle_bin_admin_only(self):
+        category_id = self.song_service.create_category(
+            self.choir.id, "À purger", self.user.id
+        )
         song = self.song_service.create_song(
             choir_id=self.choir.id, title="À purger",
-            blocks_data=[{"type": "couplet", "content": "X"}], created_by=self.user.id)
+            blocks_data=[{"type": "couplet", "content": "X"}],
+            category_id=category_id, created_by=self.user.id)
         self.song_service.logical_delete_song(song.id, self.user.id)
+        self.assertIsNotNone(self.song_service.song_repo.get_category_by_id(category_id))
 
         # The owner is ADMIN, so purge works
         count = self.song_service.purge_recycle_bin(self.choir.id, self.user.id, days_old=0)
         self.assertGreaterEqual(count, 1)
         self.assertEqual(len(self.song_service.get_recycle_bin_songs(self.choir.id)), 0)
+        self.assertIsNone(self.song_service.song_repo.get_category_by_id(category_id))
+
+    def test_category_is_deleted_only_after_its_last_song_is_purged(self):
+        category_id = self.song_service.create_category(
+            self.choir.id, "Partagée", self.user.id
+        )
+        songs = [
+            self.song_service.create_song(
+                choir_id=self.choir.id,
+                title=f"Chant {number}",
+                blocks_data=[{"type": "couplet", "content": "Paroles"}],
+                category_id=category_id,
+                created_by=self.user.id,
+            )
+            for number in (1, 2)
+        ]
+
+        self.song_service.logical_delete_song(songs[0].id, self.user.id)
+        self.song_service.permanently_delete_song(
+            self.choir.id, songs[0].uuid, self.user.id
+        )
+        self.assertIsNotNone(self.song_service.song_repo.get_category_by_id(category_id))
+
+        self.song_service.logical_delete_song(songs[1].id, self.user.id)
+        self.assertIsNotNone(self.song_service.song_repo.get_category_by_id(category_id))
+        self.song_service.permanently_delete_song(
+            self.choir.id, songs[1].uuid, self.user.id
+        )
+        self.assertIsNone(self.song_service.song_repo.get_category_by_id(category_id))
 
     def test_chorus_color_violet(self):
         from app.themes.theme_manager import ThemeManager
