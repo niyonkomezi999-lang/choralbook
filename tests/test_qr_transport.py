@@ -17,6 +17,70 @@ from app.sync.transport import (
 
 
 class TestQRExpiry(unittest.TestCase):
+    def test_wifi_direct_permissions_cover_android_8_and_android_13(self):
+        from app.screens.sync.sync import (
+            _permissions_for_api, _WIFI_DIRECT_PERMISSIONS
+        )
+
+        self.assertEqual(
+            _permissions_for_api(_WIFI_DIRECT_PERMISSIONS, 26),
+            ["android.permission.ACCESS_FINE_LOCATION"]
+        )
+        self.assertEqual(
+            _permissions_for_api(_WIFI_DIRECT_PERMISSIONS, 33),
+            ["android.permission.NEARBY_WIFI_DEVICES"]
+        )
+
+    def test_wifi_direct_requires_location_services_for_peer_discovery(self):
+        from app.sync.wifi_direct import (
+            WifiDirectLocationDisabledError, WifiDirectManager
+        )
+
+        api_classes = {
+            "android.os.Build$VERSION": SimpleNamespace(SDK_INT=33),
+            "android.content.Context": SimpleNamespace(LOCATION_SERVICE="location"),
+            "android.location.LocationManager": SimpleNamespace(
+                GPS_PROVIDER="gps",
+                NETWORK_PROVIDER="network"
+            )
+        }
+        location_manager = SimpleNamespace(isLocationEnabled=lambda: False)
+        manager = WifiDirectManager.__new__(WifiDirectManager)
+        manager._activity = SimpleNamespace(
+            getSystemService=lambda _service: location_manager
+        )
+
+        with patch(
+            "app.sync.wifi_direct._android_bridge",
+            return_value=(None, api_classes.__getitem__, None)
+        ):
+            with self.assertRaises(WifiDirectLocationDisabledError):
+                manager._ensure_location_services_enabled()
+
+    def test_android_8_wifi_direct_uses_location_provider_state(self):
+        from app.sync.wifi_direct import _location_services_enabled
+
+        location_manager_class = SimpleNamespace(
+            GPS_PROVIDER="gps",
+            NETWORK_PROVIDER="network"
+        )
+        location_manager = SimpleNamespace(
+            isProviderEnabled=lambda provider: provider == "network"
+        )
+
+        self.assertTrue(
+            _location_services_enabled(
+                location_manager, 26, location_manager_class
+            )
+        )
+        self.assertFalse(
+            _location_services_enabled(
+                SimpleNamespace(isProviderEnabled=lambda _provider: False),
+                26,
+                location_manager_class
+            )
+        )
+
     def test_android_scanner_requests_camera_permission(self):
         from app.screens.qr_scanner import qr_scanner
 
@@ -200,6 +264,22 @@ class TestQRExpiry(unittest.TestCase):
             self.assertFalse(os.path.exists(first))
             self.assertTrue(os.path.exists(second))
             self.assertTrue(os.path.exists(invite))
+
+    def test_render_qr_texture_creates_memory_texture_without_temp_files(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch("app.sync.qr.tempfile.gettempdir", return_value=temp_dir):
+                texture = QRManager.render_qr_texture(
+                    QRManager.generate_choir_invite("choir-x")
+                )
+            self.assertEqual(os.listdir(temp_dir), [])
+
+        self.assertIsNotNone(texture)
+        self.assertGreater(texture.width, 0)
+        self.assertEqual(texture.width, texture.height)
+        self.assertEqual(texture.colorfmt, "rgba")
+        self.assertEqual(texture.mag_filter, "nearest")
+        self.assertEqual(texture.min_filter, "nearest")
+        self.assertIsNone(QRManager.render_qr_texture(""))
 
     def test_sync_payload_has_expiry(self):
         payload = QRManager.generate_sync_payload("choir-x", "dev-y")

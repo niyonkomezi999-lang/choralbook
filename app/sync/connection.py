@@ -19,8 +19,7 @@ from app.models.song_block import SongBlock
 from app.models.program import Program
 from app.sync.signatures import DeviceKeyStore, DeviceSigningKey
 
-# TCP is currently used over a shared local Wi-Fi network. Wi-Fi Direct
-# discovery and Bluetooth pairing still require Android-specific integration.
+# TCP carries synchronization data over the local Wi-Fi or Wi-Fi Direct network.
 
 def _record_sync_history(
     device_uuid, choir_uuid, added, updated, conflicts, categories, programs,

@@ -224,6 +224,7 @@ class ChoirScreen(MDScreen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.choir_service = ChoirService()
+        self.current_invite_payload = ""
 
     def open_members(self, instance=None):
         App.get_running_app().open_screen("members")
@@ -279,19 +280,21 @@ class ChoirScreen(MDScreen):
             return
         if app.current_choir:
             payload = QRManager.generate_choir_invite(app.current_choir.uuid)
-            self.current_invite_payload = payload
-            qr_path = QRManager.render_qr_tempfile(
-                payload, scope="choir_invite"
-            )
-            if qr_path and invite_qr:
-                invite_qr.source = qr_path
-                invite_qr.reload()
+            if payload != self.current_invite_payload or (invite_qr and invite_qr.texture is None):
+                self.current_invite_payload = payload
+                if invite_qr:
+                    texture = QRManager.render_qr_texture(payload)
+                    invite_qr.source = ""
+                    invite_qr.texture = texture
+                    invite_qr.opacity = 1 if texture is not None else 0
             invite_card.opacity = 1
             invite_card.disabled = False
         else:
             self.current_invite_payload = ""
             if invite_qr:
                 invite_qr.source = ""
+                invite_qr.texture = None
+                invite_qr.opacity = 0
             invite_card.opacity = 0
             invite_card.disabled = True
 

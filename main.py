@@ -1,7 +1,9 @@
 
 import os
+import sys
 
-os.environ["KIVY_GL_BACKEND"] = "angle_sdl2"
+if sys.platform == "win32":
+    os.environ.setdefault("KIVY_GL_BACKEND", "angle_sdl2")
 
 import uuid
 import traceback
@@ -101,9 +103,11 @@ class ChoralBookApp(MDApp):
             raise
 
     def _build_inner(self):
-        # Taille de fenêtre bureau
+        # Taille de fenêtre bureau / gestion du clavier virtuel Android
         if platform != "android":
             Window.size = (400, 750)
+        else:
+            Window.softinput_mode = "below_target"
 
         # UUID appareil
         uuid_file = os.path.join(AppConfig.get_data_dir(), "device_uuid.txt")

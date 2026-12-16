@@ -65,15 +65,16 @@ print("\n--- After click ---")
 print("btn.text:", btn.text)
 print("session_ready:", sync_screen.session_ready)
 print("qr_img.opacity:", sync_screen.ids.qr_img.opacity)
-print("qr_img.source:", sync_screen.ids.qr_img.source)
+print("qr_img.texture:", sync_screen.ids.qr_img.texture)
 print("copy_payload_btn height:", sync_screen.ids.copy_payload_btn.height)
 print("copy_payload_btn opacity:", sync_screen.ids.copy_payload_btn.opacity)
-
-if sync_screen.server_thread:
-    sync_screen.stop_server()
 
 assert btn.text == "Arrêter", f"Expected 'Arrêter' but got {btn.text}"
 assert sync_screen.session_ready is True
 assert sync_screen.ids.qr_img.opacity == 1
-assert os.path.exists(sync_screen.ids.qr_img.source), "QR code file does not exist!"
+assert sync_screen.ids.qr_img.texture is not None, "QR code texture was not generated!"
+
+if sync_screen.server_thread:
+    sync_screen.stop_server()
+
 print("\nSUCCESS: Full app integration test passed perfectly!")

@@ -14,21 +14,21 @@ source.dir = .
 
 # (list) Source files to include (let empty to include all the files)
 # Exclut explicitement les bases (.db) et fichiers d'état (.txt) pour ne pas embarquer de données réelles
-source.include_exts = py,png,jpg,kv,ini,json,atlas
+source.include_exts = py,png,jpg,kv,atlas
 
 # (list) List of directory to exclude (let empty to not exclude anything)
-source.exclude_dirs = tests, bin, venv, .venv, .git, data, __pycache__
+source.exclude_dirs = tests, bin, build, venv, .venv, .git, .vscode, .pytest_cache, .gemini, .buildozer, data, __pycache__
 
 # (list) List of exclusions using pattern matching
-source.exclude_patterns = license,data/*,*.db,*.db-journal,*.db-wal,*.db-shm,*.txt,test_*.py
+source.exclude_patterns = license,data/*,*.db,*.db-journal,*.db-wal,*.db-shm,*.txt,*.pyc,*.pyo,test_*.py
 
 # (str) Application versioning
 version = 1.0.0
 
 # (list) Application requirements
-# comma separated e.g. requirements = sqlite3,kivy
-# OpenCV provides the QR decoder on Android; manual paste remains available.
-requirements = python3,kivy,kivymd,sqlite3,pillow,numpy,opencv,plyer,qrcode,cryptography
+# KivyMD 2.0 + ses dépendances explicites (sans materialshapes/pycairo, inutilisés et incompatibles p4a)
+# OpenCV fournit le décodeur QR sur Android ; openssl est requis pour cryptography (Ed25519).
+requirements = python3,kivy==2.3.1,filetype,https://github.com/kivymd/KivyMD/archive/master.zip,materialyoucolor,asynckivy,asyncgui,sqlite3,pillow,numpy,opencv,qrcode,openssl,cryptography
 
 # (str) Supported orientations (one of landscape, sensorLandscape, portrait or all)
 orientation = portrait
@@ -37,8 +37,8 @@ orientation = portrait
 fullscreen = 0
 
 # (list) Permissions
-# Wi-Fi Direct is primary; classic Bluetooth RFCOMM is the fallback.
-android.permissions = INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE, CHANGE_WIFI_STATE, ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION, NEARBY_WIFI_DEVICES, CHANGE_WIFI_MULTICAST_STATE, CAMERA, BLUETOOTH, BLUETOOTH_ADMIN, BLUETOOTH_CONNECT, BLUETOOTH_SCAN, BLUETOOTH_ADVERTISE
+# Wi-Fi Direct est prioritaire ; Bluetooth RFCOMM (appareils appairés) est le secours.
+android.permissions = INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE, CHANGE_WIFI_STATE, (name=android.permission.ACCESS_FINE_LOCATION;maxSdkVersion=32), (name=android.permission.NEARBY_WIFI_DEVICES;usesPermissionFlags=neverForLocation), CHANGE_WIFI_MULTICAST_STATE, CAMERA, (name=android.permission.BLUETOOTH;maxSdkVersion=30), (name=android.permission.BLUETOOTH_ADMIN;maxSdkVersion=30), BLUETOOTH_CONNECT
 
 # (int) Target Android API, should be as high as possible.
 android.api = 33
@@ -48,6 +48,13 @@ android.minapi = 26
 
 # (str) Android NDK version to use
 # android.ndk = 25b
+
+# (bool) Accept Android SDK licenses automatically (évite les blocages interactifs au build)
+android.accept_sdk_license = True
+
+# (list) The Android archs to build for
+# Pour un APK ~2x plus léger et un build ~2x plus rapide en test, ne gardez que : arm64-v8a
+android.archs = arm64-v8a, armeabi-v7a
 
 
 # (str) Format of packaging (apk or aab)

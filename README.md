@@ -13,6 +13,7 @@ ChoralBook est une application Android conçue pour aider les chorales à rempla
 ### État et prérequis de la synchronisation mobile
 
 - Sur Android, l'hôte crée un groupe Wi-Fi Direct et affiche un QR de session temporaire. Le membre qui rejoint scanne/colle ce QR, choisit le téléphone hôte détecté, puis l'hôte doit confirmer la demande.
+- Wi-Fi Direct est prévu dès Android 8 (API 26). Il demande la localisation précise sur Android 8 à 12, ou l'autorisation « Appareils à proximité » sur Android 13+, et le service de localisation doit être activé pour découvrir les téléphones. Un refus ne bascule pas automatiquement vers Bluetooth.
 - Si Wi-Fi Direct échoue et que Bluetooth est autorisé/activé, l'hôte écoute aussi en RFCOMM ; le membre peut basculer vers Bluetooth et choisir l'hôte dans la liste des appareils déjà appairés dans les réglages Android.
 - Sur ordinateur et pour compatibilité avec les anciennes sessions, TCP reste disponible sur un réseau Wi-Fi partagé. Aucun transport ne requiert Internet.
 - Les données sont comparées par UUID et version. Les paroles ne sont pas incluses dans le manifeste : seules leurs empreintes sont échangées avant le transfert différentiel.

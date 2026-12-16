@@ -8,6 +8,21 @@ from kivy.utils import platform
 logger = logging.getLogger(__name__)
 
 
+class WifiDirectLocationDisabledError(RuntimeError):
+    """Raised when Android location services block Wi-Fi peer discovery."""
+
+
+def _location_services_enabled(location_manager, api_level, location_manager_class):
+    if api_level >= 28:
+        return bool(location_manager.isLocationEnabled())
+    return bool(
+        location_manager.isProviderEnabled(location_manager_class.GPS_PROVIDER)
+        or location_manager.isProviderEnabled(
+            location_manager_class.NETWORK_PROVIDER
+        )
+    )
+
+
 def _android_bridge():
     if platform != "android":
         raise RuntimeError("Wi-Fi Direct est disponible uniquement sur Android.")
@@ -123,6 +138,26 @@ class WifiDirectManager:
             raise TimeoutError("La recherche des téléphones Wi-Fi Direct a expiré.")
         return result.get("peers", [])
 
+    def _ensure_location_services_enabled(self):
+        _, autoclass, _ = _android_bridge()
+        api_level = int(autoclass("android.os.Build$VERSION").SDK_INT)
+        context = autoclass("android.content.Context")
+        location_manager_class = autoclass("android.location.LocationManager")
+        location_manager = self._activity.getSystemService(
+            context.LOCATION_SERVICE
+        )
+        if location_manager is None:
+            raise RuntimeError(
+                "Impossible de vérifier l'état du service de localisation Android."
+            )
+        if not _location_services_enabled(
+            location_manager, api_level, location_manager_class
+        ):
+            raise WifiDirectLocationDisabledError(
+                "Activez la localisation du téléphone dans les réglages Android "
+                "pour découvrir les appareils Wi-Fi Direct, puis réessayez."
+            )
+
     def _request_connection_info(self, timeout=5):
         event = threading.Event()
         result = {}
@@ -154,6 +189,7 @@ class WifiDirectManager:
         return self._wait_for_group(expect_owner=True)
 
     def discover_peers(self, timeout=35):
+        self._ensure_location_services_enabled()
         self._run_action(
             lambda listener: self._manager.discoverPeers(self._channel, listener)
         )

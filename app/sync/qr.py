@@ -134,23 +134,52 @@ class QRManager:
         return data
 
     @classmethod
+    def _build_qr_image(cls, payload_str, box_size=8, border=4):
+        if not _HAS_QRCODE or not payload_str:
+            return None
+        qr = qrcode.QRCode(box_size=box_size, border=border)
+        qr.add_data(payload_str)
+        qr.make(fit=True)
+        return qr.make_image(fill_color="black", back_color="white")
+
+    @classmethod
+    def render_qr_texture(cls, payload_str, box_size=4, border=4):
+        """
+        Renders the payload directly to an in-memory Kivy Texture without
+        creating any temporary PNG file on disk.
+        Returns the Texture, or None if `qrcode` is unavailable or payload is empty.
+        """
+        img = cls._build_qr_image(payload_str, box_size=box_size, border=border)
+        if img is None:
+            return None
+
+        from kivy.graphics.texture import Texture
+
+        rgba_img = img.convert("RGBA")
+        width, height = rgba_img.size
+        texture = Texture.create(size=(width, height), colorfmt="rgba")
+        texture.blit_buffer(rgba_img.tobytes(), colorfmt="rgba", bufferfmt="ubyte")
+        texture.flip_vertical()
+        texture.mag_filter = "nearest"
+        texture.min_filter = "nearest"
+        return texture
+
+    @classmethod
     def render_qr_tempfile(cls, payload_str, size=320, scope="default"):
         """
         Renders the payload to a PNG QR code, replacing the previous image
         generated for the same scope.
         Returns the file path, or None if the `qrcode` library is unavailable.
         """
-        if not _HAS_QRCODE:
+        img = cls._build_qr_image(payload_str, box_size=8, border=4)
+        if img is None:
             return None
         if not scope or not all(char.isalnum() or char in "_-" for char in scope):
             raise ValueError("La portée du fichier QR est invalide.")
 
-        qr = qrcode.QRCode(box_size=8, border=4)
-        qr.add_data(payload_str)
-        qr.make(fit=True)
-        img = qr.make_image(fill_color="black", back_color="white")
         prefix = f"choralbook_qr_{scope}_"
-        fd, path = tempfile.mkstemp(suffix=".png", prefix=prefix)
+        temp_dir = tempfile.gettempdir()
+        fd, path = tempfile.mkstemp(suffix=".png", prefix=prefix, dir=temp_dir)
         os.close(fd)
         try:
             img.save(path)
@@ -158,7 +187,6 @@ class QRManager:
             os.remove(path)
             raise
 
-        temp_dir = tempfile.gettempdir()
         for filename in os.listdir(temp_dir):
             if filename.startswith(prefix) and filename.endswith(".png"):
                 old_path = os.path.join(temp_dir, filename)

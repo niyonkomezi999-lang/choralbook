@@ -345,12 +345,11 @@
                         theme_text_color: "Custom"
                         text_color: C_TITLE_LIGHT if app.theme_cls.theme_style == "Light" else C_TITLE_DARK
 
-                    AsyncImage:
+                    Image:
                         id: invite_qr
                         size_hint_y: None
                         height: dp(180)
                         fit_mode: "contain"
-                        source: ""
 
                     MDButton:
                         id: copy_btn

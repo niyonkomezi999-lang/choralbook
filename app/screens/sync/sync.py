@@ -40,7 +40,9 @@ from app.sync.conflict import ConflictManager
 from app.sync.signatures import DeviceKeyStore
 from app.services.song_service import SongService
 from app.sync.transport import BluetoothTransport, HybridTransport, TcpTransport
-from app.sync.wifi_direct import WifiDirectManager
+from app.sync.wifi_direct import (
+    WifiDirectLocationDisabledError, WifiDirectManager
+)
 
 
 _WIFI_DIRECT_PERMISSIONS = (
@@ -50,6 +52,19 @@ _WIFI_DIRECT_PERMISSIONS = (
 _BLUETOOTH_PERMISSIONS = (
     "android.permission.BLUETOOTH_CONNECT",
 )
+
+
+def _permissions_for_api(permissions, api_level):
+    return [
+        permission for permission in permissions
+        if (
+            not permission.endswith("NEARBY_WIFI_DEVICES") or api_level >= 33
+        ) and (
+            not permission.endswith("ACCESS_FINE_LOCATION") or api_level < 33
+        ) and (
+            not permission.endswith("BLUETOOTH_CONNECT") or api_level >= 31
+        )
+    ]
 
 
 # Couleurs des onglets
@@ -248,7 +263,7 @@ class SyncScreen(MDScreen):
         self.song_service = SongService()
         self.server_thread = None
         self.client_thread = None
-        self._qr_path = None
+        self._qr_texture = None
         self._qr_expiry_event = None
         self._peer_dialog = None
         self._connection_dialog = None
@@ -256,6 +271,25 @@ class SyncScreen(MDScreen):
 
         # Écouter les changements de thème
         ThemeManager().bind(theme_style=self._on_theme)
+
+    def _apply_qr_texture(self, texture):
+        """Affiche la texture QR en mémoire ou réinitialise le placeholder."""
+        qr_img = self.ids.get("qr_img")
+        qr_placeholder = self.ids.get("qr_placeholder")
+        if texture is not None:
+            if qr_img:
+                qr_img.source = ""
+                qr_img.texture = texture
+                qr_img.opacity = 1
+            if qr_placeholder:
+                qr_placeholder.opacity = 0
+        else:
+            if qr_img:
+                qr_img.source = ""
+                qr_img.texture = None
+                qr_img.opacity = 0
+            if qr_placeholder:
+                qr_placeholder.opacity = 1
 
     def on_pre_enter(self, *args):
         self._update_header_info()
@@ -269,24 +303,12 @@ class SyncScreen(MDScreen):
             if not session or QRManager.is_expired(session):
                 self._clear_qr_expiry()
                 self.session_ready = False
+                self._qr_texture = None
             elif self._qr_expiry_event is None:
                 self._schedule_qr_expiry(session)
 
         # Restaurer l'affichage du QR si déjà généré
-        qr_img = self.ids.get("qr_img")
-        qr_placeholder = self.ids.get("qr_placeholder")
-        if self._qr_path and os.path.exists(self._qr_path):
-            if qr_img:
-                qr_img.source = self._qr_path
-                qr_img.opacity = 1
-                qr_img.reload()
-            if qr_placeholder:
-                qr_placeholder.opacity = 0
-        else:
-            if qr_img:
-                qr_img.opacity = 0
-            if qr_placeholder:
-                qr_placeholder.opacity = 1
+        self._apply_qr_texture(self._qr_texture if self.session_ready else None)
 
     def _on_theme(self, instance, value):
         self._update_tab_buttons()
@@ -391,16 +413,7 @@ class SyncScreen(MDScreen):
             callback(False)
             return
 
-        permissions = [
-            permission for permission in permissions
-            if (
-                not permission.endswith("NEARBY_WIFI_DEVICES") or api_level >= 33
-            ) and (
-                not permission.endswith("ACCESS_FINE_LOCATION") or api_level < 33
-            ) and (
-                not permission.endswith("BLUETOOTH_CONNECT") or api_level >= 31
-            )
-        ]
+        permissions = _permissions_for_api(permissions, api_level)
         missing = [permission for permission in permissions if not check_permission(permission)]
         if not missing:
             callback(True)
@@ -433,16 +446,11 @@ class SyncScreen(MDScreen):
     ):
         self._clear_qr_expiry()
         self.session_ready = False
-        self._qr_path = None
+        self._qr_texture = None
         payload_lbl = self.ids.get("payload_lbl")
-        qr_img = self.ids.get("qr_img")
-        qr_placeholder = self.ids.get("qr_placeholder")
         if payload_lbl:
             payload_lbl.text = "Le code de session s'affichera ici après démarrage du serveur."
-        if qr_img:
-            qr_img.opacity = 0
-        if qr_placeholder:
-            qr_placeholder.opacity = 1
+        self._apply_qr_texture(None)
 
         try:
             payload = self._make_payload(
@@ -455,9 +463,7 @@ class SyncScreen(MDScreen):
             if platform == "android" and transport_name == "tcp" and session.get("ip") == "127.0.0.1":
                 self._set_error("Aucune adresse Wi-Fi locale détectée sur ce téléphone.")
                 return
-            qr_path = QRManager.render_qr_tempfile(
-                payload, scope="sync_session"
-            )
+            qr_texture = QRManager.render_qr_texture(payload)
         except Exception as exc:
             self._set_error(f"Impossible de préparer la session de synchronisation : {exc}")
             return
@@ -467,19 +473,8 @@ class SyncScreen(MDScreen):
         start_btn = self.ids.get("start_server_btn")
         if payload_lbl:
             payload_lbl.text = payload
-        if qr_path:
-            self._qr_path = qr_path
-            if qr_img:
-                qr_img.source = qr_path
-                qr_img.opacity = 1
-                qr_img.reload()
-            if qr_placeholder:
-                qr_placeholder.opacity = 0
-        else:
-            if qr_img:
-                qr_img.opacity = 0
-            if qr_placeholder:
-                qr_placeholder.opacity = 1
+        self._qr_texture = qr_texture
+        self._apply_qr_texture(qr_texture)
 
         self.session_ready = True
         self._schedule_qr_expiry(session)
@@ -584,6 +579,8 @@ class SyncScreen(MDScreen):
             self._schedule_qr_expiry(session)
             return
         self.session_ready = False
+        self._qr_texture = None
+        self._apply_qr_texture(None)
 
     def toggle_server(self, instance=None):
         if self.host_starting:
@@ -602,14 +599,12 @@ class SyncScreen(MDScreen):
         self._close_radio_connection()
         self.host_starting = False
         self.session_ready = False
-        self._qr_path = None
+        self._qr_texture = None
 
         status_lbl = self.ids.get("status_lbl")
         progress_lbl = self.ids.get("progress_lbl")
         start_btn = self.ids.get("start_server_btn")
         payload_lbl = self.ids.get("payload_lbl")
-        qr_img = self.ids.get("qr_img")
-        qr_placeholder = self.ids.get("qr_placeholder")
 
         if start_btn and hasattr(start_btn, "set_mode"):
             start_btn.set_mode(False)
@@ -619,10 +614,7 @@ class SyncScreen(MDScreen):
             progress_lbl.text = "Prêt à synchroniser"
         if payload_lbl:
             payload_lbl.text = "Le code de session s'affichera ici après démarrage du serveur."
-        if qr_img:
-            qr_img.opacity = 0
-        if qr_placeholder:
-            qr_placeholder.opacity = 1
+        self._apply_qr_texture(None)
 
     def start_hosting(self, instance=None):
         app = App.get_running_app()
@@ -643,7 +635,10 @@ class SyncScreen(MDScreen):
 
         def wifi_permissions_ready(granted):
             if not granted:
-                self._start_bluetooth_host(app, "autorisation Wi-Fi Direct refusée")
+                self._set_error(
+                    "L'autorisation Wi-Fi Direct est nécessaire. "
+                    "Accordez-la puis réessayez; Bluetooth n'a pas été activé."
+                )
                 return
 
             def prepare_wifi_direct():
@@ -735,14 +730,18 @@ class SyncScreen(MDScreen):
         if transport_mode == "wifi_direct":
             self.client_selecting_peer = True
             self._set_connection_progress("Recherche du téléphone hôte via Wi-Fi Direct...")
-            self._request_permissions(
-                _WIFI_DIRECT_PERMISSIONS,
-                lambda granted: (
-                    self._start_wifi_direct_connection(app, data, port)
-                    if granted else self._offer_bluetooth_fallback(
-                        app, data, port, "autorisation Wi-Fi Direct refusée"
+
+            def wifi_permissions_ready(granted):
+                if not granted:
+                    self._set_error(
+                        "L'autorisation Wi-Fi Direct est nécessaire. "
+                        "Accordez-la puis réessayez; Bluetooth n'a pas été activé."
                     )
-                )
+                    return
+                self._start_wifi_direct_connection(app, data, port)
+
+            self._request_permissions(
+                _WIFI_DIRECT_PERMISSIONS, wifi_permissions_ready
             )
             return
 
@@ -777,6 +776,11 @@ class SyncScreen(MDScreen):
                     manager.close()
                     if self._radio_manager is manager:
                         self._radio_manager = None
+                if isinstance(exc, WifiDirectLocationDisabledError):
+                    Clock.schedule_once(
+                        lambda _dt, error=str(exc): self._set_error(error), 0
+                    )
+                    return
                 Clock.schedule_once(
                     lambda _dt, error=str(exc): self._offer_bluetooth_fallback(
                         app, data, port, error
@@ -1181,6 +1185,8 @@ class SyncScreen(MDScreen):
         self.client_connecting = False
         self.client_selecting_peer = False
         self.session_ready = False
+        self._qr_texture = None
+        self._apply_qr_texture(None)
         self._close_radio_connection()
         status_lbl = self.ids.get("status_lbl")
         progress_lbl = self.ids.get("progress_lbl")
