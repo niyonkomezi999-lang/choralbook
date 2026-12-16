@@ -10,6 +10,7 @@ Conforme à la charte graphique ChoralBook et cohérente avec :
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.anchorlayout import AnchorLayout
 from kivy.uix.widget import Widget
+from kivy.uix.recycleview.views import RecycleDataViewBehavior
 from kivy.graphics import Color, RoundedRectangle, Line, Ellipse
 from kivy.metrics import dp
 from kivy.animation import Animation
@@ -18,6 +19,7 @@ from kivymd.uix.label import MDLabel
 from kivymd.uix.button import MDIconButton
 
 from app.themes.theme_manager import ThemeManager
+from app.widgets.card_lifecycle import ThemeBoundCardMixin
 import zlib
 
 
@@ -161,6 +163,9 @@ class _NumberBadge(Widget):
         badge_bg = C_BADGE_BG_DARK if theme_style == "Dark" else C_BADGE_BG_LIGHT
         self._c_bg.rgba = badge_bg
 
+    def set_number(self, number_str: str):
+        self._lbl.text = number_str
+
     def _redraw(self, *args):
         self._rect.pos  = self.pos
         self._rect.size = self.size
@@ -179,7 +184,7 @@ class _CategoryDot(Widget):
         self.size = (dp(6), dp(6))
 
         with self.canvas:
-            Color(*color)
+            self._c_dot = Color(*color)
             self._dot = Ellipse(pos=self.pos, size=self.size)
 
         self.bind(pos=self._redraw, size=self._redraw)
@@ -187,12 +192,15 @@ class _CategoryDot(Widget):
         self._dot.pos = self.pos
         self._dot.size = self.size
 
+    def set_color(self, color: tuple):
+        self._c_dot.rgba = color
+
     def _redraw(self, *args):
         self._dot.pos  = self.pos
         self._dot.size = self.size
 
 
-class SongCard(BoxLayout):
+class SongCard(ThemeBoundCardMixin, RecycleDataViewBehavior, BoxLayout):
     """
     Carte officielle des chants ChoralBook — Dual Theme (Mode Clair & Mode Sombre Dark Velvet).
 
@@ -210,22 +218,24 @@ class SongCard(BoxLayout):
 
     is_favorite = BooleanProperty(False)
 
-    def __init__(self, song, on_click=None, **kwargs):
+    def __init__(self, song=None, on_click=None, **kwargs):
         super().__init__(**kwargs)
         self.song = song
         self.on_click_callback = on_click
+        self._on_favorite_toggle = None
         self._touch_start_pos = None
+        self._song_service = None
 
-        from app.services.song_service import SongService
-        from kivy.app import App
-        app = App.get_running_app()
-        self.song_service = SongService()
-
-        # Lire l'état favori depuis la base de données via SongService
-        if app and app.current_user and hasattr(song, "id"):
-            self.is_favorite = self.song_service.is_favorite(app.current_user.id, song.id)
-        elif hasattr(song, "is_favorite"):
-            self.is_favorite = bool(song.is_favorite)
+        if song is not None:
+            if hasattr(song, "is_favorite"):
+                self.is_favorite = bool(song.is_favorite)
+            else:
+                from kivy.app import App
+                app = App.get_running_app()
+                if app and app.current_user and hasattr(song, "id"):
+                    self.is_favorite = self._get_song_service().is_favorite(
+                        app.current_user.id, song.id
+                    )
 
         # Layout racine horizontal (Spécifications de structure inchangées)
         self.orientation = "horizontal"
@@ -268,13 +278,50 @@ class SongCard(BoxLayout):
 
         self.bind(pos=self._redraw, size=self._redraw)
         self._build_content()
-
-        # Écouter les changements de thème globaux
-        ThemeManager().bind(theme_style=self._on_theme_changed)
         self.update_theme(theme_style)
 
-    def _on_theme_changed(self, instance, value):
-        self.update_theme(value)
+    def _get_song_service(self):
+        if self._song_service is None:
+            from app.services.song_service import SongService
+            self._song_service = SongService()
+        return self._song_service
+
+    def _apply_theme(self, theme_style):
+        self.update_theme(theme_style)
+
+    def refresh_view_attrs(self, rv, index, data):
+        """Met à jour la carte recyclée sans recréer ni détruire de widgets."""
+        Animation.cancel_all(self, "opacity")
+        self.opacity = 1.0
+        self._touch_start_pos = None
+        if hasattr(self, "shadow_color_inst"):
+            theme_style = getattr(ThemeManager(), "theme_style", "Light")
+            self.shadow_color_inst.a = (
+                C_SHADOW_DARK[3] if theme_style == "Dark" else C_SHADOW_LIGHT[3]
+            )
+
+        self.song = data.get("song")
+        self.on_click_callback = data.get("on_click_callback")
+        self._on_favorite_toggle = data.get("on_favorite_toggle")
+
+        num_str = data.get("num_str", "—")
+        title_text = data.get("title_text", "")
+        cat_text = data.get("cat_text", "Général")
+        dot_color = data.get("dot_color", C_DOT_DEFAULT)
+        self.is_favorite = bool(data.get("is_favorite", False))
+
+        if hasattr(self, "_badge") and self._badge:
+            self._badge.set_number(num_str)
+        if hasattr(self, "_title_lbl") and self._title_lbl:
+            self._title_lbl.text = title_text
+        if hasattr(self, "_cat_lbl") and self._cat_lbl:
+            self._cat_lbl.text = cat_text
+        if hasattr(self, "_dot") and self._dot:
+            self._dot.set_color(dot_color)
+        if hasattr(self, "_fav_btn") and self._fav_btn:
+            self._update_fav_style()
+
+        super().refresh_view_attrs(rv, index, data)
 
     def update_theme(self, theme_style=None):
         if theme_style is None:
@@ -325,17 +372,18 @@ class SongCard(BoxLayout):
         # Numéro formaté sur 3 chiffres (ex: 001, 024, 100)
         num_str = (
             f"{song.number:03d}"
-            if isinstance(song.number, int)
-            else str(song.number or "—")
+            if song is not None and isinstance(song.number, int)
+            else (str(song.number or "—") if song is not None else "000")
         )
 
         # Catégorie (fallback "Général")
         cat_text = (
             "Général"
-            if not hasattr(song, "category_name") or not song.category_name
+            if song is None or not hasattr(song, "category_name") or not song.category_name
             else song.category_name
         )
         dot_color = _get_dot_color(cat_text)
+        title_text = song.title if song is not None else ""
 
         # ── 1. Badge numéro (gauche, centré verticalement) ───────────────────
         badge_container = AnchorLayout(
@@ -363,7 +411,7 @@ class SongCard(BoxLayout):
         chevron_color = C_CHEVRON_DARK if theme_style == "Dark" else C_CHEVRON_LIGHT
 
         self._title_lbl = MDLabel(
-            text=song.title,
+            text=title_text,
             font_size="17sp",
             bold=True,
             halign="left",
@@ -390,8 +438,8 @@ class SongCard(BoxLayout):
             size_hint=(None, 1),
             width=dp(10),
         )
-        dot = _CategoryDot(color=dot_color)
-        dot_anchor.add_widget(dot)
+        self._dot = _CategoryDot(color=dot_color)
+        dot_anchor.add_widget(self._dot)
 
         self._cat_lbl = MDLabel(
             text=cat_text,
@@ -468,17 +516,20 @@ class SongCard(BoxLayout):
             return
         user_id = app.current_user.id
         song_id = self.song.id
+        song_service = self._get_song_service()
 
-        current_fav = self.song_service.is_favorite(user_id, song_id)
+        current_fav = song_service.is_favorite(user_id, song_id)
         if current_fav:
-            self.song_service.remove_favorite(user_id, song_id)
+            song_service.remove_favorite(user_id, song_id)
             self.is_favorite = False
         else:
-            self.song_service.add_favorite(user_id, song_id)
+            song_service.add_favorite(user_id, song_id)
             self.is_favorite = True
 
         if hasattr(self.song, "is_favorite"):
             self.song.is_favorite = self.is_favorite
+        if self._on_favorite_toggle:
+            self._on_favorite_toggle(song_id, self.is_favorite)
 
         self._update_fav_style()
 

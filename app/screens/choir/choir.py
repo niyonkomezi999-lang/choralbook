@@ -26,6 +26,7 @@ from app.core.constants import role_label, ROLE_ADMIN, ROLE_CHOIR_MASTER, ROLE_M
 from app.core.app_config import AppConfig
 from app.core.choir_manager import CurrentChoirManager
 from app.themes.theme_manager import ThemeManager
+from app.widgets.card_lifecycle import ThemeBoundCardMixin, clear_layout_cards
 from app.widgets.song_card import (
     C_TITLE_LIGHT, C_TITLE_DARK,
     C_TEXT_MUTED_LIGHT, C_TEXT_MUTED_DARK,
@@ -34,7 +35,7 @@ from app.widgets.song_card import (
 )
 
 
-class ChoirCard(ButtonBehavior, BoxLayout):
+class ChoirCard(ThemeBoundCardMixin, ButtonBehavior, BoxLayout):
     """
     Carte de chorale conforme aux spécifications exactes ChoralBook.
     - Hauteur : 74 dp
@@ -196,7 +197,8 @@ class ChoirCard(ButtonBehavior, BoxLayout):
         if on_select:
             self.bind(on_release=lambda *a: on_select(self.choir))
 
-        ThemeManager().bind(theme_style=self._on_theme)
+    def _apply_theme(self, value):
+        self._on_theme(self, value)
 
     def _redraw(self, *args):
         self._bg_rect.pos = self.pos
@@ -307,7 +309,7 @@ class ChoirScreen(MDScreen):
         choirs_layout = self.ids.get("choirs_layout")
         if not choirs_layout:
             return
-        choirs_layout.clear_widgets()
+        clear_layout_cards(choirs_layout)
         app = App.get_running_app()
         if not (app and app.current_user):
             return

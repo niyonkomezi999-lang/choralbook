@@ -18,7 +18,8 @@ from kivy.app import App
 from kivy.metrics import dp
 from kivy.clock import Clock
 from kivy.properties import StringProperty, BooleanProperty, ListProperty, NumericProperty
-from app.widgets.song_card import SongCard
+from app.core.song_search import SongSearchIndex
+from app.widgets.song_card import SongCard, _get_dot_color
 from app.services.song_service import SongService
 from app.services.choir_service import ChoirService
 
@@ -172,6 +173,8 @@ class HomeScreen(MDScreen):
         self.current_category_id = None
         self._choir_dialog = None
         self._last_choir_id = None  # Suivi de la chorale active pour détecter un changement
+        self._category_chips = {}
+        self._search_index = SongSearchIndex(dot_color_fn=_get_dot_color)
 
     def on_kv_post(self, base_widget):
         """Appelé après que le KV a été entièrement chargé"""
@@ -181,13 +184,21 @@ class HomeScreen(MDScreen):
         if search_bar:
             search_bar._on_text = self._on_search_text
 
+    def _get_search_text(self):
+        search_bar = self.ids.get("search_bar")
+        if search_bar:
+            field = search_bar.ids.get("search_field")
+            if field:
+                return field.text
+        return ""
+
     def _on_search_text(self, instance, text):
-        """Callback interne pour la barre de recherche"""
-        self.refresh_songs(text)
+        """Filtrage instantané en mémoire à chaque frappe clavier."""
+        self._apply_live_filter(text, preserve_scroll=False)
 
     def _set_choir_ui_state(self, has_choir):
         """Affiche/masque les éléments selon la présence d'une chorale"""
-        for name in ["search_bar", "category_scroll", "fab", "songs_layout"]:
+        for name in ["search_bar", "category_scroll", "fab", "songs_rv", "songs_layout"]:
             widget = self.ids.get(name)
             if widget:
                 widget.opacity = 1 if has_choir else 0
@@ -214,7 +225,7 @@ class HomeScreen(MDScreen):
         self._set_choir_ui_state(True)
         self.update_choir_selector()
         self.refresh_categories()
-        self.refresh_songs()
+        self.refresh_songs(self._get_search_text())
         header = self.ids.get("choir_header")
         if header:
             Clock.schedule_once(header.pulse_dot, 0.4)
@@ -359,7 +370,7 @@ class HomeScreen(MDScreen):
         self._set_choir_ui_state(True)
         self.update_choir_selector()
         self.refresh_categories()
-        self.refresh_songs()
+        self.refresh_songs(self._get_search_text())
         if self._choir_dialog:
             self._choir_dialog.dismiss()
 
@@ -388,7 +399,7 @@ class HomeScreen(MDScreen):
         self._set_choir_ui_state(True)
         self.update_choir_selector()
         self.refresh_categories()
-        self.refresh_songs()
+        self.refresh_songs(self._get_search_text())
 
     # ── Rafraîchissement données ────────────────────────────────────────────
 
@@ -397,6 +408,7 @@ class HomeScreen(MDScreen):
         if not category_bar:
             return
         category_bar.clear_widgets()
+        self._category_chips = {}
         app = App.get_running_app()
         if not app.current_choir:
             return
@@ -409,15 +421,19 @@ class HomeScreen(MDScreen):
             self.current_category_id = None
 
         # Chip "Toutes"
-        category_bar.add_widget(CategoryChip(
+        all_chip = CategoryChip(
             text="Toutes", is_active=(self.current_category_id is None),
-            on_select=lambda: self.select_category(None)))
+            on_select=lambda: self.select_category(None))
+        self._category_chips[None] = all_chip
+        category_bar.add_widget(all_chip)
 
         for cat in categories:
             cat_id = cat["id"]
-            category_bar.add_widget(CategoryChip(
+            chip = CategoryChip(
                 text=cat["name"], is_active=(self.current_category_id == cat_id),
-                on_select=lambda cid=cat_id: self.select_category(cid)))
+                on_select=lambda cid=cat_id: self.select_category(cid))
+            self._category_chips[cat_id] = chip
+            category_bar.add_widget(chip)
 
 # Recalcul largeur du scrollable : basé sur minimum_width des puces
         category_scroll = self.ids.get("category_scroll")
@@ -425,52 +441,49 @@ class HomeScreen(MDScreen):
         category_bar.width = max(category_bar.minimum_width, viewport_w)
 
     def select_category(self, category_id):
+        if self.current_category_id == category_id:
+            return
         self.current_category_id = category_id
-        self.refresh_categories()
-        search_bar = self.ids.get("search_bar")
-        search_text = ""
-        if search_bar:
-            field = search_bar.ids.get("search_field")
-            if field:
-                search_text = field.text
-        self.refresh_songs(search_text)
+        for cid, chip in self._category_chips.items():
+            chip.is_active = (cid == category_id)
+        self._apply_live_filter(self._get_search_text(), preserve_scroll=False)
 
     def refresh_after_return(self):
         self.refresh_categories()
-        search_bar = self.ids.get("search_bar")
-        search_text = ""
-        if search_bar:
-            field = search_bar.ids.get("search_field")
-            if field:
-                search_text = field.text
-        self.refresh_songs(search_text, preserve_scroll=True)
+        self.refresh_songs(self._get_search_text(), preserve_scroll=True)
 
     def refresh_songs(self, search_text="", preserve_scroll=False):
-        songs_layout = self.ids.get("songs_layout")
-        if not songs_layout:
-            return
-        songs_scroll = self.ids.get("songs_scroll")
-        scroll_y = songs_scroll.scroll_y if songs_scroll and preserve_scroll else 1.0
-        songs_layout.clear_widgets()
         app = App.get_running_app()
         if not app.current_choir:
+            self._search_index.clear()
+            rv = self.ids.get("songs_rv")
+            if rv:
+                rv.data = []
             return
 
-        songs = self.song_service.search_songs(
-            app.current_choir.id, search_text, self.current_category_id)
+        user_id = app.current_user.id if app.current_user else None
+        songs = self.song_service.list_song_summaries(
+            app.current_choir.id, user_id=user_id
+        )
+        self._search_index.set_songs(
+            songs,
+            on_click=self.go_to_song_detail,
+            on_favorite_toggle=self._search_index.update_favorite,
+        )
+        self._apply_live_filter(search_text, preserve_scroll=preserve_scroll)
 
-        categories = {c["id"]: c["name"] for c in self.song_service.list_categories(app.current_choir.id)}
-        for s in songs:
-            s.category_name = categories.get(s.category_id, "")
-            card = SongCard(song=s, on_click=self.go_to_song_detail)
-            songs_layout.add_widget(card)
-
-        def _restore_scroll(dt):
-            songs_scroll = self.ids.get("songs_scroll")
-            if songs_scroll:
-                songs_scroll.scroll_y = scroll_y
-
-        Clock.schedule_once(_restore_scroll, 0)
+    def _apply_live_filter(self, search_text="", preserve_scroll=False):
+        rv = self.ids.get("songs_rv")
+        if not rv:
+            return
+        scroll_y = rv.scroll_y if preserve_scroll else 1.0
+        rv.data = self._search_index.filter_items(
+            search_text, self.current_category_id
+        )
+        if not preserve_scroll:
+            rv.scroll_y = 1.0
+        else:
+            Clock.schedule_once(lambda _dt: setattr(rv, "scroll_y", scroll_y), 0)
 
 # ── Navigation ──────────────────────────────────────────────────────────
 

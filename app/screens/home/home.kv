@@ -356,19 +356,22 @@
                                 height: dp(0)
                                 opacity: 0
 
-                        # 4. Liste des chants
-                        ScrollView:
-                            id: songs_scroll
+                        # 4. Liste des chants (virtualisée via RecycleView)
+                        RecycleView:
+                            id: songs_rv
+                            viewclass: "SongCard"
                             do_scroll_y: True
                             do_scroll_x: False
                             effect_y: ScrollEffect()  # Arrêt net vertical, sans rebond ni espace vide
-                            GridLayout:
+                            RecycleBoxLayout:
                                 id: songs_layout
-                                cols: 1
-                                spacing: dp(8)
+                                default_size: None, dp(72)
+                                default_size_hint: 1, None
                                 size_hint_y: None
-                                padding: [dp(16), dp(4), dp(16), dp(70)]
                                 height: self.minimum_height
+                                orientation: "vertical"
+                                spacing: dp(8)
+                                padding: [dp(16), dp(4), dp(16), dp(70)]
 
                 # 5. FAB
                 MDFabButton:

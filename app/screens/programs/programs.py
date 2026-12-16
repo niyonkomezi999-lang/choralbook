@@ -21,6 +21,7 @@ from app.services.choir_service import ChoirService
 from app.core.choir_manager import CurrentChoirManager
 from app.screens.home.home import MDFabButton
 from app.themes.theme_manager import ThemeManager
+from app.widgets.card_lifecycle import ThemeBoundCardMixin, clear_layout_cards
 from app.widgets.song_card import (
     C_TITLE_LIGHT, C_TITLE_DARK,
     C_TEXT_MUTED_LIGHT, C_TEXT_MUTED_DARK,
@@ -66,7 +67,7 @@ class TabButton(Button):
 Factory.register("TabButton", cls=TabButton)
 
 
-class ProgramCard(ButtonBehavior, BoxLayout):
+class ProgramCard(ThemeBoundCardMixin, ButtonBehavior, BoxLayout):
     """Carte de programme conforme au Design System ChoralBook v3 (Dual Theme)."""
 
     def __init__(self, program, on_click=None, **kwargs):
@@ -175,7 +176,8 @@ class ProgramCard(ButtonBehavior, BoxLayout):
         if on_click:
             self.bind(on_release=lambda *a: on_click(self.program))
 
-        ThemeManager().bind(theme_style=self._on_theme)
+    def _apply_theme(self, style):
+        self._update_theme(style)
 
     def _redraw(self, *args):
         self._bg_rect.pos = self.pos
@@ -258,7 +260,7 @@ class ProgramsScreen(MDScreen):
         list_layout = self.ids.get("list_layout")
         if not list_layout:
             return
-        list_layout.clear_widgets()
+        clear_layout_cards(list_layout)
         app = App.get_running_app()
         current_choir = getattr(app, "current_choir", None)
         if not current_choir:

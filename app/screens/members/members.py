@@ -27,6 +27,7 @@ from app.services.user_service import UserService
 from app.core.constants import ROLE_ADMIN, ROLE_CHOIR_MASTER, ROLE_MEMBER, ALL_ROLES, role_label
 from app.core.choir_manager import CurrentChoirManager
 from app.themes.theme_manager import ThemeManager
+from app.widgets.card_lifecycle import ThemeBoundCardMixin, clear_layout_cards
 from app.widgets.song_card import (
     C_TITLE_LIGHT, C_TITLE_DARK,
     C_TEXT_MUTED_LIGHT, C_TEXT_MUTED_DARK,
@@ -133,7 +134,7 @@ class MemberUUIDField(TextInput):
             self._theme_manager.unbind(theme_style=self._on_theme_change)
 
 
-class MemberCard(BoxLayout):
+class MemberCard(ThemeBoundCardMixin, BoxLayout):
     """
     Carte de membre d'une chorale conforme au Design System ChoralBook v3.
     """
@@ -283,7 +284,8 @@ class MemberCard(BoxLayout):
 
             self.add_widget(action_box)
 
-        ThemeManager().bind(theme_style=self._on_theme)
+    def _apply_theme(self, value):
+        self._on_theme(self, value)
 
     def _redraw(self, *args):
         self._bg_rect.pos = self.pos
@@ -324,7 +326,7 @@ class MembersScreen(MDScreen):
         list_layout = self.ids.get("list_layout")
         if not list_layout:
             return
-        list_layout.clear_widgets()
+        clear_layout_cards(list_layout)
         app = App.get_running_app()
         if not (app and app.current_choir):
             return

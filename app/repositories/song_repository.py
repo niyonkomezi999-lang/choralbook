@@ -194,6 +194,47 @@ class SongRepository:
         """Returns every song of a choir (active by default)."""
         return self.search_songs(choir_id, include_deleted=include_deleted)
 
+    def list_song_summaries(self, choir_id, user_id=None):
+        """
+        Loads active songs for a choir in one SQL query without loading
+        song_blocks, joining category name and per-user favorite status.
+        """
+        query = """
+        SELECT
+            s.id, s.uuid, s.choir_id, s.number, s.title, s.category_id,
+            s.created_by, s.updated_by, s.version, s.is_deleted,
+            s.created_at, s.updated_at,
+            COALESCE(c.name, '') AS category_name,
+            CASE WHEN f.id IS NOT NULL THEN 1 ELSE 0 END AS is_favorite
+        FROM songs s
+        LEFT JOIN categories c ON c.id = s.category_id
+        LEFT JOIN favorites f ON f.song_id = s.id AND f.user_id = ?
+        WHERE s.choir_id = ? AND s.is_deleted = 0
+        ORDER BY s.number ASC
+        """
+        rows = self.db.fetch_all(query, (user_id, choir_id))
+        summaries = []
+        for row in rows:
+            song = Song(
+                id=row["id"],
+                uuid=row["uuid"],
+                choir_id=row["choir_id"],
+                number=row["number"],
+                title=row["title"],
+                category_id=row["category_id"],
+                created_by=row["created_by"],
+                updated_by=row["updated_by"],
+                version=row["version"],
+                is_deleted=row["is_deleted"],
+                created_at=row["created_at"],
+                updated_at=row["updated_at"],
+                blocks=[],
+            )
+            song.category_name = row["category_name"]
+            song.is_favorite = bool(row["is_favorite"])
+            summaries.append(song)
+        return summaries
+
     def update_song(self, song, modifier_user_id):
         def transaction(cursor):
             # 1. Update song details & increment version

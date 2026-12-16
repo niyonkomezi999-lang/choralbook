@@ -266,6 +266,9 @@ class SongService:
     def get_songs_by_choir(self, choir_id):
         return self.song_repo.search_songs(choir_id)
 
+    def list_song_summaries(self, choir_id, user_id=None):
+        return self.song_repo.list_song_summaries(choir_id, user_id=user_id)
+
     def search_songs(self, choir_id, query_str="", category_id=None):
         return self.song_repo.search_songs(choir_id, query_str, category_id)
 
