@@ -10,38 +10,42 @@ import traceback
 
 from kivymd.app import MDApp
 from kivymd.uix.screen import MDScreen
-from kivymd.uix.screenmanager import MDScreenManager
-from kivymd.uix.boxlayout import MDBoxLayout
-from kivymd.uix.button import MDIconButton
-from kivymd.uix.label import MDLabel
 from kivy.core.window import Window
 from kivy.utils import platform
 from kivy.uix.boxlayout import BoxLayout
 
 from app.core.app_config import AppConfig
 from app.core.choir_manager import CurrentChoirManager
+from app.core.lazy_screen_manager import LazyMDScreenManager, make_screen_factory
 from app.themes.theme_manager import ThemeManager
 from app.services.user_service import UserService
 from app.services.choir_service import ChoirService
 from app.services.song_service import SongService
 from app.widgets.bottom_nav import LightGlassBottomNavBar
 
-# Import Screens
+# Seul l'écran d'accueil initial est importé au démarrage ;
+# les autres écrans et leurs fichiers KV sont chargés paresseusement à la demande.
 from app.screens.home.home import HomeScreen
-from app.screens.song_detail.song_detail import SongDetailScreen
-from app.screens.song_edit.song_edit import SongEditScreen
-from app.screens.song_reader.song_reader import SongReaderScreen
-from app.screens.song_history.song_history import SongHistoryScreen
-from app.screens.qr_scanner.qr_scanner import QRScannerScreen
-from app.screens.programs.programs import ProgramsScreen
-from app.screens.program_edit.program_edit import ProgramEditScreen
-from app.screens.program_detail.program_detail import ProgramDetailScreen
-from app.screens.choir.choir import ChoirScreen
-from app.screens.members.members import MembersScreen
-from app.screens.sync.sync import SyncScreen
-from app.screens.settings.settings import SettingsScreen
-from app.screens.recycle.recycle import RecycleScreen
-from app.screens.history.history import HistoryScreen
+
+LAZY_TAB_SCREENS = (
+    ("programs", "app.screens.programs.programs", "ProgramsScreen"),
+    ("choirs", "app.screens.choir.choir", "ChoirScreen"),
+    ("sync", "app.screens.sync.sync", "SyncScreen"),
+)
+
+LAZY_ROOT_SCREENS = (
+    ("settings", "app.screens.settings.settings", "SettingsScreen"),
+    ("song_detail", "app.screens.song_detail.song_detail", "SongDetailScreen"),
+    ("song_edit", "app.screens.song_edit.song_edit", "SongEditScreen"),
+    ("song_reader", "app.screens.song_reader.song_reader", "SongReaderScreen"),
+    ("song_history", "app.screens.song_history.song_history", "SongHistoryScreen"),
+    ("qr_scanner", "app.screens.qr_scanner.qr_scanner", "QRScannerScreen"),
+    ("program_edit", "app.screens.program_edit.program_edit", "ProgramEditScreen"),
+    ("program_detail", "app.screens.program_detail.program_detail", "ProgramDetailScreen"),
+    ("members", "app.screens.members.members", "MembersScreen"),
+    ("recycle", "app.screens.recycle.recycle", "RecycleScreen"),
+    ("history", "app.screens.history.history", "HistoryScreen"),
+)
 
 
 NAV_TABS = [
@@ -132,11 +136,10 @@ class ChoralBookApp(MDApp):
         theme_mgr.apply_theme(self)
 
         # ── Screen Manager (onglets principaux) ──────────────────────────
-        tab_sm = MDScreenManager()
+        tab_sm = LazyMDScreenManager()
         tab_sm.add_widget(HomeScreen(name="home"))
-        tab_sm.add_widget(ProgramsScreen(name="programs"))
-        tab_sm.add_widget(ChoirScreen(name="choirs"))
-        tab_sm.add_widget(SyncScreen(name="sync"))
+        for name, module_path, class_name in LAZY_TAB_SCREENS:
+            tab_sm.register_lazy(name, make_screen_factory(module_path, class_name))
 
         # Barre de navigation inférieure
         nav_bar = LightGlassBottomNavBar(screen_manager=tab_sm)
@@ -147,7 +150,7 @@ class ChoralBookApp(MDApp):
         main_layout.add_widget(nav_bar)
 
         # ── Screen Manager global (avec écrans plein écran) ──────────────
-        root_sm = MDScreenManager()
+        root_sm = LazyMDScreenManager()
 
         # Écran conteneur principal
         main_screen = MDScreen(name="main")
@@ -163,18 +166,9 @@ class ChoralBookApp(MDApp):
         main_screen.bind(on_pre_enter=_on_main_screen_pre_enter)
         root_sm.add_widget(main_screen)
 
-        # Écrans plein écran
-        root_sm.add_widget(SettingsScreen(name="settings"))
-        root_sm.add_widget(SongDetailScreen(name="song_detail"))
-        root_sm.add_widget(SongEditScreen(name="song_edit"))
-        root_sm.add_widget(SongReaderScreen(name="song_reader"))
-        root_sm.add_widget(SongHistoryScreen(name="song_history"))
-        root_sm.add_widget(QRScannerScreen(name="qr_scanner"))
-        root_sm.add_widget(ProgramEditScreen(name="program_edit"))
-        root_sm.add_widget(ProgramDetailScreen(name="program_detail"))
-        root_sm.add_widget(MembersScreen(name="members"))
-        root_sm.add_widget(RecycleScreen(name="recycle"))
-        root_sm.add_widget(HistoryScreen(name="history"))
+        # Écrans plein écran chargés à la première navigation
+        for name, module_path, class_name in LAZY_ROOT_SCREENS:
+            root_sm.register_lazy(name, make_screen_factory(module_path, class_name))
 
         # Références aux gestionnaires d'écrans pour la navigation globale
         self.tab_sm = tab_sm

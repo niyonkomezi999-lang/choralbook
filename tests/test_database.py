@@ -73,3 +73,39 @@ class TestDatabase(unittest.TestCase):
             actual = {row["name"] for row in cursor.fetchall()}
             self.assertTrue(columns.issubset(actual), table)
         connection.close()
+
+    def test_filter_indexes_created_and_used_by_query_planner(self):
+        cursor = self.conn.cursor()
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='index';")
+        indexes = {row["name"] for row in cursor.fetchall()}
+
+        expected_indexes = {
+            "idx_songs_choir_deleted_number",
+            "idx_songs_category_deleted",
+            "idx_song_blocks_song_order",
+            "idx_song_history_song_version",
+            "idx_programs_choir_deleted_date",
+            "idx_program_songs_song_id",
+            "idx_program_history_program_uuid",
+            "idx_choir_members_user_id",
+            "idx_favorites_song_id",
+            "idx_recycle_bin_type_uuid",
+            "idx_conflicts_status_lookup",
+            "idx_activity_logs_choir_created",
+            "idx_sync_history_choir_finished",
+        }
+        self.assertTrue(expected_indexes.issubset(indexes), indexes)
+
+        queries = [
+            ("SELECT * FROM songs WHERE choir_id = ? AND is_deleted = 0 ORDER BY number ASC", (1,)),
+            ("SELECT * FROM songs WHERE category_id = ? AND is_deleted = 0", (1,)),
+            ("SELECT * FROM programs WHERE choir_id = ? AND is_deleted = 0 ORDER BY event_date DESC", (1,)),
+            ("SELECT * FROM song_blocks WHERE song_id = ? ORDER BY order_number", (1,)),
+            ("SELECT * FROM choir_members WHERE user_id = ?", (1,)),
+            ("SELECT * FROM conflicts WHERE status = 'PENDING'", ()),
+        ]
+        for query, params in queries:
+            cursor.execute(f"EXPLAIN QUERY PLAN {query}", params)
+            plan = " | ".join(row["detail"] for row in cursor.fetchall())
+            self.assertIn("USING INDEX", plan, f"Expected index usage for {query}: {plan}")
+            self.assertNotIn("TEMP B-TREE", plan, f"Unexpected temp sort for {query}: {plan}")

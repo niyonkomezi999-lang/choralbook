@@ -281,5 +281,18 @@ CREATE_INDEXES_SQL = [
     "CREATE INDEX IF NOT EXISTS idx_songs_title ON songs(title);",
     "CREATE INDEX IF NOT EXISTS idx_songs_number ON songs(number);",
     "CREATE INDEX IF NOT EXISTS idx_songs_uuid ON songs(uuid);",
-    "CREATE INDEX IF NOT EXISTS idx_song_blocks_song_id ON song_blocks(song_id);"
+    "CREATE INDEX IF NOT EXISTS idx_songs_choir_deleted_number ON songs(choir_id, is_deleted, number);",
+    "CREATE INDEX IF NOT EXISTS idx_songs_category_deleted ON songs(category_id, is_deleted);",
+    "CREATE INDEX IF NOT EXISTS idx_song_blocks_song_id ON song_blocks(song_id);",
+    "CREATE INDEX IF NOT EXISTS idx_song_blocks_song_order ON song_blocks(song_id, order_number);",
+    "CREATE INDEX IF NOT EXISTS idx_song_history_song_version ON song_history(song_uuid, version);",
+    "CREATE INDEX IF NOT EXISTS idx_programs_choir_deleted_date ON programs(choir_id, is_deleted, event_date);",
+    "CREATE INDEX IF NOT EXISTS idx_program_songs_song_id ON program_songs(song_id);",
+    "CREATE INDEX IF NOT EXISTS idx_program_history_program_uuid ON program_history(program_uuid);",
+    "CREATE INDEX IF NOT EXISTS idx_choir_members_user_id ON choir_members(user_id);",
+    "CREATE INDEX IF NOT EXISTS idx_favorites_song_id ON favorites(song_id);",
+    "CREATE INDEX IF NOT EXISTS idx_recycle_bin_type_uuid ON recycle_bin(object_type, object_uuid);",
+    "CREATE INDEX IF NOT EXISTS idx_conflicts_status_lookup ON conflicts(status, object_uuid, type);",
+    "CREATE INDEX IF NOT EXISTS idx_activity_logs_choir_created ON activity_logs(choir_id, created_at DESC);",
+    "CREATE INDEX IF NOT EXISTS idx_sync_history_choir_finished ON sync_history(choir_uuid, finished_at DESC);"
 ]

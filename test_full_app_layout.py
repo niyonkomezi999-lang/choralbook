@@ -1,5 +1,6 @@
 import time
 from kivy.clock import Clock
+from kivymd.uix.screenmanager import MDScreenManager
 from main import ChoralBookApp
 
 app = ChoralBookApp()
@@ -11,7 +12,7 @@ for _ in range(15):
 tab_sm = None
 for s in app.root.screens:
     for child in s.walk():
-        if child.__class__.__name__ == 'MDScreenManager' and 'sync' in child.screen_names:
+        if isinstance(child, MDScreenManager) and 'sync' in child.screen_names:
             tab_sm = child
             break
 
