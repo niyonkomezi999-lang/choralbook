@@ -3,6 +3,9 @@
 # (str) Title of your application
 title = ChoralBook
 
+#icone de l'app
+icon.filename = %(source.dir)s/assets/icon.png
+
 # (str) Package name
 package.name = choralbook
 
