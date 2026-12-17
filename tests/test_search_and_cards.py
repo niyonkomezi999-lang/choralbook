@@ -311,6 +311,9 @@ class TestHomeScreenInstantSearch(unittest.TestCase):
         screen.select_category(self.cat_a)
         self.assertEqual(len(rv.data), 100)
         self.assertTrue(all(item["song"].category_id == self.cat_a for item in rv.data))
+        self.assertFalse(
+            screen._category_chips[self.cat_a].ids["chip_label"].bold
+        )
 
         screen.select_category(None)
         self.assertEqual(len(rv.data), 200)

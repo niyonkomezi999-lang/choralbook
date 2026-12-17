@@ -1,5 +1,6 @@
 #:kivy 2.3.1
 #:import C kivy.utils.get_color_from_hex
+#:import platform kivy.utils.platform
 #:import ScrollEffect kivy.effects.scroll.ScrollEffect
 
 <GradientBackground>
@@ -57,8 +58,9 @@
     MDLabel:
         id: chip_label
         text: root.text
+        font_name: r"C:\Windows\Fonts\segoeui.ttf" if platform == "win" else "Roboto"
         font_size: "14sp"
-        bold: root.is_active
+        bold: False
         halign: "center"
         valign: "center"
         size_hint: 1, 1
