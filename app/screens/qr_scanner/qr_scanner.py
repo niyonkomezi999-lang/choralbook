@@ -9,7 +9,15 @@ import logging
 
 from kivy.clock import Clock
 from kivymd.uix.screen import MDScreen
-from kivymd.uix.label import MDLabel
+from kivymd.uix.label import MDLabel, MDIcon
+from kivy.uix.boxlayout import BoxLayout
+from kivy.metrics import dp
+from app.widgets.song_card import (
+    C_TITLE_LIGHT,
+    C_TITLE_DARK,
+    C_TEXT_MUTED_LIGHT,
+    C_TEXT_MUTED_DARK,
+)
 from kivy.app import App
 from kivy.utils import platform
 
@@ -141,18 +149,57 @@ class QRScannerScreen(MDScreen):
         preview = self.ids.get("preview")
         status = self.ids.get("status_lbl")
         if status:
-            status.text = message
+            status.text = "Saisie manuelle disponible"
         if not preview:
             return
+        app = App.get_running_app()
+        is_dark = (
+            getattr(app, "theme_cls", None)
+            and app.theme_cls.theme_style == "Dark"
+        )
+        title_color = C_TITLE_DARK if is_dark else C_TITLE_LIGHT
+        muted_color = C_TEXT_MUTED_DARK if is_dark else C_TEXT_MUTED_LIGHT
         preview.clear_widgets()
-        preview.add_widget(MDLabel(
-            text=message,
+        fallback = BoxLayout(
+            orientation="vertical",
+            spacing=dp(8),
+            size_hint=(0.88, None),
+            height=dp(170),
+            pos_hint={"center_x": 0.5, "center_y": 0.5},
+        )
+        fallback.add_widget(MDIcon(
+            icon="camera-off-outline",
+            font_size="42sp",
+            size_hint=(None, None),
+            size=(dp(48), dp(48)),
+            pos_hint={"center_x": 0.5},
+            theme_icon_color="Custom",
+            icon_color=(124/255, 77/255, 255/255, 1),
+        ))
+        fallback.add_widget(MDLabel(
+            text="Scan caméra indisponible",
+            font_style="Title",
+            role="medium",
+            bold=True,
             halign="center",
+            valign="middle",
+            size_hint_y=None,
+            height=dp(34),
+            theme_text_color="Custom",
+            text_color=title_color,
+        ))
+        fallback.add_widget(MDLabel(
+            text=message,
             font_style="Body",
             role="medium",
+            halign="center",
+            valign="top",
+            size_hint_y=None,
+            height=dp(72),
             theme_text_color="Custom",
-            text_color=(0.5, 0.5, 0.6, 1)
+            text_color=muted_color,
         ))
+        preview.add_widget(fallback)
 
     def use_paste(self, *args):
         paste_field = self.ids.get("paste_field")

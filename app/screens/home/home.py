@@ -9,7 +9,13 @@ from kivymd.uix.screen import MDScreen
 from kivymd.uix.button import MDButton, MDButtonText, MDIconButton
 from kivymd.uix.textfield import MDTextField
 from kivymd.uix.label import MDLabel
-from kivymd.uix.dialog import MDDialog, MDDialogContentContainer, MDDialogHeadlineText
+from kivymd.uix.dialog import (
+    MDDialog,
+    MDDialogButtonContainer,
+    MDDialogContentContainer,
+    MDDialogHeadlineText,
+    MDDialogSupportingText,
+)
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.widget import Widget
 from kivy.uix.scrollview import ScrollView
@@ -208,6 +214,24 @@ class HomeScreen(MDScreen):
         if no_choir:
             no_choir.opacity = 0 if has_choir else 1
             no_choir.height = 0 if has_choir else dp(60)
+            if not has_choir:
+                no_choir.text = self._get_no_choir_message()
+
+    def _get_no_choir_message(self):
+        app = App.get_running_app()
+        choirs = (
+            self.choir_service.list_user_choirs(app.current_user.id)
+            if app.current_user else []
+        )
+        if choirs:
+            return (
+                "Aucune chorale active.\n"
+                "Sélectionnez une chorale pour continuer."
+            )
+        return (
+            "Aucune chorale n'existe encore.\n"
+            "Créez votre première chorale pour commencer."
+        )
 
     def on_pre_enter(self, *args):
         from app.core.choir_manager import CurrentChoirManager
@@ -375,18 +399,68 @@ class HomeScreen(MDScreen):
             self._choir_dialog.dismiss()
 
     def show_welcome_dialog(self):
-        dialog_content = BoxLayout(orientation="vertical", spacing=dp(8), padding=dp(12))
-        dialog_content.add_widget(MDLabel(
-            text="Bienvenue\n\nAucune chorale n'existe encore.\nCréez votre première chorale pour commencer.",
-            font_style="Body", halign="center", theme_text_color="Secondary"))
-        btn_create_first = MDButton(on_release=lambda x: self._create_first_choir())
-        btn_create_first.add_widget(MDButtonText(text="Créer ma première chorale"))
-        dialog_content.add_widget(btn_create_first)
+        app = App.get_running_app()
+        choirs = self.choir_service.list_user_choirs(app.current_user.id)
+        if choirs:
+            choir_list = BoxLayout(
+                orientation="vertical",
+                size_hint_y=None,
+                height=dp(44) * len(choirs) + dp(8) * (len(choirs) - 1),
+                spacing=dp(8),
+            )
+            for choir in choirs:
+                button = MDButton(
+                    style="outlined",
+                    size_hint=(1, None),
+                    height=dp(44),
+                    on_release=lambda _button, selected=choir:
+                        self.switch_choir(selected)
+                )
+                button.add_widget(MDButtonText(text=choir.name))
+                choir_list.add_widget(button)
 
-        self._choir_dialog = MDDialog(
-            MDDialogHeadlineText(text="Bienvenue"),
-            MDDialogContentContainer(dialog_content),
-            size_hint=(0.85, 0.45))
+            scroll_view = ScrollView(
+                size_hint=(1, None),
+                height=dp(220),
+                do_scroll_x=False,
+            )
+            scroll_view.add_widget(choir_list)
+            cancel_button = MDButton(style="text")
+            cancel_button.add_widget(MDButtonText(text="Fermer"))
+            cancel_button.bind(
+                on_release=lambda *_args: self._choir_dialog.dismiss()
+            )
+
+            self._choir_dialog = MDDialog(
+                MDDialogHeadlineText(text="Sélectionner une chorale"),
+                MDDialogSupportingText(
+                    text="Choisissez la chorale que vous souhaitez utiliser."
+                ),
+                MDDialogContentContainer(
+                    scroll_view,
+                    orientation="vertical",
+                ),
+                MDDialogButtonContainer(cancel_button),
+            )
+        else:
+            create_button = MDButton(
+                style="text",
+                on_release=lambda _button: self._create_first_choir(),
+            )
+            create_button.add_widget(
+                MDButtonText(text="Créer ma première chorale")
+            )
+
+            self._choir_dialog = MDDialog(
+                MDDialogHeadlineText(text="Créer une chorale"),
+                MDDialogSupportingText(
+                    text=(
+                        "Aucune chorale n'existe encore. "
+                        "Créez votre première chorale pour commencer."
+                    )
+                ),
+                MDDialogButtonContainer(create_button),
+            )
         self._choir_dialog.open()
 
     def _create_first_choir(self):

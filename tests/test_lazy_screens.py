@@ -1,5 +1,7 @@
 import os
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from kivy.clock import Clock
 from kivymd.uix.screen import MDScreen
@@ -62,6 +64,20 @@ class TestLazyScreenManager(unittest.TestCase):
             self.assertIn("choirs", [s.name for s in app.tab_sm.screens])
             self.assertNotIn("sync", [s.name for s in app.tab_sm.screens])
 
+            app.nav_bar.switch_tab("home")
+            home_screen = app.tab_sm.get_screen("home")
+            home_screen.show_welcome_dialog()
+            self.assertIsNotNone(home_screen._choir_dialog)
+            home_screen._choir_dialog.dismiss()
+
+            home_screen.choir_service.create_choir(
+                "Chorale de test",
+                owner_id=app.current_user.id,
+            )
+            home_screen.show_welcome_dialog()
+            self.assertIsNotNone(home_screen._choir_dialog)
+            home_screen._choir_dialog.dismiss()
+
             app.open_screen("settings")
             self.assertEqual(app.root_sm.current, "settings")
             self.assertIn("settings", [s.name for s in app.root_sm.screens])
@@ -79,6 +95,61 @@ class TestLazyScreenManager(unittest.TestCase):
             AppConfig.DB_NAME = original_db_name
             DatabaseConnection._connection = None
             DatabaseConnection._instance = None
+
+    def test_inactive_banner_distinguishes_selection_from_creation(self):
+        from app.screens.choir import choir
+
+        name_label = SimpleNamespace(text="")
+        role_label = SimpleNamespace(text="")
+        screen = SimpleNamespace(
+            ids={
+                "active_choir_name_lbl": name_label,
+                "active_choir_role_lbl": role_label,
+            },
+            choir_service=Mock(),
+        )
+        app = SimpleNamespace(
+            current_choir=None,
+            current_user=SimpleNamespace(id=7),
+        )
+
+        with patch.object(choir.App, "get_running_app", return_value=app):
+            screen.choir_service.list_user_choirs.return_value = [object()]
+            choir.ChoirScreen.refresh_active_banner(screen)
+            self.assertEqual(name_label.text, "Aucune chorale active")
+            self.assertEqual(
+                role_label.text,
+                "Sélectionnez une chorale ci-dessous",
+            )
+
+            screen.choir_service.list_user_choirs.return_value = []
+            choir.ChoirScreen.refresh_active_banner(screen)
+            self.assertEqual(name_label.text, "Aucune chorale")
+            self.assertEqual(
+                role_label.text,
+                "Créez une nouvelle chorale ci-dessous",
+            )
+
+    def test_home_no_choir_message_distinguishes_selection_from_creation(self):
+        from app.screens.home import home
+
+        screen = SimpleNamespace(choir_service=Mock())
+        app = SimpleNamespace(current_user=SimpleNamespace(id=7))
+
+        with patch.object(home.App, "get_running_app", return_value=app):
+            screen.choir_service.list_user_choirs.return_value = [object()]
+            self.assertEqual(
+                home.HomeScreen._get_no_choir_message(screen),
+                "Aucune chorale active.\n"
+                "Sélectionnez une chorale pour continuer.",
+            )
+
+            screen.choir_service.list_user_choirs.return_value = []
+            self.assertEqual(
+                home.HomeScreen._get_no_choir_message(screen),
+                "Aucune chorale n'existe encore.\n"
+                "Créez votre première chorale pour commencer.",
+            )
 
 
 if __name__ == "__main__":

@@ -298,9 +298,18 @@ class ChoirScreen(MDScreen):
             if lbl_role:
                 lbl_role.text = f"Votre rôle : {role_label(role)}"
         else:
-            lbl_name.text = "Aucune chorale active"
-            if lbl_role:
-                lbl_role.text = "Sélectionnez ou créez une chorale ci-dessous"
+            user_choirs = (
+                self.choir_service.list_user_choirs(app.current_user.id)
+                if app.current_user else []
+            )
+            if user_choirs:
+                lbl_name.text = "Aucune chorale active"
+                if lbl_role:
+                    lbl_role.text = "Sélectionnez une chorale ci-dessous"
+            else:
+                lbl_name.text = "Aucune chorale"
+                if lbl_role:
+                    lbl_role.text = "Créez une nouvelle chorale ci-dessous"
 
     def refresh_invite(self):
         app = App.get_running_app()

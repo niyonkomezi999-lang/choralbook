@@ -131,6 +131,46 @@ class TestQRExpiry(unittest.TestCase):
 
         screen._show_camera_fallback.assert_called_once()
 
+    def test_camera_fallback_renders_one_designed_message(self):
+        from app.screens.qr_scanner import qr_scanner
+
+        class FakeBoxLayout:
+            def __init__(self, **kwargs):
+                self.children = []
+
+            def add_widget(self, widget):
+                self.children.insert(0, widget)
+
+        preview = Mock()
+        status = SimpleNamespace(text="")
+        screen = SimpleNamespace(
+            ids={"preview": preview, "status_lbl": status}
+        )
+
+        with patch.object(qr_scanner, "BoxLayout", FakeBoxLayout), \
+                patch.object(
+                    qr_scanner,
+                    "MDIcon",
+                    side_effect=lambda **kwargs: SimpleNamespace(**kwargs),
+                ), \
+                patch.object(
+                    qr_scanner,
+                    "MDLabel",
+                    side_effect=lambda **kwargs: SimpleNamespace(**kwargs),
+                ):
+            qr_scanner.QRScannerScreen._show_camera_fallback(
+                screen,
+                "Le scan caméra est indisponible.",
+            )
+
+        preview.clear_widgets.assert_called_once_with()
+        preview.add_widget.assert_called_once()
+        fallback = preview.add_widget.call_args.args[0]
+        self.assertEqual(status.text, "Saisie manuelle disponible")
+        self.assertEqual(len(fallback.children), 3)
+        self.assertEqual(fallback.children[0].text, "Le scan caméra est indisponible.")
+        self.assertEqual(fallback.children[1].text, "Scan caméra indisponible")
+
     def test_android_scanner_uses_native_camera_path(self):
         from app.screens.qr_scanner import qr_scanner
 
