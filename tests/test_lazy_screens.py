@@ -70,6 +70,16 @@ class TestLazyScreenManager(unittest.TestCase):
             self.assertIsNotNone(home_screen._choir_dialog)
             home_screen._choir_dialog.dismiss()
 
+            self.assertEqual(
+                tuple(app.nav_bar.bg_color.rgba),
+                (1.0, 1.0, 1.0, 0.85),
+            )
+            app.nav_bar.update_theme("Dark")
+            self.assertEqual(
+                tuple(app.nav_bar.bg_color.rgba),
+                (18/255.0, 20/255.0, 29/255.0, 1.0),
+            )
+
             home_screen.choir_service.create_choir(
                 "Chorale de test",
                 owner_id=app.current_user.id,

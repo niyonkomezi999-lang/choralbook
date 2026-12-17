@@ -11,6 +11,7 @@ import traceback
 from kivymd.app import MDApp
 from kivymd.uix.screen import MDScreen
 from kivy.core.window import Window
+from kivy.graphics import Color, Rectangle
 from kivy.utils import platform
 from kivy.uix.boxlayout import BoxLayout
 
@@ -146,6 +147,31 @@ class ChoralBookApp(MDApp):
 
         # Layout principal : onglets + barre nav
         main_layout = BoxLayout(orientation="vertical")
+        with main_layout.canvas.before:
+            main_layout_bg = Color(0.98, 0.98, 1.0, 1.0)
+            main_layout_rect = Rectangle(
+                pos=main_layout.pos,
+                size=main_layout.size,
+            )
+
+        def update_main_layout_background(*_args):
+            if ThemeManager().theme_style == "Dark":
+                main_layout_bg.rgba = (9/255, 10/255, 15/255, 1)
+            else:
+                main_layout_bg.rgba = (0.98, 0.98, 1.0, 1.0)
+
+        def update_main_layout_rect(*_args):
+            main_layout_rect.pos = main_layout.pos
+            main_layout_rect.size = main_layout.size
+
+        main_layout.bind(
+            pos=update_main_layout_rect,
+            size=update_main_layout_rect,
+        )
+        ThemeManager().bind(
+            theme_style=update_main_layout_background
+        )
+        update_main_layout_background()
         main_layout.add_widget(tab_sm)
         main_layout.add_widget(nav_bar)
 

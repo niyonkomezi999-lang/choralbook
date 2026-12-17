@@ -23,11 +23,11 @@ COLOR_ACTIVE = [124/255.0, 77/255.0, 255/255.0, 1.0]          # #7C4DFF (Violet 
 
 # 2. Mode Clair (STRICTEMENT NON MODIFIÉ — sans aucun trait de séparation)
 COLOR_INACTIVE_LIGHT = [100/255.0, 116/255.0, 139/255.0, 1.0] # #64748B (Gris Slate)
-COLOR_BG_LIGHT = [1.0, 1.0, 1.0, 0.85]                       # Verre Blanc (85% opacité)
+COLOR_BG_LIGHT = [1.0, 1.0, 1.0, 0.85]                       # Verre blanc
 
 # 3. Mode Sombre (Spécifications ChoralBook Dark Velvet)
 COLOR_INACTIVE_DARK = [148/255.0, 157/255.0, 179/255.0, 1.0]  # #949DB3 (Icônes et textes inactifs: lisibilité et contraste améliorés)
-COLOR_BG_DARK = [18/255.0, 20/255.0, 29/255.0, 1.0]          # #12141D (Fond de la barre de navigation)
+COLOR_BG_DARK = [18/255.0, 20/255.0, 29/255.0, 1.0]          # Fond sombre opaque
 
 # Alias de rétrocompatibilité
 COLOR_INACTIVE = COLOR_INACTIVE_LIGHT
