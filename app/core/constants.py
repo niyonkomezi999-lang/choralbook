@@ -6,6 +6,7 @@ ROLE_CHOIR_MASTER = "CHOIR_MASTER"
 ROLE_MEMBER = "MEMBER"
 
 ALL_ROLES = [ROLE_ADMIN, ROLE_CHOIR_MASTER, ROLE_MEMBER]
+INVITER_ROLES = frozenset((ROLE_ADMIN, ROLE_CHOIR_MASTER))
 
 # Libellés français des rôles (Doc 7)
 ROLE_LABELS = {
@@ -17,6 +18,10 @@ ROLE_LABELS = {
 
 def role_label(role):
     return ROLE_LABELS.get(role, role)
+
+
+def can_invite_members(role):
+    return role in INVITER_ROLES
 
 # Song block types
 BLOCK_COUPLET = "couplet"

@@ -363,6 +363,24 @@
                         text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
 
                     MDButton:
+                        id: invite_btn
+                        style: "elevated"
+                        on_release: root.start_invite()
+                        size_hint_y: None
+                        height: dp(44)
+                        pos_hint: {"center_x": 0.5}
+                        width: dp(200)
+                        theme_bg_color: "Custom"
+                        md_bg_color: C('#7C4DFF')
+                        MDButtonText:
+                            text: "Inviter"
+                            font_style: "Label"
+                            role: "large"
+                            font_size: "14sp"
+                            theme_text_color: "Custom"
+                            text_color: (1, 1, 1, 1)
+
+                    MDButton:
                         id: copy_btn
                         style: "elevated"
                         on_release: root.copy_invite()

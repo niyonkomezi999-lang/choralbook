@@ -4,7 +4,7 @@ import unittest
 import uuid
 
 from app.core.app_config import AppConfig
-from app.core.constants import ROLE_ADMIN, ROLE_MEMBER
+from app.core.constants import ROLE_ADMIN, ROLE_CHOIR_MASTER, ROLE_MEMBER
 from app.database.connection import DatabaseConnection
 from app.models.user import User
 from app.repositories.choir_repository import ChoirRepository
@@ -124,6 +124,63 @@ class TestOfflineChoirInvitation(unittest.TestCase):
 
             with self.assertRaisesRegex(ValueError, "signature"):
                 validate_choir_invite(tampered)
+        finally:
+            server.stop()
+            server.join(timeout=3)
+
+    def test_choir_master_can_invite_member(self):
+        ChoirRepository().update_member_role(
+            self.choir.id, self.host.id, ROLE_CHOIR_MASTER
+        )
+        server, joined, _result, invitation = self._start_server(True)
+        try:
+            choir = ChoirInviteClient(
+                invitation, self.guest, self.guest_device_uuid
+            ).join()
+            self.assertEqual(choir.uuid, self.choir.uuid)
+            self.assertTrue(joined.wait(3))
+            self.assertEqual(
+                self.choir_service.get_user_role(
+                    self.choir.id, self.guest.id
+                ),
+                ROLE_MEMBER,
+            )
+            self.assertEqual(
+                self.choir_service.get_user_role(
+                    self.choir.id, self.host.id
+                ),
+                ROLE_CHOIR_MASTER,
+            )
+        finally:
+            server.stop()
+            server.join(timeout=3)
+
+    def test_member_cannot_start_invite_server(self):
+        ChoirRepository().update_member_role(
+            self.choir.id, self.host.id, ROLE_MEMBER
+        )
+        error = threading.Event()
+        result = {}
+
+        def on_error(message):
+            result["error"] = message
+            error.set()
+
+        server = ChoirInviteServer(
+            self.choir.id,
+            self.host.id,
+            self.host_device_uuid,
+            on_ready=lambda _payload: result.setdefault("ready", True),
+            on_peer_request=lambda *_args: None,
+            on_error=on_error,
+            host_ip="127.0.0.1",
+            ttl_seconds=30,
+        )
+        server.start()
+        try:
+            self.assertTrue(error.wait(5))
+            self.assertNotIn("ready", result)
+            self.assertIn("administrateurs", result["error"])
         finally:
             server.stop()
             server.join(timeout=3)

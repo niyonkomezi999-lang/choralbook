@@ -7,7 +7,7 @@ import threading
 import time
 import uuid
 
-from app.core.constants import ROLE_ADMIN
+from app.core.constants import can_invite_members
 from app.repositories.choir_repository import ChoirRepository
 from app.repositories.user_repository import UserRepository
 from app.services.choir_service import ChoirService
@@ -132,8 +132,14 @@ class ChoirInviteServer(threading.Thread):
             host_user = UserRepository().get_by_id(self.user_id)
             if choir is None or host_user is None:
                 raise ValueError("La chorale ou l'utilisateur hôte est introuvable.")
-            if ChoirRepository().get_member_role(choir.id, host_user.id) != ROLE_ADMIN:
-                raise ValueError("Seul un administrateur peut inviter un membre.")
+            host_role = ChoirRepository().get_member_role(
+                choir.id, host_user.id
+            )
+            if not can_invite_members(host_role):
+                raise ValueError(
+                    "Seuls les administrateurs et chefs de chœur peuvent "
+                    "inviter un membre."
+                )
 
             identity = DeviceKeyStore().get_or_create(
                 self.user_id, self.device_uuid
@@ -173,7 +179,9 @@ class ChoirInviteServer(threading.Thread):
                     continue
                 self.client_socket = client
                 client.settimeout(APPROVAL_TIMEOUT_SECONDS + 10)
-                self._handle_client(client, choir, host_user, identity)
+                self._handle_client(
+                    client, choir, host_user, host_role, identity
+                )
                 break
             if self.running and time.monotonic() >= deadline:
                 self._emit_error("L'invitation de chorale a expiré.")
@@ -184,7 +192,9 @@ class ChoirInviteServer(threading.Thread):
         finally:
             self.stop()
 
-    def _handle_client(self, client, choir, host_user, identity):
+    def _handle_client(
+        self, client, choir, host_user, host_role, identity
+    ):
         request = TcpTransport.recv_msg(client)
         if not isinstance(request, dict):
             raise ValueError("La demande d'adhésion est invalide.")
@@ -253,7 +263,7 @@ class ChoirInviteServer(threading.Thread):
                 raise ConnectionError("La demande d'adhésion a été annulée.")
             if time.monotonic() >= approval_deadline:
                 self._send_response(
-                    client, identity, choir, host_user, request,
+                    client, identity, choir, host_user, host_role, request,
                     accepted=False,
                     error="L'hôte n'a pas répondu à temps."
                 )
@@ -261,7 +271,7 @@ class ChoirInviteServer(threading.Thread):
 
         if not accepted[0]:
             self._send_response(
-                client, identity, choir, host_user, request,
+                client, identity, choir, host_user, host_role, request,
                 accepted=False,
                 error="La demande d'adhésion a été refusée."
             )
@@ -277,13 +287,19 @@ class ChoirInviteServer(threading.Thread):
             peer_key
         )
         self._send_response(
-            client, identity, choir, host_user, request, accepted=True
+            client,
+            identity,
+            choir,
+            host_user,
+            host_role,
+            request,
+            accepted=True,
         )
         if self.on_joined:
             self.on_joined(invited_user)
 
     def _send_response(
-        self, client, identity, choir, host_user, request,
+        self, client, identity, choir, host_user, host_role, request,
         accepted, error=None
     ):
         response = {
@@ -302,7 +318,7 @@ class ChoirInviteServer(threading.Thread):
             response.update({
                 "choir_name": choir.name,
                 "choir_description": choir.description,
-                "host_role": ROLE_ADMIN,
+                "host_role": host_role,
             })
         else:
             response["error"] = error or "L'hôte a refusé la demande."
@@ -379,7 +395,7 @@ class ChoirInviteClient:
         if (
             not _valid_name(response.get("choir_name"))
             or not _valid_name(response.get("host_user_name"))
-            or response.get("host_role") != ROLE_ADMIN
+            or not can_invite_members(response.get("host_role"))
         ):
             raise ValueError("Les informations de la chorale reçues sont invalides.")
         return ChoirService().import_invited_choir({
@@ -390,4 +406,5 @@ class ChoirInviteClient:
             "host_user_name": response["host_user_name"],
             "host_device_uuid": response["host_device_uuid"],
             "host_public_key": response["host_public_key"],
+            "host_role": response["host_role"],
         }, self.local_user.id)

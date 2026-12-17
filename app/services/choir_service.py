@@ -5,7 +5,12 @@ from app.repositories.user_repository import UserRepository
 from app.models.choir import Choir
 from app.models.user import User
 from app.core.exceptions import ChoirNotFoundError, PermissionDeniedError
-from app.core.constants import ROLE_ADMIN, ROLE_CHOIR_MASTER, ROLE_MEMBER
+from app.core.constants import (
+    ROLE_ADMIN,
+    ROLE_CHOIR_MASTER,
+    ROLE_MEMBER,
+    can_invite_members,
+)
 from app.core.app_config import AppConfig
 from app.sync.signatures import DeviceSigningKey
 
@@ -50,9 +55,10 @@ class ChoirService:
                 (choir_id, actor_user_id)
             )
             actor = cursor.fetchone()
-            if not actor or actor["role"] != ROLE_ADMIN:
+            if not actor or not can_invite_members(actor["role"]):
                 raise PermissionDeniedError(
-                    "Seuls les administrateurs peuvent approuver une adhésion."
+                    "Seuls les administrateurs et chefs de chœur peuvent "
+                    "approuver une adhésion."
                 )
 
             cursor.execute("SELECT id FROM users WHERE uuid = ?", (user_uuid,))
@@ -122,6 +128,9 @@ class ChoirService:
             for field in required
         ):
             raise ValueError("Les informations de la chorale invitée sont invalides.")
+        host_role = invitation.get("host_role", ROLE_ADMIN)
+        if not can_invite_members(host_role):
+            raise ValueError("Le rôle de l'hôte invité est invalide.")
         if not DeviceSigningKey.is_valid_public_key(invitation["host_public_key"]):
             raise ValueError("La clé de signature de l'hôte est invalide.")
         if not UserRepository().get_by_id(local_user_id):
@@ -174,7 +183,7 @@ class ChoirService:
                 INSERT OR IGNORE INTO choir_members (choir_id, user_id, role)
                 VALUES (?, ?, ?)
                 """,
-                (choir_id, host_user_id, ROLE_ADMIN)
+                (choir_id, host_user_id, host_role)
             )
             cursor.execute(
                 """

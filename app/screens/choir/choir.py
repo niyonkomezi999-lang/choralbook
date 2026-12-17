@@ -31,7 +31,13 @@ from app.sync.qr import QRManager
 from app.sync.choir_invitation import (
     ChoirInviteClient, ChoirInviteServer, validate_choir_invite
 )
-from app.core.constants import role_label, ROLE_ADMIN, ROLE_CHOIR_MASTER, ROLE_MEMBER
+from app.core.constants import (
+    role_label,
+    ROLE_ADMIN,
+    ROLE_CHOIR_MASTER,
+    ROLE_MEMBER,
+    can_invite_members,
+)
 from app.core.app_config import AppConfig
 from app.core.choir_manager import CurrentChoirManager
 from app.themes.theme_manager import ThemeManager
@@ -299,57 +305,140 @@ class ChoirScreen(MDScreen):
     def refresh_invite(self):
         app = App.get_running_app()
         invite_card = self.ids.get("invite_card")
-        invite_qr = self.ids.get("invite_qr")
-        status = self.ids.get("invite_status_lbl")
         if not invite_card:
             return
-        if app.current_choir:
-            invite_card.opacity = 1
-            invite_card.disabled = False
-            if self.invite_server and self.invite_server.is_alive():
-                if self.invite_server.choir_id == app.current_choir.id:
-                    return
-                self.invite_server.stop()
-                self.invite_server = None
-            self.current_invite_payload = ""
-            if invite_qr:
-                invite_qr.texture = None
-                invite_qr.opacity = 0
-            if status:
-                status.text = "Préparation de l'invitation hors ligne..."
-            try:
-                server = ChoirInviteServer(
-                    choir_id=app.current_choir.id,
-                    user_id=app.current_user.id,
-                    device_uuid=app.local_device_uuid,
-                    on_ready=lambda payload: self._on_invite_server_ready(
-                        server, payload
-                    ),
-                    on_peer_request=self._request_invite_approval,
-                    on_error=lambda message: self._on_invite_server_error(
-                        server, message
-                    ),
-                    on_joined=lambda user: self._on_invited_member(server, user)
-                )
-                self.invite_server = server
-                server.start()
-            except Exception as exc:
-                self.invite_server = None
-                if status:
-                    status.text = f"Invitation indisponible : {exc}"
-        else:
+        if not app.current_choir or not app.current_user:
             if self.invite_server:
                 self.invite_server.stop()
                 self.invite_server = None
-            self.current_invite_payload = ""
-            if invite_qr:
-                invite_qr.source = ""
-                invite_qr.texture = None
-                invite_qr.opacity = 0
-            if status:
-                status.text = "Sélectionnez une chorale pour inviter un membre."
+            self._set_invite_idle(
+                "Sélectionnez une chorale pour inviter un membre."
+            )
             invite_card.opacity = 0
             invite_card.disabled = True
+            return
+
+        role = self.choir_service.get_user_role(
+            app.current_choir.id, app.current_user.id
+        )
+        if not can_invite_members(role):
+            if self.invite_server:
+                self.invite_server.stop()
+                self.invite_server = None
+            self._set_invite_idle(
+                "Seuls les administrateurs et chefs de chœur peuvent inviter."
+            )
+            invite_card.opacity = 0
+            invite_card.disabled = True
+            return
+
+        invite_card.opacity = 1
+        invite_card.disabled = False
+        if self.invite_server and self.invite_server.is_alive():
+            if self.invite_server.choir_id == app.current_choir.id:
+                return
+            self.invite_server.stop()
+            self.invite_server = None
+        if self.invite_server:
+            self.invite_server.stop()
+            self.invite_server = None
+        self._set_invite_idle(
+            "Cliquez sur Inviter pour générer un code temporaire."
+        )
+
+    def start_invite(self, instance=None):
+        app = App.get_running_app()
+        if not app.current_choir or not app.current_user:
+            return
+        role = self.choir_service.get_user_role(
+            app.current_choir.id, app.current_user.id
+        )
+        if not can_invite_members(role):
+            self._set_invite_idle(
+                "Vous n'avez pas le droit d'inviter un membre."
+            )
+            return
+        if self.invite_server and self.invite_server.is_alive():
+            return
+
+        self._set_invite_starting()
+        try:
+            server = ChoirInviteServer(
+                choir_id=app.current_choir.id,
+                user_id=app.current_user.id,
+                device_uuid=app.local_device_uuid,
+                on_ready=lambda payload: self._on_invite_server_ready(
+                    server, payload
+                ),
+                on_peer_request=self._request_invite_approval,
+                on_error=lambda message: self._on_invite_server_error(
+                    server, message
+                ),
+                on_joined=lambda user: self._on_invited_member(server, user)
+            )
+            self.invite_server = server
+            server.start()
+        except Exception as exc:
+            self.invite_server = None
+            self._set_invite_idle(f"Invitation indisponible : {exc}")
+
+    def _set_invite_starting(self):
+        self.current_invite_payload = ""
+        invite_qr = self.ids.get("invite_qr")
+        status = self.ids.get("invite_status_lbl")
+        invite_btn = self.ids.get("invite_btn")
+        copy_btn = self.ids.get("copy_btn")
+        if invite_qr:
+            invite_qr.texture = None
+            invite_qr.opacity = 0
+        if invite_btn:
+            invite_btn.opacity = 0
+            invite_btn.disabled = True
+        if copy_btn:
+            copy_btn.opacity = 0
+            copy_btn.disabled = True
+        if status:
+            status.text = "Préparation de l'invitation hors ligne..."
+
+    def _set_invite_idle(self, message):
+        self.current_invite_payload = ""
+        invite_qr = self.ids.get("invite_qr")
+        status = self.ids.get("invite_status_lbl")
+        invite_btn = self.ids.get("invite_btn")
+        copy_btn = self.ids.get("copy_btn")
+        if invite_qr:
+            invite_qr.texture = None
+            invite_qr.opacity = 0
+        if invite_btn:
+            invite_btn.opacity = 1
+            invite_btn.disabled = False
+        if copy_btn:
+            copy_btn.opacity = 0
+            copy_btn.disabled = True
+        if status:
+            status.text = message
+
+    def _set_invite_ready(self, payload):
+        self.current_invite_payload = payload
+        invite_qr = self.ids.get("invite_qr")
+        status = self.ids.get("invite_status_lbl")
+        invite_btn = self.ids.get("invite_btn")
+        copy_btn = self.ids.get("copy_btn")
+        if invite_qr:
+            invite_qr.source = ""
+            invite_qr.texture = QRManager.render_qr_texture(payload)
+            invite_qr.opacity = 1 if invite_qr.texture is not None else 0
+        if invite_btn:
+            invite_btn.opacity = 0
+            invite_btn.disabled = True
+        if copy_btn:
+            copy_btn.opacity = 1
+            copy_btn.disabled = False
+        if status:
+            status.text = (
+                "Invitation temporaire prête. Le téléphone hôte devra "
+                "approuver chaque demande."
+            )
 
     def _on_invite_server_ready(self, server, payload):
         def update(_dt):
@@ -361,18 +450,7 @@ class ChoirScreen(MDScreen):
             ):
                 server.stop()
                 return
-            invite_qr = self.ids.get("invite_qr")
-            status = self.ids.get("invite_status_lbl")
-            self.current_invite_payload = payload
-            if invite_qr:
-                invite_qr.source = ""
-                invite_qr.texture = QRManager.render_qr_texture(payload)
-                invite_qr.opacity = 1 if invite_qr.texture is not None else 0
-            if status:
-                status.text = (
-                    "Invitation temporaire prête. Le téléphone hôte devra "
-                    "approuver chaque demande."
-                )
+            self._set_invite_ready(payload)
 
         Clock.schedule_once(update, 0)
 
@@ -381,14 +459,12 @@ class ChoirScreen(MDScreen):
             if server is not self.invite_server:
                 return
             self.invite_server = None
-            self.current_invite_payload = ""
-            invite_qr = self.ids.get("invite_qr")
-            status = self.ids.get("invite_status_lbl")
-            if invite_qr:
-                invite_qr.texture = None
-                invite_qr.opacity = 0
-            if status:
-                status.text = f"Invitation terminée : {message}"
+            if "expir" in message.lower():
+                self._set_invite_idle(
+                    "Invitation expirée. Cliquez sur Inviter pour en créer une nouvelle."
+                )
+            else:
+                self._set_invite_idle(f"Invitation indisponible : {message}")
 
         Clock.schedule_once(update, 0)
 
@@ -396,13 +472,10 @@ class ChoirScreen(MDScreen):
         def update(_dt):
             if server is not self.invite_server:
                 return
-            self.current_invite_payload = ""
-            status = self.ids.get("invite_status_lbl")
-            if status:
-                status.text = f"{user.name} a rejoint la chorale."
+            self.invite_server = None
+            self._set_invite_idle(f"{user.name} a rejoint la chorale.")
             self.refresh_list()
             self.refresh_active_banner()
-            Clock.schedule_once(lambda _delay: self.refresh_invite(), 0.5)
 
         Clock.schedule_once(update, 0)
 
