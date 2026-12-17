@@ -6,7 +6,6 @@ Structure : screens/qr_scanner/ (Doc 10 §5)
 """
 
 import logging
-from threading import Thread
 
 from kivy.clock import Clock
 from kivymd.uix.screen import MDScreen
@@ -20,21 +19,17 @@ CAMERA_PERMISSION = "android.permission.CAMERA"
 
 class QRScannerScreen(MDScreen):
     """
-    Scans QR codes from the device camera using OpenCV. When the camera or
-    decoder is unavailable, a paste fallback keeps the discovery flow usable.
+    Uses the native CameraX/ZXing scanner on Android.
+    Manual entry remains available when camera scanning is unavailable.
     """
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self.camera = None
-        self._poll_ev = None
         self._scan_active = False
         self._scan_completed = False
-        self._decode_in_progress = False
-        self._scan_generation = 0
+        self._native_scan_callback = None
 
     def on_pre_enter(self, *args):
-        self._scan_generation += 1
         self._scan_active = True
         self._scan_completed = False
         if platform == "android":
@@ -79,119 +74,68 @@ class QRScannerScreen(MDScreen):
     def _start_camera(self):
         if not self._scan_active:
             return
-        if self.camera:
-            self.camera.play = True
-        elif not self._setup_camera():
+        if platform != "android":
+            self._show_camera_fallback(
+                "Le scan caméra est disponible uniquement sur Android. "
+                "Saisissez ou collez le code ci-dessous."
+            )
             return
-        if self.camera and self._poll_ev is None:
-            self._poll_ev = Clock.schedule_interval(self._poll_frame, 0.5)
+        self._start_native_camera()
+
+    def _start_native_camera(self):
+        try:
+            from jnius import PythonJavaClass, autoclass, java_method
+        except ImportError as exc:
+            logger.error("Pyjnius est indisponible pour le scanner natif : %s", exc)
+            self._show_camera_fallback(
+                "Scanner natif indisponible. Vous pouvez saisir ou coller le code."
+            )
+            return
+
+        screen = self
+
+        class ScanCallback(PythonJavaClass):
+            __javainterfaces__ = ["org/choralbook/qr/QrScanCallback"]
+            __javacontext__ = "app"
+
+            @java_method("(Ljava/lang/String;)V")
+            def onResult(self, payload):
+                result = str(payload) if payload else None
+                Clock.schedule_once(
+                    lambda _dt: screen._on_native_scan_result(result), 0
+                )
+
+        callback = ScanCallback()
+        try:
+            activity = autoclass("org.kivy.android.PythonActivity").mActivity
+            bridge = autoclass("org.choralbook.qr.QrScannerBridge")
+            bridge.launch(activity, callback)
+        except Exception as exc:
+            logger.error("Impossible de démarrer le scanner CameraX : %s", exc)
+            self._show_camera_fallback(
+                "Impossible de démarrer le scanner natif. "
+                "Vous pouvez saisir ou coller le code."
+            )
+            return
+
+        self._native_scan_callback = callback
+
+    def _on_native_scan_result(self, payload):
+        self._native_scan_callback = None
+        if not self._scan_active or self._scan_completed:
+            return
+        if payload:
+            self._deliver(payload)
+        else:
+            status = self.ids.get("status_lbl")
+            if status:
+                status.text = "Scan annulé. Vous pouvez réessayer ou coller un code."
 
     def on_leave(self, *args):
         self._stop_camera()
 
     def _stop_camera(self):
         self._scan_active = False
-        self._scan_generation += 1
-        if self._poll_ev:
-            self._poll_ev.cancel()
-            self._poll_ev = None
-        if self.camera:
-            self.camera.play = False
-
-    def _setup_camera(self):
-        """Initialise la caméra et l'ajoute au preview (ou affiche un fallback)."""
-        preview = self.ids.get("preview")
-        if not preview:
-            return False
-
-        try:
-            if platform != "android":
-                try:
-                    from kivy.core.camera.camera_opencv import CameraOpenCV
-                    from kivy.graphics.texture import Texture
-                    if not hasattr(CameraOpenCV, "_patched_safe"):
-                        CameraOpenCV._patched_safe = True
-                        orig_init = CameraOpenCV.init_camera
-
-                        def safe_init_camera(cam_self):
-                            if not hasattr(cam_self, "fps"):
-                                cam_self.fps = 1.0 / 30
-                            try:
-                                orig_init(cam_self)
-                            except Exception as exc:
-                                logger.warning(
-                                    "Impossible d'initialiser la caméra OpenCV : %s",
-                                    exc
-                                )
-                                cam_self._device = None
-                                cam_self.stopped = True
-
-                        # Kivy's Clock resolves bound callbacks by __name__.
-                        def _update(cam_self, dt):
-                            if (
-                                getattr(cam_self, "stopped", True)
-                                or getattr(cam_self, "_device", None) is None
-                            ):
-                                return
-                            try:
-                                if (
-                                    hasattr(cam_self._device, "isOpened")
-                                    and not cam_self._device.isOpened()
-                                ):
-                                    return
-                                ret, frame = cam_self._device.read()
-                                if not ret or frame is None:
-                                    return
-                                if cam_self._texture is None:
-                                    cam_self._texture = Texture.create(
-                                        cam_self._resolution
-                                    )
-                                    cam_self._texture.flip_vertical()
-                                    cam_self.dispatch("on_load")
-                                cam_self._format = "bgr"
-                                cam_self._buffer = frame.reshape(-1)
-                                cam_self._copy_to_gpu()
-                            except Exception as exc:
-                                logger.debug(
-                                    "Impossible de mettre à jour l'image caméra : %s",
-                                    exc
-                                )
-
-                        CameraOpenCV.init_camera = safe_init_camera
-                        CameraOpenCV._update = _update
-                except Exception as exc:
-                    logger.warning("Patches OpenCV non applicables : %s", exc)
-            from kivy.uix.camera import Camera
-            self.camera = Camera(play=False, resolution=(640, 480))
-            if not self._camera_provider_available(
-                getattr(self.camera, "_camera", None)
-            ):
-                raise RuntimeError("Aucun appareil photo connecté")
-            preview.add_widget(self.camera)
-            self.camera.play = True
-            return True
-        except Exception as exc:
-            logger.warning("Impossible d'ouvrir la caméra : %s", exc)
-            self.camera = None
-            self._show_camera_fallback(
-                "Caméra indisponible sur cet appareil. "
-                "Utilisez la saisie ou le collage ci-dessous."
-            )
-            return False
-
-    @staticmethod
-    def _camera_provider_available(camera_provider):
-        if camera_provider is None:
-            return False
-        if platform == "android":
-            return getattr(camera_provider, "_android_camera", None) is not None
-        if not hasattr(camera_provider, "_device"):
-            return True
-        device = camera_provider._device
-        if device is None:
-            return False
-        is_opened = getattr(device, "isOpened", None)
-        return not callable(is_opened) or is_opened()
 
     def _show_camera_fallback(self, message):
         preview = self.ids.get("preview")
@@ -209,82 +153,6 @@ class QRScannerScreen(MDScreen):
             theme_text_color="Custom",
             text_color=(0.5, 0.5, 0.6, 1)
         ))
-
-    def _poll_frame(self, dt):
-        if (
-            not self._scan_active
-            or self._scan_completed
-            or self._decode_in_progress
-            or not self.camera
-            or not self.camera.texture
-        ):
-            return
-        try:
-            texture = self.camera.texture
-            pixels = bytes(texture.pixels)
-            width, height = texture.width, texture.height
-        except Exception as exc:
-            logger.warning("Impossible de lire l'image de la caméra : %s", exc)
-            return
-
-        self._decode_in_progress = True
-        generation = self._scan_generation
-        try:
-            Thread(
-                target=self._decode_frame,
-                args=(pixels, width, height, generation),
-                daemon=True
-            ).start()
-        except RuntimeError as exc:
-            self._decode_in_progress = False
-            logger.error("Impossible de démarrer le décodage QR : %s", exc)
-
-    def _decode_frame(self, pixels, width, height, generation):
-        try:
-            payload = self._decode_pixels(pixels, width, height)
-        except Exception as exc:
-            logger.warning("Erreur pendant le décodage QR : %s", exc)
-            payload = None
-        Clock.schedule_once(
-            lambda _dt: self._on_frame_decoded(generation, payload), 0
-        )
-
-    def _on_frame_decoded(self, generation, payload):
-        self._decode_in_progress = False
-        if (
-            generation != self._scan_generation
-            or not self._scan_active
-            or self._scan_completed
-        ):
-            return
-        if payload:
-            self._deliver(payload)
-
-    def _decode_texture(self, texture):
-        return self._decode_pixels(
-            bytes(texture.pixels), texture.width, texture.height
-        )
-
-    def _decode_pixels(self, pixels, width, height):
-        try:
-            import cv2
-            import numpy as np
-        except ImportError as exc:
-            logger.error("Le décodeur QR OpenCV est indisponible : %s", exc)
-            return None
-
-        try:
-            frame = np.frombuffer(pixels, dtype=np.uint8).reshape(
-                height, width, 4
-            )
-            rgb_frame = cv2.cvtColor(frame, cv2.COLOR_RGBA2RGB)
-            detector = cv2.QRCodeDetector()
-            data, _points, _straight = detector.detectAndDecode(rgb_frame)
-            if data:
-                return data
-        except Exception as exc:
-            logger.warning("Impossible de décoder le QR Code : %s", exc)
-        return None
 
     def use_paste(self, *args):
         paste_field = self.ids.get("paste_field")

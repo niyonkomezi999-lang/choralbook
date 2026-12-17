@@ -13,6 +13,7 @@ from app.repositories.user_repository import UserRepository
 from app.sync.compare import CatalogComparer
 from app.sync.merge import merge_songs
 from app.sync.conflict import ConflictManager
+from app.sync.batches import receive_exchange, send_exchange
 from app.sync.transport import TcpTransport
 from app.models.song import Song
 from app.models.song_block import SongBlock
@@ -135,6 +136,8 @@ class SyncServer(threading.Thread):
         self.client_sock = None
         self.running = True
         self.daemon = True
+        self._batch_transfer_enabled = False
+        self._local_signing_identity = None
 
     def run(self):
         started_monotonic = time.monotonic()
@@ -190,7 +193,15 @@ class SyncServer(threading.Thread):
             # Client will request songs that Server has newer (Server push_songs)
             self._update_progress(40, "Exchanging songs...")
             
-            exchange_data = self.transport.recv_msg(self.client_sock)
+            if self._batch_transfer_enabled:
+                exchange_data = receive_exchange(
+                    self.transport,
+                    self.client_sock,
+                    "pull",
+                    self._authenticated_public_key
+                )
+            else:
+                exchange_data = self.transport.recv_msg(self.client_sock)
             if not exchange_data:
                 raise RuntimeError("Échec de réception des données du membre.")
             self._validate_exchange(exchange_data, comparison, "pull")
@@ -336,12 +347,22 @@ class SyncServer(threading.Thread):
                     response_programs.append(_program_to_sync_dict(p, prog_repo))
 
             # Send back to client
-            self.transport.send_msg(self.client_sock, {
+            response_data = {
                 "songs": response_songs,
                 "categories": response_categories,
                 "functions": response_functions,
                 "programs": response_programs
-            })
+            }
+            if self._batch_transfer_enabled:
+                send_exchange(
+                    self.transport,
+                    self.client_sock,
+                    response_data,
+                    "push",
+                    self._local_signing_identity
+                )
+            else:
+                self.transport.send_msg(self.client_sock, response_data)
             
             # Log sync history local
             _record_sync_history(
@@ -400,6 +421,10 @@ class SyncServer(threading.Thread):
             peer_public_key, signed_handshake, handshake_signature or ""
         ):
             raise RuntimeError("La signature de l'appareil distant est invalide.")
+        protocol = handshake.get("sync_protocol", 1)
+        if type(protocol) is not int or protocol not in (1, 2):
+            raise RuntimeError("La version du protocole de synchronisation est invalide.")
+        self._batch_transfer_enabled = protocol == 2
         key_store = DeviceKeyStore()
         known_key = key_store.get_trusted_public_key(
             peer_user.id, handshake["device_uuid"]
@@ -431,6 +456,7 @@ class SyncServer(threading.Thread):
 
         key_store.trust_peer_key(peer_user.id, handshake["device_uuid"], peer_public_key)
         host_identity = DeviceKeyStore().get_or_create(self.user_id, self.device_uuid)
+        self._local_signing_identity = host_identity
         approval = {
             "ok": True,
             "choir_uuid": choir.uuid,
@@ -438,6 +464,7 @@ class SyncServer(threading.Thread):
             "user_uuid": UserRepository().get_by_id(self.user_id).uuid,
             "signing_public_key": host_identity.public_key,
             "nonce": handshake["nonce"],
+            "sync_protocol": protocol,
         }
         approval["signature"] = host_identity.sign(approval)
         self.transport.send_msg(self.client_sock, approval)
@@ -516,6 +543,7 @@ class SyncClient(threading.Thread):
         self.session_payload = session_payload or {}
         self.sock = None
         self.daemon = True
+        self._batch_transfer_enabled = False
 
     def run(self):
         started_monotonic = time.monotonic()
@@ -571,6 +599,7 @@ class SyncClient(threading.Thread):
                 "user_uuid": local_user.uuid,
                 "signing_public_key": local_identity.public_key,
                 "nonce": str(uuid.uuid4()),
+                "sync_protocol": 2,
             }
             handshake["signature"] = local_identity.sign(handshake)
             self.transport.send_msg(self.sock, handshake)
@@ -594,6 +623,10 @@ class SyncClient(threading.Thread):
                 host_public_key, signed_approval, approval_signature or ""
             ):
                 raise RuntimeError("La réponse de l'hôte n'a pas une signature valide.")
+            protocol = approval.get("sync_protocol", 1)
+            if type(protocol) is not int or protocol not in (1, 2):
+                raise RuntimeError("La version du protocole de synchronisation est invalide.")
+            self._batch_transfer_enabled = protocol == 2
             approved_host_user_uuid = approval.get("user_uuid")
             DeviceKeyStore().trust_peer_key(
                 host_user.id, approval["device_uuid"], host_public_key
@@ -675,12 +708,18 @@ class SyncClient(threading.Thread):
                 if p:
                     push_programs.append(_program_to_sync_dict(p, prog_repo))
 
-            self.transport.send_msg(self.sock, {
+            exchange_data = {
                 "songs": push_songs,
                 "categories": push_categories,
                 "functions": push_functions,
                 "programs": push_programs
-            })
+            }
+            if self._batch_transfer_enabled:
+                send_exchange(
+                    self.transport, self.sock, exchange_data, "pull", local_identity
+                )
+            else:
+                self.transport.send_msg(self.sock, exchange_data)
             SyncServer._validate_exchange({
                 "songs": push_songs,
                 "categories": push_categories,
@@ -690,7 +729,15 @@ class SyncClient(threading.Thread):
             
             # 4. Receive data that Local needs (Server push_songs, which is Client pull_songs)
             self._update_progress(85, "Downloading updates...")
-            server_data = self.transport.recv_msg(self.sock)
+            if self._batch_transfer_enabled:
+                server_data = receive_exchange(
+                    self.transport,
+                    self.sock,
+                    "push",
+                    self._authenticated_public_key
+                )
+            else:
+                server_data = self.transport.recv_msg(self.sock)
             if not server_data:
                 raise RuntimeError("Échec de réception des données échangées avec l'hôte.")
             SyncServer._validate_exchange(server_data, comparison, "push")

@@ -351,6 +351,17 @@
                         height: dp(180)
                         fit_mode: "contain"
 
+                    MDLabel:
+                        id: invite_status_lbl
+                        text: "Préparation de l'invitation hors ligne..."
+                        font_size: "13sp"
+                        halign: "center"
+                        valign: "center"
+                        size_hint_y: None
+                        height: dp(38)
+                        theme_text_color: "Custom"
+                        text_color: C_TEXT_MUTED_LIGHT if app.theme_cls.theme_style == "Light" else C_TEXT_MUTED_DARK
+
                     MDButton:
                         id: copy_btn
                         style: "elevated"

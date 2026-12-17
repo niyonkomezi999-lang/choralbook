@@ -11,8 +11,6 @@ kivy-deps.glew==0.3.1
 Kivy-Garden==0.1.5
 kivy_deps.sdl2==0.8.0
 kivymd>=2.0.0
-opencv-python>=4.8.0
-numpy==2.5.1
 pillow==12.3.0
 plyer==2.1.0
 Pygments==2.20.0
@@ -20,7 +18,6 @@ PyOpenGL==3.1.10
 PyOpenGL-accelerate==3.1.10
 pypiwin32==223
 pywin32==312
-pyzbar==0.1.9
 qrcode==8.2
 requests==2.34.2
 urllib3==2.7.0

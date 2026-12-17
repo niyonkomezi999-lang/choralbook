@@ -22,6 +22,8 @@ logger = logging.getLogger(__name__)
 class QRManager:
     # Default lifetime of a generated sync session token (Doc 6 §16 / Doc 11 §11)
     DEFAULT_SYNC_TTL_SECONDS = 600
+    DEFAULT_CHOIR_INVITE_TTL_SECONDS = 600
+    MAX_PAYLOAD_LENGTH = 4096
 
     @staticmethod
     def get_local_ip():
@@ -82,17 +84,41 @@ class QRManager:
         return json.dumps(payload)
 
     @classmethod
-    def generate_choir_invite(cls, choir_uuid, ttl_seconds=None):
+    def generate_choir_invite(
+        cls, choir_uuid, ttl_seconds=None, ip=None, port=None,
+        user_name=None, device_uuid=None, signing_identity=None
+    ):
         """
-        Generates the JSON payload embedded in the choir invitation QR Code
-        (Doc 2 F011 / F010). The QR contains only the choir identifier, never
-        the songs themselves. An optional expiry may be attached.
+        Generates a legacy local invite or a signed, temporary offline invite.
         """
         payload = {
             "type": "CHOIR_INVITE",
             "choir_uuid": choir_uuid
         }
-        return json.dumps(cls._with_expiry(payload, ttl_seconds))
+        if signing_identity is not None:
+            if (
+                not ip or type(port) is not int or not 1 <= port <= 65535
+                or not user_name or not device_uuid
+            ):
+                raise ValueError("Les informations de l'invitation sont invalides.")
+            if ttl_seconds is None:
+                ttl_seconds = cls.DEFAULT_CHOIR_INVITE_TTL_SECONDS
+            if ttl_seconds <= 0:
+                raise ValueError("Une invitation doit expirer après un délai positif.")
+            payload.update({
+                "version": 2,
+                "session": str(uuid.uuid4()),
+                "ip": ip,
+                "port": port,
+                "user_uuid": signing_identity.user_uuid,
+                "user_name": user_name,
+                "device_uuid": device_uuid,
+                "signing_public_key": signing_identity.public_key,
+            })
+        cls._with_expiry(payload, ttl_seconds)
+        if signing_identity is not None:
+            payload["signature"] = signing_identity.sign(payload)
+        return json.dumps(payload)
 
     @staticmethod
     def is_expired(payload_dict, now=None):
@@ -105,7 +131,12 @@ class QRManager:
             return False
         exp = payload_dict.get("expires_at")
         if not exp:
-            if isinstance(payload_dict, dict) and payload_dict.get("type") == "SYNC_SESSION":
+            if payload_dict.get("type") == "SYNC_SESSION":
+                return True
+            if (
+                payload_dict.get("type") == "CHOIR_INVITE"
+                and payload_dict.get("version") == 2
+            ):
                 return True
             return False
         try:
@@ -121,15 +152,27 @@ class QRManager:
         Parses a payload scanned / pasted from a QR Code (SYNC_SESSION or
         CHOIR_INVITE). Returns the parsed dict, or None on error.
         """
-        if not payload_str:
+        if not isinstance(payload_str, str):
             return None
         payload_str = payload_str.strip()
+        if not payload_str or len(payload_str) > QRManager.MAX_PAYLOAD_LENGTH:
+            return None
         try:
             data = json.loads(payload_str)
-        except Exception:
+        except json.JSONDecodeError:
             # The user may have pasted only the raw UUID (legacy join flow).
+            if len(payload_str) > 128:
+                return None
             return {"type": "RAW_UUID", "choir_uuid": payload_str}
-        if not isinstance(data, dict) or "choir_uuid" not in data:
+        if (
+            not isinstance(data, dict)
+            or not isinstance(data.get("choir_uuid"), str)
+            or not data["choir_uuid"].strip()
+            or len(data["choir_uuid"]) > 128
+            or data.get("type") not in (
+                None, "SYNC_SESSION", "CHOIR_INVITE", "RAW_UUID"
+            )
+        ):
             return None
         return data
 

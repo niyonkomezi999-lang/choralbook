@@ -30,8 +30,14 @@ version = 1.0.0
 
 # (list) Application requirements
 # KivyMD 2.0 + ses dépendances explicites (sans materialshapes/pycairo, inutilisés et incompatibles p4a)
-# OpenCV fournit le décodeur QR sur Android ; openssl est requis pour cryptography (Ed25519).
-requirements = python3,kivy==2.3.1,filetype,https://github.com/kivymd/KivyMD/archive/master.zip,materialyoucolor,asynckivy,asyncgui,sqlite3,pillow,numpy,opencv,qrcode,openssl,cryptography
+# Camera scanning uses Android's native CameraX/ZXing implementation.
+# openssl is required for cryptography (Ed25519).
+requirements = python3,kivy==2.3.1,filetype,https://github.com/kivymd/KivyMD/archive/master.zip,materialyoucolor,asynckivy,asyncgui,sqlite3,pillow,qrcode,openssl,cryptography
+
+# Native Android QR scanner (CameraX preview/analyzer + ZXing Core).
+android.add_src = app/android/src/main/java
+android.add_manifest_xml = app/android/AndroidManifest.xml
+android.gradle_dependencies = androidx.activity:activity:1.7.2,androidx.camera:camera-camera2:1.2.3,androidx.camera:camera-lifecycle:1.2.3,androidx.camera:camera-view:1.2.3,androidx.core:core:1.10.1,com.google.zxing:core:3.5.1
 
 # (str) Supported orientations (one of landscape, sensorLandscape, portrait or all)
 orientation = portrait

@@ -13,7 +13,7 @@ class BaseTransport:
     """Abstract transport for exchanging framed JSON messages between peers."""
 
     HEADER_SIZE = 4
-    MAX_MESSAGE_SIZE = 64 * 1024 * 1024
+    MAX_MESSAGE_SIZE = 4 * 1024 * 1024
 
     def send_msg(self, sock, data):
         raise NotImplementedError

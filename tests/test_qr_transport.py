@@ -1,5 +1,4 @@
 import os
-import importlib.util
 import sys
 import unittest
 import socket
@@ -119,92 +118,48 @@ class TestQRExpiry(unittest.TestCase):
         )
         screen._start_camera.assert_called_once_with()
 
-    def test_scanner_starts_polling_after_camera_setup(self):
+    def test_non_android_scanner_uses_manual_entry(self):
         from app.screens.qr_scanner import qr_scanner
 
         screen = SimpleNamespace(
             _scan_active=True,
-            camera=None,
-            _poll_ev=None,
-            _poll_frame=Mock()
+            _show_camera_fallback=Mock()
         )
-
-        def setup_camera():
-            screen.camera = SimpleNamespace(play=False)
-            return True
-
-        screen._setup_camera = setup_camera
-        poll_event = Mock()
-
-        with patch.object(
-            qr_scanner.Clock, "schedule_interval", return_value=poll_event
-        ) as schedule_interval:
-            qr_scanner.QRScannerScreen._start_camera(screen)
-
-        schedule_interval.assert_called_once_with(screen._poll_frame, 0.5)
-        self.assertIs(screen._poll_ev, poll_event)
-
-    def test_scanner_checks_camera_open_state_per_platform(self):
-        from app.screens.qr_scanner import qr_scanner
 
         with patch.object(qr_scanner, "platform", "win"):
-            self.assertFalse(
-                qr_scanner.QRScannerScreen._camera_provider_available(
-                    SimpleNamespace(_device=None)
-                )
-            )
-            self.assertFalse(
-                qr_scanner.QRScannerScreen._camera_provider_available(
-                    SimpleNamespace(
-                        _device=SimpleNamespace(
-                            isOpened=lambda: False
-                        )
-                    )
-                )
-            )
-            self.assertTrue(
-                qr_scanner.QRScannerScreen._camera_provider_available(
-                    SimpleNamespace(
-                        _device=SimpleNamespace(
-                            isOpened=lambda: True
-                        )
-                    )
-                )
-            )
+            qr_scanner.QRScannerScreen._start_camera(screen)
 
-        with patch.object(qr_scanner, "platform", "android"):
-            self.assertTrue(
-                qr_scanner.QRScannerScreen._camera_provider_available(
-                    SimpleNamespace(_android_camera=object())
-                )
-            )
-            self.assertFalse(
-                qr_scanner.QRScannerScreen._camera_provider_available(
-                    SimpleNamespace(_device=object())
-                )
-            )
+        screen._show_camera_fallback.assert_called_once()
 
-    def test_scanner_does_not_start_overlapping_decoders(self):
+    def test_android_scanner_uses_native_camera_path(self):
         from app.screens.qr_scanner import qr_scanner
 
         screen = SimpleNamespace(
             _scan_active=True,
-            _scan_completed=False,
-            _decode_in_progress=False,
-            _scan_generation=3,
-            camera=SimpleNamespace(
-                texture=SimpleNamespace(pixels=b"\0" * 4, width=1, height=1)
-            ),
-            _decode_frame=Mock()
+            _start_native_camera=Mock(),
+            _show_camera_fallback=Mock()
         )
 
-        with patch.object(qr_scanner, "Thread") as thread:
-            qr_scanner.QRScannerScreen._poll_frame(screen, 0)
-            qr_scanner.QRScannerScreen._poll_frame(screen, 0)
+        with patch.object(qr_scanner, "platform", "android"):
+            qr_scanner.QRScannerScreen._start_camera(screen)
 
-        thread.assert_called_once()
-        thread.return_value.start.assert_called_once_with()
-        self.assertTrue(screen._decode_in_progress)
+        screen._start_native_camera.assert_called_once_with()
+        screen._show_camera_fallback.assert_not_called()
+
+    def test_native_scan_result_is_delivered_and_releases_callback(self):
+        from app.screens.qr_scanner import qr_scanner
+
+        screen = SimpleNamespace(
+            _native_scan_callback=object(),
+            _scan_active=True,
+            _scan_completed=False,
+            _deliver=Mock()
+        )
+
+        qr_scanner.QRScannerScreen._on_native_scan_result(screen, "qr-payload")
+
+        self.assertIsNone(screen._native_scan_callback)
+        screen._deliver.assert_called_once_with("qr-payload")
 
     def test_scanner_delivers_a_decoded_qr_only_once(self):
         from app.screens.qr_scanner import qr_scanner
@@ -225,25 +180,6 @@ class TestQRExpiry(unittest.TestCase):
 
         app.qr_scan_callback.assert_called_once_with("qr-payload")
         app.goto_tab.assert_called_once_with("sync")
-
-    @unittest.skipUnless(
-        importlib.util.find_spec("cv2"),
-        "OpenCV is not installed in this test environment"
-    )
-    def test_opencv_decodes_qr_from_camera_frame(self):
-        import qrcode
-        from app.screens.qr_scanner.qr_scanner import QRScannerScreen
-
-        payload = '{"type":"CHOIR_INVITE","choir_uuid":"choir-x"}'
-        image = qrcode.make(payload).convert("RGBA")
-
-        class FakeTexture:
-            width, height = image.size
-            pixels = image.tobytes()
-
-        result = QRScannerScreen._decode_texture(None, FakeTexture())
-
-        self.assertEqual(result, payload)
 
     def test_rendering_new_qr_replaces_previous_image_in_same_scope(self):
         with tempfile.TemporaryDirectory() as temp_dir:

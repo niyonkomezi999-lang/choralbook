@@ -1,6 +1,7 @@
 import os
 import unittest
 import uuid
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from app.core.app_config import AppConfig
 from app.database.connection import DatabaseConnection
 from app.repositories.user_repository import UserRepository
@@ -9,6 +10,7 @@ from app.services.user_service import UserService
 from app.services.choir_service import ChoirService
 from app.core.exceptions import PermissionDeniedError
 from app.core.constants import ROLE_ADMIN, ROLE_CHOIR_MASTER, ROLE_MEMBER
+from app.sync.signatures import DeviceSigningKey, DeviceKeyStore
 
 
 class TestChoirMemberManagement(unittest.TestCase):
@@ -85,6 +87,70 @@ class TestChoirMemberManagement(unittest.TestCase):
         other = self._other_user("Autre 2")
         with self.assertRaises(PermissionDeniedError):
             self.choir_service.add_member(self.choir.id, other.id, ROLE_MEMBER, member.id)
+
+    def test_approved_offline_invitee_is_added_with_trusted_device_key(self):
+        device_uuid = str(uuid.uuid4())
+        identity = DeviceSigningKey(
+            str(uuid.uuid4()),
+            device_uuid,
+            Ed25519PrivateKey.generate()
+        )
+
+        invited = self.choir_service.add_invited_member(
+            self.choir.id,
+            self.user.id,
+            identity.user_uuid,
+            "Invité hors ligne",
+            device_uuid,
+            identity.public_key
+        )
+
+        self.assertEqual(invited.uuid, identity.user_uuid)
+        self.assertEqual(
+            self.choir_service.get_user_role(self.choir.id, invited.id),
+            ROLE_MEMBER
+        )
+        self.assertEqual(
+            DeviceKeyStore().get_trusted_public_key(invited.id, device_uuid),
+            identity.public_key
+        )
+
+    def test_invited_choir_import_is_idempotent_and_preserves_existing_schema(self):
+        host_uuid = str(uuid.uuid4())
+        host_device_uuid = str(uuid.uuid4())
+        host_identity = DeviceSigningKey(
+            host_uuid,
+            host_device_uuid,
+            Ed25519PrivateKey.generate()
+        )
+        invitation_data = {
+            "choir_uuid": str(uuid.uuid4()),
+            "choir_name": "Chorale importée",
+            "choir_description": "Sans Internet",
+            "host_user_uuid": host_uuid,
+            "host_user_name": "Hôte",
+            "host_device_uuid": host_device_uuid,
+            "host_public_key": host_identity.public_key,
+        }
+
+        imported = self.choir_service.import_invited_choir(
+            invitation_data, self.user.id
+        )
+        imported_again = self.choir_service.import_invited_choir(
+            invitation_data, self.user.id
+        )
+
+        self.assertEqual(imported.id, imported_again.id)
+        self.assertEqual(imported.uuid, invitation_data["choir_uuid"])
+        self.assertEqual(
+            self.choir_service.get_user_role(imported.id, self.user.id),
+            ROLE_MEMBER
+        )
+        local_host = UserRepository().get_by_uuid(host_uuid)
+        self.assertEqual(
+            self.choir_service.get_user_role(imported.id, local_host.id),
+            ROLE_ADMIN
+        )
 
     def test_delete_active_choir_clears_persisted_selection(self):
         AppConfig.set_active_choir_uuid(self.choir.uuid)
