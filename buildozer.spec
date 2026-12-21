@@ -63,7 +63,7 @@ android.accept_sdk_license = True
 
 # (list) The Android archs to build for
 # Pour un APK ~2x plus léger et un build ~2x plus rapide en test, ne gardez que : arm64-v8a
-android.archs = arm64-v8a, armeabi-v7a
+android.archs = arm64-v8a
 
 
 # (str) Format of packaging (apk or aab)
