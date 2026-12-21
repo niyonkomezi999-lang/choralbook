@@ -1,5 +1,7 @@
 venv/
 *.docx
+.buildozer/
+bin/
 
 # Donnees locales et identifiants - ne jamais committer ni embarquer dans l APK
 data/choralbook.db
