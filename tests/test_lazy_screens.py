@@ -12,6 +12,26 @@ from app.database.connection import DatabaseConnection
 
 
 class TestLazyScreenManager(unittest.TestCase):
+    def test_startup_error_is_shown_instead_of_closing_the_app(self):
+        from kivy.uix.textinput import TextInput
+        from main import ChoralBookApp
+
+        app = ChoralBookApp()
+        with patch.object(
+            app,
+            "_build_inner",
+            side_effect=RuntimeError("startup diagnostic"),
+        ):
+            screen = app.build()
+
+        details = [
+            widget
+            for widget in screen.walk()
+            if isinstance(widget, TextInput)
+        ]
+        self.assertEqual(len(details), 1)
+        self.assertIn("startup diagnostic", details[0].text)
+
     def test_lazy_screen_instantiated_only_on_first_navigation(self):
         sm = LazyMDScreenManager()
         sm.add_widget(MDScreen(name="home"))
