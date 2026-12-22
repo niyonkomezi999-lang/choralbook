@@ -37,7 +37,7 @@ requirements = python3,kivy==2.3.1,filetype,https://github.com/kivymd/KivyMD/arc
 # Native Android QR scanner (CameraX preview/analyzer + ZXing Core).
 android.add_src = app/android/src/main/java
 android.add_manifest_xml = app/android/AndroidManifest.xml
-android.gradle_dependencies = androidx.activity:activity:1.7.2,androidx.camera:camera-camera2:1.2.3,androidx.camera:camera-lifecycle:1.2.3,androidx.camera:camera-view:1.2.3,androidx.core:core:1.10.1,com.google.zxing:core:3.5.1
+android.gradle_dependencies = androidx.activity:activity:1.7.2,androidx.camera:camera-camera2:1.2.3,androidx.camera:camera-lifecycle:1.2.3,androidx.camera:camera-view:1.2.3,androidx.core:core:1.10.1,com.google.zxing:core:3.5.1,org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.10,org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.10
 
 # (str) Supported orientations (one of landscape, sensorLandscape, portrait or all)
 orientation = portrait
@@ -63,7 +63,7 @@ android.accept_sdk_license = True
 
 # (list) The Android archs to build for
 # Pour un APK ~2x plus léger et un build ~2x plus rapide en test, ne gardez que : arm64-v8a
-android.archs = arm64-v8a, armeabi-v7a
+android.archs = arm64-v8a
 
 
 # (str) Format of packaging (apk or aab)
@@ -77,3 +77,7 @@ log_level = 2
 
 # (int) Display warning if buildozer is run as root (0 = False, 1 = True)
 warn_on_root = 1
+
+[app@github-actions]
+android.sdk_path = /usr/local/lib/android/sdk
+android.skip_update = True

@@ -14,6 +14,9 @@ from kivy.core.window import Window
 from kivy.graphics import Color, Rectangle
 from kivy.utils import platform
 from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.button import Button
+from kivy.uix.label import Label
+from kivy.uix.textinput import TextInput
 
 from app.core.app_config import AppConfig
 from app.core.choir_manager import CurrentChoirManager
@@ -104,8 +107,45 @@ class ChoralBookApp(MDApp):
         try:
             return self._build_inner()
         except Exception:
+            error_report = traceback.format_exc()
             traceback.print_exc()
-            raise
+            screen = MDScreen()
+            layout = BoxLayout(
+                orientation="vertical",
+                padding=12,
+                spacing=8,
+            )
+            layout.add_widget(Label(
+                text="ChoralBook n'a pas pu demarrer. Copiez ce rapport et envoyez-le.",
+                size_hint_y=None,
+                height=56,
+                halign="left",
+                valign="middle",
+            ))
+            details = TextInput(
+                text=error_report,
+                readonly=True,
+                multiline=True,
+                font_size=12,
+            )
+            layout.add_widget(details)
+            copy_button = Button(
+                text="Copier le rapport",
+                size_hint_y=None,
+                height=48,
+            )
+            copy_button.bind(
+                on_release=lambda *_: self._copy_startup_error(error_report)
+            )
+            layout.add_widget(copy_button)
+            screen.add_widget(layout)
+            return screen
+
+    @staticmethod
+    def _copy_startup_error(error_report):
+        from kivy.core.clipboard import Clipboard
+
+        Clipboard.copy(error_report)
 
     def _build_inner(self):
         # Taille de fenêtre bureau / gestion du clavier virtuel Android
