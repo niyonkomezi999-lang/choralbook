@@ -1,4 +1,5 @@
 venv/
+bin/
 *.docx
 
 # Donnees locales et identifiants - ne jamais committer ni embarquer dans l APK

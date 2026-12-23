@@ -61,6 +61,9 @@ android.minapi = 26
 # (bool) Accept Android SDK licenses automatically (évite les blocages interactifs au build)
 android.accept_sdk_license = True
 
+# (bool) Use the Android SDK packages already installed by the build setup.
+android.skip_update = True
+
 # (list) The Android archs to build for
 # Pour un APK ~2x plus léger et un build ~2x plus rapide en test, ne gardez que : arm64-v8a
 android.archs = arm64-v8a, armeabi-v7a
@@ -71,6 +74,9 @@ android.release_artifact = apk
 android.debug_artifact = apk
 
 [buildozer]
+
+# (str) Keep build files on the WSL filesystem to avoid DrvFS extraction errors.
+build_dir = /home/daniel/buildozer-build
 
 # (int) Log level (0 = error only, 1 = info, 2 = debug and error)
 log_level = 2
