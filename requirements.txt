@@ -1,3 +1,5 @@
+asyncgui==0.6.3
+asynckivy==0.6.4
 certifi==2026.6.17
 charset-normalizer==3.4.9
 colorama==0.4.6
@@ -6,18 +8,19 @@ docutils==0.23
 filetype==1.2.0
 idna==3.18
 Kivy==2.3.1
-kivy-deps.angle==0.4.0
-kivy-deps.glew==0.3.1
+kivy-deps.angle==0.4.0; sys_platform == "win32"
+kivy-deps.glew==0.3.1; sys_platform == "win32"
 Kivy-Garden==0.1.5
-kivy_deps.sdl2==0.8.0
-kivymd>=2.0.0
+kivy_deps.sdl2==0.8.0; sys_platform == "win32"
+kivymd==2.0.0
+materialyoucolor>=3.0.3
 pillow==12.3.0
 plyer==2.1.0
 Pygments==2.20.0
-PyOpenGL==3.1.10
-PyOpenGL-accelerate==3.1.10
-pypiwin32==223
-pywin32==312
+PyOpenGL==3.1.10; sys_platform == "win32"
+PyOpenGL-accelerate==3.1.10; sys_platform == "win32"
+pypiwin32==223; sys_platform == "win32"
+pywin32==312; sys_platform == "win32"
 qrcode==8.2
 requests==2.34.2
 urllib3==2.7.0

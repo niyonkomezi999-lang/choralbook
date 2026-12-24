@@ -20,7 +20,7 @@ source.dir = .
 source.include_exts = py,png,jpg,kv,atlas
 
 # (list) List of directory to exclude (let empty to not exclude anything)
-source.exclude_dirs = tests, bin, build, venv, .venv, .git, .vscode, .pytest_cache, .gemini, .buildozer, data, __pycache__
+source.exclude_dirs = tests, bin, build, venv, .venv, .git, .vscode, .pytest_cache, .gemini, .buildozer, p4a_recipes, data, __pycache__
 
 # (list) List of exclusions using pattern matching
 source.exclude_patterns = license,data/*,*.db,*.db-journal,*.db-wal,*.db-shm,*.txt,*.pyc,*.pyo,test_*.py
@@ -29,12 +29,14 @@ source.exclude_patterns = license,data/*,*.db,*.db-journal,*.db-wal,*.db-shm,*.t
 version = 1.0.0
 
 # (list) Application requirements
-# KivyMD 2.0 + ses dépendances explicites (sans materialshapes/pycairo, inutilisés et incompatibles p4a)
-# Camera scanning uses Android's native CameraX/ZXing implementation.
-# openssl is required for cryptography (Ed25519).
-requirements = python3,kivy==2.3.1,filetype,https://github.com/kivymd/KivyMD/archive/master.zip,materialyoucolor,asynckivy,asyncgui,sqlite3,pillow,qrcode,openssl,cryptography
+# KivyMD 2.0.0 + ses dépendances explicites (sans materialshapes/pycairo, inutilisés dans app/).
+# materialyoucolor est surchargé en 3.0.4 via p4a_recipes/materialyoucolor (requis par KivyMD 2.0 pour color_spec).
+# Le scanner QR utilise l'implémentation native Android CameraX/ZXing.
+# openssl est requis par cryptography (signatures Ed25519).
+requirements = python3,kivy==2.3.1,filetype,kivymd==2.0.0,materialyoucolor,asynckivy==0.6.4,asyncgui==0.6.3,pyjnius,sqlite3,pillow,qrcode,openssl,cryptography
 
 # Native Android QR scanner (CameraX preview/analyzer + ZXing Core).
+android.enable_androidx = True
 android.add_src = app/android/src/main/java
 android.add_manifest_xml = app/android/AndroidManifest.xml
 android.gradle_dependencies = androidx.activity:activity:1.7.2,androidx.camera:camera-camera2:1.2.3,androidx.camera:camera-lifecycle:1.2.3,androidx.camera:camera-view:1.2.3,androidx.core:core:1.10.1,com.google.zxing:core:3.5.1
@@ -56,18 +58,23 @@ android.api = 33
 android.minapi = 26
 
 # (str) Android NDK version to use
+# Laissez commenté sur Google Colab (utilise la version recommandée par p4a).
+# Sur WSL avec p4a release-2026.05.09, la version installée est 28c.
 # android.ndk = 25b
 
 # (bool) Accept Android SDK licenses automatically (évite les blocages interactifs au build)
 android.accept_sdk_license = True
 
 # (bool) Use the Android SDK packages already installed by the build setup.
-android.skip_update = True
+# Décommentez uniquement sur une machine locale dont le SDK/build-tools est déjà installé.
+# android.skip_update = True
 
 # (list) The Android archs to build for
-# Pour un APK ~2x plus léger et un build ~2x plus rapide en test, ne gardez que : arm64-v8a
-android.archs = arm64-v8a, armeabi-v7a
+# Pour prendre en charge d'anciens téléphones 32 bits, utilisez : arm64-v8a, armeabi-v7a
+android.archs = arm64-v8a
 
+# (str) Local python-for-android recipes (force materialyoucolor 3.0.4 compatible avec KivyMD 2.0.0)
+p4a.local_recipes = ./p4a_recipes
 
 # (str) Format of packaging (apk or aab)
 android.release_artifact = apk
@@ -75,8 +82,10 @@ android.debug_artifact = apk
 
 [buildozer]
 
-# (str) Keep build files on the WSL filesystem to avoid DrvFS extraction errors.
-build_dir = /home/daniel/buildozer-build
+# (str) Sur WSL local uniquement (évite les erreurs d'extraction DrvFS) :
+# décommentez la ligne suivante ou utilisez un build_dir Linux.
+# Ne pas laisser actif sur Google Colab.
+# build_dir = /home/daniel/buildozer-build
 
 # (int) Log level (0 = error only, 1 = info, 2 = debug and error)
 log_level = 2
