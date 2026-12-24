@@ -39,7 +39,7 @@ requirements = python3,kivy==2.3.1,filetype,kivymd==2.0.0,materialyoucolor,async
 android.enable_androidx = True
 android.add_src = app/android/src/main/java
 android.add_manifest_xml = app/android/AndroidManifest.xml
-android.gradle_dependencies = androidx.activity:activity:1.7.2,androidx.camera:camera-camera2:1.2.3,androidx.camera:camera-lifecycle:1.2.3,androidx.camera:camera-view:1.2.3,androidx.core:core:1.10.1,com.google.zxing:core:3.5.1
+android.gradle_dependencies = androidx.activity:activity:1.7.2,androidx.camera:camera-camera2:1.2.3,androidx.camera:camera-lifecycle:1.2.3,androidx.camera:camera-view:1.2.3,androidx.core:core:1.10.1,com.google.zxing:core:3.5.1,org.jetbrains.kotlin:kotlin-stdlib:1.8.10,org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.10,org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.10
 
 # (str) Supported orientations (one of landscape, sensorLandscape, portrait or all)
 orientation = portrait
